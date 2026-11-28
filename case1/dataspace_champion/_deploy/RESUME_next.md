@@ -49,7 +49,7 @@ python _deploy/compare_runs.py \
     --out dataspace_champion/runs/run60ds-merged
 
 # 4) 归档到 output 文件夹
-cp dataspace_champion/runs/run60ds-merged/{ANALYSIS.md,REPORT.md,COMPARISON.md,per_task.csv,evaluation_summary.json} \
+cp dataspace_champion/runs/run60ds-merged/{ANALYSIS.md,REPORT.md,per_task.csv,evaluation_summary.json} \
    dataspace/DataSpace-Benchmark/output_deepseek_v41_flash/
 cp -r dataspace_champion/runs/run60ds-merged/predictions/. \
    dataspace/DataSpace-Benchmark/output_deepseek_v41_flash/predictions/

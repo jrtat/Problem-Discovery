@@ -180,7 +180,7 @@ python _deploy/report.py --run dataspace_champion/runs/run60s-merged   # 逐题�
 卡住不产出，所以官方分母下反而更低。deepseek 那一轮还剩 4 题（task_361/389/402/85）手工停止，
 续跑方法见 `_deploy/RESUME_next.md`。
 
-两份归档（各自的 ANALYSIS / REPORT / COMPARISON / per_task.csv / evaluation_summary.json）：
+两份归档（各自的 ANALYSIS / REPORT / per_task.csv / evaluation_summary.json）：
 
 - `dataspace/DataSpace-Benchmark/output_hy_preview/`（同时是 gold 目录）
 - `dataspace/DataSpace-Benchmark/output_deepseek_v41_flash/`（含 predictions/）
