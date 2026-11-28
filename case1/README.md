@@ -5,7 +5,7 @@
 ```
 case1/
 ├── dataspace/ # DataSpace 基准（KDD Cup 2026 官方评测集）
-├── dataspace_champion/ # 冠军方案代码（zhezh/kddcup2026_champion
+├── dataspace_champion/ # 冠军方案代码（zhezh/kddcup2026_champion）
 ├── hy_preview_free/  # hy4-flash-free 在 60 道公开题上的运行结果
 └── deepseek_v4.1_falsh/  # deepseek-v4.1-flash 在同样 60 题上的运行结果
 ```
@@ -37,18 +37,20 @@ dataspace/
 
 ### 2.1 配置模型的 API key
 
-冠军方案只认三个环境变量（见 `dataspace_champion/src/data_agent_baseline/tools_v2/general_tools.py:35-37`）：
-`DEFAULT_MODEL_API_URL`（形如 `https://host/v1`）、`DEFAULT_MODEL_API_KEY`、`DEFAULT_MODEL_NAME`。
+三个环境变量（`dataspace_champion/src/data_agent_baseline/tools_v2/general_tools.py:35-37`）：
+- `DEFAULT_MODEL_API_URL`（形如 `https://host/v1`）、
+- `DEFAULT_MODEL_API_KEY`、
+- `DEFAULT_MODEL_NAME`。
 支持把多个端点写进 `DEFAULT_MODEL_API_URLS`（逗号分隔）来做轮询。
 
-本仓库的辅助脚本统一从 `dataspace_champion/_deploy/.env.oc` 读取（**不入库**，模板是 `.env.oc.example`）：
+辅助脚本（由LLM生成，位于 `dataspace_champion/_deploy/`）统一从 `dataspace_champion/_deploy/.env.oc` 读取：
 
 ```bash
 cd dataspace_champion
 cp _deploy/.env.oc.example _deploy/.env.oc
 # 编辑 .env.oc：
-#   OC_KEY=<你的 API key>
-#   DEFAULT_MODEL_NAME=<模型名，如 deepseek-v4.1-flash>
+#   OC_KEY = <实际 API key>
+#   DEFAULT_MODEL_NAME = <实际模型名，如 deepseek-v4.1-flash>
 #   PARALLEL=4              # 单进程并发题数
 #   BASE_RUN=run60ds        # 分片模式下的输出目录前缀
 ```
@@ -56,6 +58,7 @@ cp _deploy/.env.oc.example _deploy/.env.oc
 - `.env.oc` 里的 `OC_KEY` 会被脚本转成 `DEFAULT_MODEL_API_KEY`；`DEFAULT_MODEL_API_URL` 不填则默认走
   OpenCode Go 网关（`https://opencode.ai/zen/go/v1`）。换成别的 OpenAI 兼容端点时，把
   `DEFAULT_MODEL_API_URL=` 一起写进 `.env.oc` 即可。
+
 - 该网关**强制要求** `x-opencode-session` 请求头，缺了会返回 `400 MissingSessionID`；
   `_deploy/oc_launch.py` 已在 httpx 层统一补上。所以**启动请用下面的脚本**，直接
   `python src/data_agent_baseline/zz_agent_v2.py` 会因为缺头而报错。
