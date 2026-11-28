@@ -53,7 +53,7 @@ python dataspace_evaluator/evaluation/evaluate.py \
 ├── ANALYSIS.md                        # （LLM总结得到的）逐题失败证据 + 归因 + evaluator 容忍度实测
 ├── REPORT.md                          # （LLM仅做排版）官方 evaluator 逐题 PASS/FAIL 明细
 ├── COMPARISON.md                      # 两次运行对比（含公平口径、逐题胜负）
-├── per_task.csv                       # 机器可读的逐题明细
+├── per_task.csv                       # （LLM总结得到的）逐题明细
 ├── evaluation_summary.json            # 官方 evaluator 原始输出
 └── predictions/task_N/prediction.csv  # 冠军方案的 agent 产出
 ```
