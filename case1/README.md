@@ -16,21 +16,19 @@ case1/
 dataspace/
 ├── README.md / CITATION.cff / LICENSE
 ├── data/
-│   ├── tasks.jsonl 
-│   │   # 410 题索引（question / workspace_path / modalities / 文件清单）
-│   └── public_reference_tasks.json 
-│       # 60 道公开参考题的 task_id 列表
+│   ├── tasks.jsonl                      # 410 题索引（question / workspace_path / modalities / 文件清单）
+│   └── public_reference_tasks.json      # 60 道公开参考题的 task_id 列表
 ├── release/
-│   ├── DataSpace-Benchmark.zip  # 2.68 GB 原始包（SHA256 已校验）
-│   └── DataSpace-Benchmark.zip.sha256 # 文件校验和
-├── DataSpace-Benchmark/  # 解压后的基准（14.0 GB）
+│   ├── DataSpace-Benchmark.zip          # 2.68 GB 原始包（SHA256 已校验）
+│   └── DataSpace-Benchmark.zip.sha256   # 文件校验和
+├── DataSpace-Benchmark/                                             # 解压后的基准（14.0 GB）
 │   ├── input/task_1..task_410/{task.json, context/}                 # 410 道题：每题 task.json（只有 question）+ context/
 │   ├── output/task_N/gold.csv                                       # 仅 60 道公开参考题有 gold
 │   ├── evaluation/configs/task_N.json                               # README + 60 个 task_N.json 评测配置
 │   ├── metadata/{task_metadata.csv, public_reference_tasks.json}    # task_metadata.csv（每题模态统计）+ 公开题清单
 │   ├── manifest.json                                                # 可以不用管
 │   └── checksums.sha256                                             # 7,977 条文件校验和（每个文件一条）
-└── dataspace_evaluator/ # 官方 evaluator（HKUSTDial/DataSpace 克隆，纯标准库）
+└── dataspace_evaluator/   # 官方 evaluator（HKUSTDial/DataSpace 克隆，纯标准库）
 ```
 
 ## 2. 运行&评测方法
