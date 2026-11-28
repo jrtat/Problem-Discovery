@@ -22,7 +22,7 @@ dataspace/
 │        # 60 道公开参考题的 task_id 列表
 ├── release/
 │   ├── DataSpace-Benchmark.zip  # 2.68 GB 原始包（SHA256 已校验）
-│   └── DataSpace-Benchmark.zip.sha256
+│   └── DataSpace-Benchmark.zip.sha256 # 校验码
 ├── DataSpace-Benchmark/  # 解压后的基准（14.0 GB）
 │   ├── input/task_1..task_410/{task.json, context/}
 │   ├── output/task_N/gold.csv  # 仅 60 道公开参考题有 gold
@@ -31,8 +31,9 @@ dataspace/
 │   ├── manifest.json  # 7439 文件 / 15,008,119,560 字节（已逐项核对）
 │   └── checksums.sha256  # 7977 条
 └── dataspace_evaluator/ # 官方 evaluator（HKUSTDial/DataSpace 克隆，纯标准库）
-    └── evaluation/evaluate.py
 ```
+
+## 2. 运行&评测方法
 
 评测口径：`task_accuracy`（二值，60 道公开题做分母）。用法：
 
@@ -44,7 +45,7 @@ python dataspace_evaluator/evaluation/evaluate.py \
   --output <输出.json>
 ```
 
-## 2. 两次运行结果
+## 3. 两次运行结果
 
 两个目录结构相同：
 
