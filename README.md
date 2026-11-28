@@ -24,10 +24,6 @@
 ├── case1/
 │   ├── README.md                 # 整合包说明（基准 / 程序 / 结果的详细结构）
 │   ├── dataspace/                # DataSpace 基准
-│   │   ├── data/tasks.jsonl      # 410 题索引
-│   │   ├── DataSpace-Benchmark/  # input(按需下载) / output(gold 60) / evaluation / metadata
-│   │   ├── dataspace_evaluator/  # 官方 evaluator（纯标准库）
-│   │   └── release/              # 仅有 .sha256（zip 不入库）
 │   ├── dataspace_champion/       # 冠军方案源码 + _deploy/ 辅助脚本
 │   ├── hy_preview_free/          # hy4-flash-free 的 60 题结果
 │   └── deepseek_v4.1_falsh/      # deepseek-v4.1-flash 的 60 题结果
