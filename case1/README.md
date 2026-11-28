@@ -4,9 +4,9 @@
 
 ```
 case1/
-├── dataspace/ # DataSpace 基准（KDD Cup 2026 官方评测集）
-├── dataspace_champion/ # 冠军方案代码（zhezh/kddcup2026_champion）
-├── hy_preview_free/  # hy4-flash-free 在 60 道公开题上的运行结果
+├── dataspace/            # DataSpace 基准（KDD Cup 2026 官方评测集）
+├── dataspace_champion/   # 冠军方案代码（zhezh/kddcup2026_champion）
+├── hy_preview_free/      # hy4-flash-free 在 60 道公开题上的运行结果
 └── deepseek_v4.1_falsh/  # deepseek-v4.1-flash 在同样 60 题上的运行结果
 ```
 
@@ -17,9 +17,9 @@ dataspace/
 ├── README.md / CITATION.cff / LICENSE
 ├── data/
 │   ├── tasks.jsonl 
-│   │    # 410 题索引（question / workspace_path / modalities / 文件清单）
+│   │   # 410 题索引（question / workspace_path / modalities / 文件清单）
 │   └── public_reference_tasks.json 
-│        # 60 道公开参考题的 task_id 列表
+│       # 60 道公开参考题的 task_id 列表
 ├── release/
 │   ├── DataSpace-Benchmark.zip  # 2.68 GB 原始包（SHA256 已校验）
 │   └── DataSpace-Benchmark.zip.sha256 # 文件校验和
