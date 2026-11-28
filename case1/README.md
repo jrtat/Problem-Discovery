@@ -22,14 +22,14 @@ dataspace/
 │        # 60 道公开参考题的 task_id 列表
 ├── release/
 │   ├── DataSpace-Benchmark.zip  # 2.68 GB 原始包（SHA256 已校验）
-│   └── DataSpace-Benchmark.zip.sha256 # 校验码
+│   └── DataSpace-Benchmark.zip.sha256 # 文件校验和
 ├── DataSpace-Benchmark/  # 解压后的基准（14.0 GB）
-│   ├── input/task_1..task_410/{task.json, context/}
-│   ├── output/task_N/gold.csv  # 仅 60 道公开参考题有 gold
-│   ├── evaluation/configs/task_N.json
-│   ├── metadata/{task_metadata.csv, public_reference_tasks.json}
-│   ├── manifest.json  # 7439 文件 / 15,008,119,560 字节（已逐项核对）
-│   └── checksums.sha256  # 7977 条
+│   ├── input/task_1..task_410/{task.json, context/}                 # 410 道题：每题 task.json（只有 question）+ context/
+│   ├── output/task_N/gold.csv                                       # 仅 60 道公开参考题有 gold
+│   ├── evaluation/configs/task_N.json                               # README + 60 个 task_N.json 评测配置
+│   ├── metadata/{task_metadata.csv, public_reference_tasks.json}    # task_metadata.csv（每题模态统计）+ 公开题清单
+│   ├── manifest.json                                                # 可以不用管
+│   └── checksums.sha256                                             # 7,977 条文件校验和（每个文件一条）
 └── dataspace_evaluator/ # 官方 evaluator（HKUSTDial/DataSpace 克隆，纯标准库）
 ```
 
@@ -83,5 +83,4 @@ python dataspace_evaluator/evaluation/evaluate.py \
 1. 冠军自带 README 的 **0.8033 是部分分口径**（`max(0, recall − 0.1×多余列比例)`），不是「80.3% 的题全对」；
    官方 evaluator 是二值 `task_accuracy`。同一批预测，hy 的部分分 0.6628 vs 官方 0.5333。
 
-2. 换 `deepseek-v4.1-flash` 后**只要跑完就更准**（54.7% vs 50.9%），但它在 doc-heavy 题上容易跑不完
-   （7 题没产出预测），官方分母下反而更低。
+2. 换 `deepseek-v4.1-flash` 后**只要跑完就更准**（54.7% vs 50.9%），但它在 doc-heavy 题上容易跑不完，官方分母下反而更低。
