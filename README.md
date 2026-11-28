@@ -13,6 +13,8 @@
 
 // 暂无
 
+---
+
 ## Case1
 
 ### 目录
@@ -59,6 +61,8 @@ cd case1/dataspace/release && sha256sum -c DataSpace-Benchmark.zip.sha256 && unz
 - 基准：HKUSTDial/DataSpace（MIT），论文 [arXiv:2608.03451](https://arxiv.org/abs/2608.03451)
 - 方案：zhezh/kddcup2026_champion（commit `bdc874f`）
 - 评测器：HKUSTDial/DataSpace `evaluation/`
+
+---
 
 ## Case2
 
