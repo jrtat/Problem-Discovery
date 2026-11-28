@@ -1,0 +1,65 @@
+{
+  "tasks_scored": 60,
+  "mean_score": 0.6627766666666666,
+  "mean_recall": 0.6688899999999999,
+  "tasks_with_prediction": 60,
+  "mean_score_with_prediction": 0.6627766666666666,
+  "mean_recall_with_prediction": 0.6688899999999999,
+  "by_video": {
+    "with_video": {
+      "tasks": 0,
+      "mean_score": 0.0,
+      "mean_recall": 0.0
+    },
+    "without_video": {
+      "tasks": 60,
+      "mean_score": 0.6628,
+      "mean_recall": 0.6689
+    },
+    "note": "has_video = pred_path/<task>/context/video 非空 (回退到 phase2/input)"
+  },
+  "by_doc_usage": {
+    "DOC_REQUIRED": {
+      "tasks": 0,
+      "mean_score": 0.0,
+      "mean_recall": 0.0
+    },
+    "DOC_OR_STRUCT": {
+      "tasks": 0,
+      "mean_score": 0.0,
+      "mean_recall": 0.0
+    },
+    "STRUCT_ONLY": {
+      "tasks": 0,
+      "mean_score": 0.0,
+      "mean_recall": 0.0
+    },
+    "DOC_NEEDED (REQUIRED+OR_STRUCT)": {
+      "tasks": 0,
+      "mean_score": 0.0,
+      "mean_recall": 0.0
+    },
+    "note": "doc_usage 来自 gold_path/_doc_usage.json; DOC_REQUIRED=gold 单元格仅在 doc-extracted 出现, DOC_OR_STRUCT=两路都覆盖, STRUCT_ONLY=结构化即可"
+  },
+  "lambda_extra": 0.1,
+  "missing_predictions": [],
+  "run_stats": {
+    "turns": {},
+    "elapsed_s": {},
+    "note": "turns/elapsed_s 来自 pred_path/logs/<task>/; mean+TP50/75/90/95 分位"
+  },
+  "scoring_formula": {
+    "per_task_recall": "matched_cols / gold_cols",
+    "per_task_penalty": "lambda_extra * (extra_cols / pred_cols)",
+    "per_task_score": "max(0, recall - lambda_extra * (extra_cols / pred_cols))",
+    "final_score": "mean(per_task_score over all tasks)",
+    "notes": [
+      "matched_cols = column-signature multiset intersection between prediction and gold",
+      "extra_cols = max(0, pred_cols - matched_cols)",
+      "missing prediction.csv -> per_task_score = 0",
+      "to recompute with a different lambda: re-read each <task>/score.json,",
+      "  take matched_cols/gold_cols/pred_cols, plug into the formula above,",
+      "  then average across tasks."
+    ]
+  }
+}
