@@ -35,6 +35,57 @@ dataspace/
 
 ## 2. 运行&评测方法
 
+### 2.1 配置模型的 API key
+
+冠军方案只认三个环境变量（见 `dataspace_champion/src/data_agent_baseline/tools_v2/general_tools.py:35-37`）：
+`DEFAULT_MODEL_API_URL`（形如 `https://host/v1`）、`DEFAULT_MODEL_API_KEY`、`DEFAULT_MODEL_NAME`。
+支持把多个端点写进 `DEFAULT_MODEL_API_URLS`（逗号分隔）来做轮询。
+
+本仓库的辅助脚本统一从 `dataspace_champion/_deploy/.env.oc` 读取（**不入库**，模板是 `.env.oc.example`）：
+
+```bash
+cd dataspace_champion
+cp _deploy/.env.oc.example _deploy/.env.oc
+# 编辑 .env.oc：
+#   OC_KEY=<你的 API key>
+#   DEFAULT_MODEL_NAME=<模型名，如 deepseek-v4.1-flash>
+#   PARALLEL=4              # 单进程并发题数
+#   BASE_RUN=run60ds        # 分片模式下的输出目录前缀
+```
+
+- `.env.oc` 里的 `OC_KEY` 会被脚本转成 `DEFAULT_MODEL_API_KEY`；`DEFAULT_MODEL_API_URL` 不填则默认走
+  OpenCode Go 网关（`https://opencode.ai/zen/go/v1`）。换成别的 OpenAI 兼容端点时，把
+  `DEFAULT_MODEL_API_URL=` 一起写进 `.env.oc` 即可。
+- 该网关**强制要求** `x-opencode-session` 请求头，缺了会返回 `400 MissingSessionID`；
+  `_deploy/oc_launch.py` 已在 httpx 层统一补上。所以**启动请用下面的脚本**，直接
+  `python src/data_agent_baseline/zz_agent_v2.py` 会因为缺头而报错。
+
+### 2.2 启动冠军方案
+
+前置条件：Python ≥ 3.12 + [uv](https://docs.astral.sh/uv/)；冠军代码里有 `import pwd/grp`（Linux-only），
+**Windows 请用 WSL**；视频题需要本地 ASR 权重放到 `asr_models/{tiny,medium}/`（Systran/faster-whisper-*）。
+
+```bash
+cd dataspace_champion
+uv sync                                    # 安装依赖（.venv）
+
+bash _deploy/run_oc.sh pilot task_10       # 单题试跑（可并列多题）
+bash _deploy/run_shards.sh                 # 60 道公开题：3 片并行，跑完自动合并
+```
+
+产物：
+
+```text
+runs/<RUN_ID>/
+├── predictions/task_N/prediction.csv   # 评测输入
+└── temp/logs/task_N/                   # 逐题日志（对话、solver 尝试、timing.json）
+```
+
+`run_oc.sh` / `run_shards.sh` 会自动设置 `INPUT_DIR` / `OUTPUT_DIR` / `TEMP_DIR`；手工跑入口脚本时才需要自己
+`export` 这三个变量。脚本顶部的 `WS=` 是本机绝对路径，**换机器时改这一行**即可。
+
+### 2.3 评测
+
 评测口径：`task_accuracy`（二值，60 道公开题做分母）。用法：
 
 ```bash
