@@ -5,7 +5,8 @@
 ### Case1：DataSpace
 
 包含[DataSpace](https://huggingface.co/datasets/HKUSTDial/DataSpace) 基准（KDD Cup 2026 Data Agent Track 官方评测集）
-和该赛道的冠军方案 [zhezh/kddcup2026_champion](https://github.com/zhezh/kddcup2026_champion) 
+和该赛道的冠军方案 [zhezh/kddcup2026_champion](https://github.com/zhezh/kddcup2026_champion) 。
+
 并记录两个开源模型在 60 道公开参考题上的实跑结果与逐题失败分析。
 
 ### Case2
