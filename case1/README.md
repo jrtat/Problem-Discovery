@@ -4,6 +4,7 @@
 
 ```
 case1/
+├── _presentation/        # 图床
 ├── dataspace/            # DataSpace 基准（KDD Cup 2026 官方评测集）
 ├── dataspace_champion/   # 冠军方案代码（zhezh/kddcup2026_champion）
 ├── hy_flash_free/        # hy4-flash-free 在 60 道公开题上的运行结果
