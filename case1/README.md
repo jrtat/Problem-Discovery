@@ -6,7 +6,7 @@
 case1/
 ├── dataspace/            # DataSpace 基准（KDD Cup 2026 官方评测集）
 ├── dataspace_champion/   # 冠军方案代码（zhezh/kddcup2026_champion）
-├── hy_preview_free/      # hy4-flash-free 在 60 道公开题上的运行结果
+├── hy_flash_free/        # hy4-flash-free 在 60 道公开题上的运行结果
 └── deepseek_v4.1_falsh/  # deepseek-v4.1-flash 在同样 60 题上的运行结果
 ```
 
@@ -110,7 +110,7 @@ python dataspace_evaluator/evaluation/evaluate.py \
 └── predictions/task_N/prediction.csv  # 冠军方案的 agent 产出
 ```
 
-| | `hy_preview_free` | `deepseek_v4.1_falsh` |
+| | `hy_flash_free` | `deepseek_v4.1_falsh` |
 |---|---|---|
 | 模型 | `hy4-flash-free` | `deepseek-v4.1-flash` |
 | 官方 task_accuracy | **32/60 = 53.3%** | **29/60 = 48.3%** |
