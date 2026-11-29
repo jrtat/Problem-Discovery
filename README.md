@@ -41,7 +41,7 @@ https://github.com/microsoft/ACESEvals
 │   ├── dataspace/                # DataSpace 基准
 │   ├── dataspace_champion/       # 冠军方案源码 + _deploy/ 辅助脚本
 │   ├── hy_flash_free/            # hy4-flash-free 的 60 题结果
-│   └── deepseek_v4.1_falsh/      # deepseek-v4.1-flash 的 60 题结果
+│   └── deepseek_v4.1_flash/      # deepseek-v4.1-flash 的 60 题结果
 ```
 
 ### 未入库部分

@@ -8,7 +8,7 @@ case1/
 ├── dataspace/            # DataSpace 基准（KDD Cup 2026 官方评测集）
 ├── dataspace_champion/   # 冠军方案代码（zhezh/kddcup2026_champion）
 ├── hy_flash_free/        # hy4-flash-free 在 60 道公开题上的运行结果
-└── deepseek_v4.1_falsh/  # deepseek-v4.1-flash 在同样 60 题上的运行结果
+└── deepseek_v4.1_flash/  # deepseek-v4.1-flash 在同样 60 题上的运行结果
 ```
 
 ## 1. `dataspace/` —— 基准本体
@@ -112,7 +112,7 @@ python dataspace_evaluator/evaluation/evaluate.py \
 └── Consistency Problem/task_N.md      # 对ANALYSIS中，可能涉及一致性问题的错误题目的错因分析
 ```
 
-| | `hy_flash_free` | `deepseek_v4.1_falsh` |
+| | `hy_flash_free` | `deepseek_v4.1_flash` |
 |---|---|---|
 | 模型 | `hy4-flash-free` | `deepseek-v4.1-flash` |
 | 官方 task_accuracy | **32/60 = 53.3%** | **29/60 = 48.3%** |
