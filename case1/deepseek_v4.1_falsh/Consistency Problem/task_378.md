@@ -19,3 +19,7 @@
 ![](https://github.com/jrtat/Problem-Discovery/blob/main/case1/_presentation/task_378/_t378_key_rule.png?raw=true)
 
 ![](https://github.com/jrtat/Problem-Discovery/blob/main/case1/_presentation/task_378/_t378_key_sector.png?raw=true)
+
+## 结论
+
+涉及多源异构，与一致性关系不明确。
