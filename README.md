@@ -1,6 +1,6 @@
 # Problem Discovery
 
-## 目录
+## 总览
 
 ### Case1：DataSpace
 
@@ -24,6 +24,12 @@ https://github.com/microsoft/ACESEvals
 - DataClawBench 
 
 ---
+
+## 食用指南
+
+最简单：到`/caseN/<模型名>/Consistency Problem/`中，可以看到该模型的错题中，可能涉及一致性问题的题目对应的错因分析。
+
+更进一步：到`/caseN/`中的`Readme.md`中找benchmark的具体题目内容（题目，标准答案，判分标准）的位置，和模型输出答案的位置，各个`case`可能不同。
 
 ## Case1
 
