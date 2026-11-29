@@ -108,7 +108,7 @@ python dataspace_evaluator/evaluation/evaluate.py \
 ├── per_task.csv                       # （LLM总结得到的）逐题明细
 ├── evaluation_summary.json            # 官方 evaluator 原始输出
 ├── predictions/task_N/prediction.csv  # 冠军方案的 agent 产出
-└── Consistency Problem.md             # 可能是一致性问题的题目汇总
+└── Consistency Problem/task_N.md      # 对ANALYSIS中，可能涉及一致性问题的错误题目的错因分析
 ```
 
 | | `hy_flash_free` | `deepseek_v4.1_falsh` |
