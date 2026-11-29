@@ -23,8 +23,6 @@ https://github.com/microsoft/ACESEvals
 
 - DataClawBench 
 
----
-
 ## 食用指南
 
 最简单：到`/caseN/<模型名>/Consistency Problem/`中，可以看到该模型的错题中，可能涉及一致性问题的题目对应的错因分析。
