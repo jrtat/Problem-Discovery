@@ -2,12 +2,6 @@
 
 ## 总览
 
-### 食用指南
-
-最简单：到`/caseN/<模型名>/Consistency Problem/`中，可以看到该模型的错题中，可能涉及一致性问题的题目对应的错因分析。
-
-更进一步：到`/caseN/`中的`Readme.md`中找benchmark的具体题目内容的位置，和模型输出答案的位置，各个`case`可能不同。
-
 ### Case1：DataSpace
 
 包含[DataSpace](https://huggingface.co/datasets/HKUSTDial/DataSpace) 基准（KDD Cup 2026 Data Agent Track 官方评测集）
@@ -30,6 +24,20 @@ https://github.com/microsoft/ACESEvals
 - DataClawBench 
 
 ## DataSpace
+
+### 食用指南
+
+到`/caseN/<模型名>/Consistency Problem/`中，看该模型的错题中，可能涉及一致性问题的题目以及对应的错因分析。
+
+更进一步：
+
+- `/case1/dataspace/DataSpace-Benchmark/output/task_N`：标准答案（glod）。
+
+- `/case1/<模型名>/predictions/task_N`：模型给出的答案。
+
+- `/case1/<模型名>/ANALYSIS.md`：错题汇总（可以在里面看到题目）。
+
+更详细可到`/case1/`中的`Readme.md`和`/case1/<模型名>/`里的`Readme.md`中查看。
 
 ### 目录
 
