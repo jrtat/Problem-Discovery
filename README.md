@@ -29,7 +29,7 @@ https://github.com/microsoft/ACESEvals
 
 更进一步：到`/caseN/`中的`Readme.md`中找benchmark的具体题目内容的位置，和模型输出答案的位置，各个`case`可能不同。
 
-## Case1
+## DataSpace
 
 ### 目录
 
@@ -74,6 +74,6 @@ cd case1/dataspace/release && sha256sum -c DataSpace-Benchmark.zip.sha256 && unz
 
 ---
 
-## Case2
+## ExCyTIn-Bench
 
 // 暂无
