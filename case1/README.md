@@ -107,7 +107,8 @@ python dataspace_evaluator/evaluation/evaluate.py \
 ├── REPORT.md                          # （LLM仅做排版）官方 evaluator 逐题 PASS/FAIL 明细
 ├── per_task.csv                       # （LLM总结得到的）逐题明细
 ├── evaluation_summary.json            # 官方 evaluator 原始输出
-└── predictions/task_N/prediction.csv  # 冠军方案的 agent 产出
+├── predictions/task_N/prediction.csv  # 冠军方案的 agent 产出
+└── Consistency Problem.md             # 可能是一致性问题的题目汇总
 ```
 
 | | `hy_flash_free` | `deepseek_v4.1_falsh` |
