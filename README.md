@@ -36,6 +36,7 @@ https://github.com/microsoft/ACESEvals
 ```text
 .
 ├── case1/
+│   ├── _presentation/            # 图床
 │   ├── README.md                 # 整合包说明（基准 / 程序 / 结果的详细结构）
 │   ├── dataspace/                # DataSpace 基准
 │   ├── dataspace_champion/       # 冠军方案源码 + _deploy/ 辅助脚本
