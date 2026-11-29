@@ -1,6 +1,6 @@
 # Task_259
 
-## 题目&错误
+## 问题&错误
 
 - 问题：这批基金净值表现记录里，各基金简称对应的设立以来回报率分别是多少？
 - 期望列：SecuAbbr(text), RRSinceStart(number/percentage_points)｜order_sensitive=False
