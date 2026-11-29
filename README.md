@@ -11,7 +11,9 @@
 
 ### Case2
 
-- ExCyTIn-Bench: Evaluating LLM agents on Cyber Threat Investigation
+ExCyTIn-Bench: Evaluating LLM agents on Cyber Threat Investigation
+
+https://github.com/microsoft/ACESEvals
 
 ### Case3
 
