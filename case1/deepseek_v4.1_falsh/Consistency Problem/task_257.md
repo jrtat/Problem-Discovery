@@ -1,4 +1,6 @@
-# 问题&错误
+# task_259
+
+## 问题&错误
 
 - 问题：嗨，能展示一下哪些基金获得过奖项吗，并列一下是谁颁发的
 - 期望列：Fund(text), AppraisalOrg(text)｜order_sensitive=False
@@ -8,7 +10,7 @@
 
 ![展示](https://github.com/jrtat/Problem-Discovery/blob/main/case1/_presentation/cdeepseek_v4.1_flash/task_257/%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-11-29%20211825.png?raw=true)
 
-# 原因分析
+## 原因分析
 
 答案完全来自`context/doc/mf_awards.pdf`。
 
