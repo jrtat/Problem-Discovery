@@ -11,17 +11,15 @@
 
 ### Case2
 
+- ExCyTIn-Bench: Evaluating LLM agents on Cyber Threat Investigation
+
+### Case3
+
 备选：
 
 - microsoft/OpenRCA
 
 - DataClawBench 
-
-- ExCyTIn-Bench: Evaluating LLM agents on Cyber Threat Investigation
-
-### Case3
-
-
 
 ---
 
