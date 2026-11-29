@@ -1,8 +1,6 @@
-# 一致性问题
+# task_196
 
-## task_196
-
-### 问题&错误
+## 问题&错误
 
 - 问题：Among funds with a recorded initial subscription minimum, which funds have the lowest required amount? Return all ties.
 - 期望列：证券简称(text)｜order_sensitive=False
@@ -12,7 +10,7 @@
 
 ![展示](https://github.com/jrtat/Problem-Discovery/blob/main/case1/_presentation/cdeepseek_v4.1_flash/task_196/%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-11-29%20194412.png?raw=true)
 
-### 原因分析
+## 原因分析
 
 这道题的答案来自 `sql/` 子文件夹中的表（名为 `公募基金概况`）：
 
