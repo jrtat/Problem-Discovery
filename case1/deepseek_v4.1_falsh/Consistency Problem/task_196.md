@@ -26,6 +26,6 @@
 
 ![](https://github.com/jrtat/Problem-Discovery/blob/main/case1/_presentation/task_196/%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-11-29%20205214.png?raw=true)
 
+## 结论
 
-
-
+我觉得这题没道理能做对，没法从问题中确定出gold中指定的行。
