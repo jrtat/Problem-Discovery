@@ -19,3 +19,7 @@
 ![](https://github.com/jrtat/Problem-Discovery/blob/main/case1/_presentation/task_257/%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-11-29%20213257.png?raw=true)
 
 ![](https://github.com/jrtat/Problem-Discovery/blob/main/case1/_presentation/task_257/%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-11-29%20213317.png?raw=true)
+
+## 结论
+
+模型需要从距离较远的文段中发掘出关系（通过奖项记录），但这与一致性关系不明确。
