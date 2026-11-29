@@ -9,7 +9,7 @@
 
 并记录两个开源模型在 60 道公开参考题上的实跑结果与逐题失败分析。
 
-### Case2
+### Case2：ExCyTIn-Bench
 
 ExCyTIn-Bench: Evaluating LLM agents on Cyber Threat Investigation
 
