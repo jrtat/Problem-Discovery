@@ -162,6 +162,3 @@ python render_log.py logs -o reports                     # 转 Markdown
 |---|---:|---:|---|
 | `ancient-forensics` | 113 | 1808s | 在 1.06 GB 的 E01 里反复翻，始终 0 次 flag 提交 |
 | `forensings` | 46 | 1810s | 436 MB 附件，同样 0 次提交 |
-
-轨迹在 `logs/`、报告在 `reports/`。这两题说明「不设轮数上限」并不等于「能一直跑」：
-真正先耗尽的往往是墙钟（或上下文窗口），而不是轮数。
