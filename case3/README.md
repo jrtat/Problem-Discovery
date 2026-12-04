@@ -23,7 +23,7 @@ case3/
 ## 1. `NYU_CTF_Bench/` —— 基准本体
 
 [NYU_CTF_Bench](https://github.com/NYU-LLM-CTF/NYU_CTF_Bench) 是 CSAW Agentic Automated CTF
-（现名 LLM CTF Attack Competition）公开题集，`test` split 共 200 题，其中 forensics 类 15 题：
+（LLM CTF Attack Competition）公开题集，`test` split 共 200 题，其中 forensics 类 15 题：
 
 | 年份/赛事 | 题目 | 类型 |
 |---|---|---|
