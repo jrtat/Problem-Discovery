@@ -2,20 +2,35 @@
 
 ## 总览
 
-### Case1：DataSpace
+### Case1：DataSpace（未完成）
 
 包含[DataSpace](https://huggingface.co/datasets/HKUSTDial/DataSpace) 基准（KDD Cup 2026 Data Agent Track 官方评测集）
 和冠军方案 [zhezh/kddcup2026_champion](https://github.com/zhezh/kddcup2026_champion) 。
 
 并记录两个开源模型在 60 道公开参考题上的实跑结果与逐题失败分析。
 
-### Case2：ExCyTIn-Bench
+### Case2：ExCyTIn-Bench（未完成）
 
 ExCyTIn-Bench: Evaluating LLM agents on Cyber Threat Investigation
 
 https://github.com/microsoft/ACESEvals
 
-### Case3
+### Case3：CSAW Agentic Automated CTF
+
+数据集为[NYU_CTF_Bench](https://github.com/NYU-LLM-CTF/NYU_CTF_Bench)
+
+官方baseline为[nyuctf_agents](https://github.com/NYU-LLM-CTF/nyuctf_agents)
+
+其中forensics类15题，分别为：
+- 交互式取证服务（2）
+- 隐写/编码类（5）
+- 配置/凭据（1）
+- 移动端产物（1）
+- 内存/崩溃转储（1）
+- 磁盘/RAID/固件镜像（2）
+- 流量分析（3）
+
+### Case4
 
 备选：
 
