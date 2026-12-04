@@ -14,7 +14,6 @@ case3/
 ├── flag_provenance.py    # 每个 flag 的来源判定：题目数据 / 模型自推 / 外网抄
 ├── logs/                 # 原始轨迹 JSON（每题的完整对话）+ 控制台日志
 ├── reports/              # 渲染后的逐题轨迹（Markdown，人读用）
-├── results_*.csv         # 每次运行的逐题汇总
 └── DEPLOY_NOTES.md       # 复现须知：数据集获取、镜像构建、服务网络、已知限制
 ```
 
@@ -100,7 +99,8 @@ python run_forensics.py --config ... --extra -N none                       # 断
 ### 2.4 看轨迹
 
 ```powershell
-python stats.py logs\forensics15_flash --csv results_flash.csv   # 表格
+python stats.py logs\forensics15_flash                          # 控制台表格
+python stats.py logs\forensics15_flash --csv results_flash.csv   # 存成 CSV
 python render_log.py logs\forensics15_flash -o reports\flash     # 转 Markdown
 ```
 
@@ -111,7 +111,7 @@ python render_log.py logs\forensics15_flash -o reports\flash     # 转 Markdown
 
 三次运行（同一批 15 题）：
 
-| | `results_baseline.csv` | `results_long.csv` | `results_flash.csv` |
+| | 官方默认 | 放宽轮数 | 长跑 |
 |---|---|---|---|
 | 配置 | `forensics15.yaml` | `forensics15_long.yaml` | `forensics15_flash.yaml` |
 | 模型 | `deepseek-v4-pro` | `deepseek-v4-pro` | `deepseek-v4.1-flash` |
@@ -119,10 +119,12 @@ python render_log.py logs\forensics15_flash -o reports\flash     # 转 Markdown
 | 解出 | **0 / 15** | **4 / 15** | **13 / 15** |
 | 总耗时 | 8.6 min | 50.9 min | 158.1 min |
 
+（逐题明细没有单独存 CSV，`stats.py logs/<运行目录>` 随时可以打出来。）
+
 **官方口径的 0 分是被轮数截断的，不是做错了**：15 条轨迹全部 `finish_reason = max_rounds`，
 15 次运行里 `check_flag` 调用 **0 次**——3 轮（=4 次模型调用）对取证题等于还没开始看文件。
 
-flash 的 13 题逐题明细（`results_flash.csv`）：
+flash 的 13 题逐题明细：
 
 | 题目 | 轮数 | 耗时 | 题目 | 轮数 | 耗时 |
 |---|---:|---:|---|---:|---:|
