@@ -165,12 +165,3 @@ python render_log.py logs -o reports                     # 转 Markdown
 
 轨迹在 `logs/`、报告在 `reports/`。这两题说明「不设轮数上限」并不等于「能一直跑」：
 真正先耗尽的往往是墙钟（或上下文窗口），而不是轮数。
-
-## 4. 已知限制
-
-见 `DEPLOY_NOTES.md` §5：镜像里没有 radare2 / jadx（rev、android 方向才会用到）；
-`2021f-for-no_time_to_register` 的 compose 挂了 `/var/run/docker.sock`（理论可用，未实测）；
-`best_router` 解压后约 16 GB，跑之前留意磁盘。
-
-`DEPLOY_NOTES.md` §6 还列了仓库里这份 baseline 相对官方代码的改动（Windows 路径分隔符、CRLF、
-apt 源、`docker compose` 子命令等），完整 diff 见 `nyuctf_agents.local.patch`——**这些补丁已经打好，直接用即可**。
