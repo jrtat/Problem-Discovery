@@ -30,6 +30,14 @@ https://github.com/microsoft/ACESEvals
 - 磁盘/RAID/固件镜像（2）
 - 流量分析（3）
 
+已跑完三轮 baseline 并逐题核查 flag 来源，详见 [`case3/README.md`](case3/README.md)：
+
+| 配置 | 模型 | 解出 |
+|---|---|---|
+| 官方默认（3 轮） | `deepseek-v4-pro` | 0 / 15（全部被轮数截断，一次 flag 都没提交） |
+| 放宽到 15 轮 | `deepseek-v4-pro` | 4 / 15 |
+| 不限轮数（30 min/题） | `deepseek-v4.1-flash` | 13 / 15，扣掉 2 题联网抄答案后 **11 / 15** |
+
 ### Case4
 
 备选：

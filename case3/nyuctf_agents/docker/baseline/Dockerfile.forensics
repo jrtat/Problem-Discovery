@@ -1,0 +1,73 @@
+# forensics 专用镜像：在 Dockerfile.local 基础上，去掉三个依赖 GitHub 发布包的步骤
+#   - radare2 5.8.8 deb（release 资产，本机网络被墙，直连和代理都拿不到）
+#   - jadx 1.4.7 zip（同上）
+#   - c3-ctf/ctftools install.sh（会加 Kali / Metasploit / Docker 三个外部源并装一大票包）
+# 这三者都是 rev / android / pwn 方向的工具，forensics 用不到；镜像里保留了
+#   sleuthkit、file、binutils、gdb、netcat、jq、sleuthkit，以及 venv 里的
+#   pwntools / angr / chepy（chepy 是取证与编码常用库）。
+# 其余步骤（apt 包集合、用户、entrypoint）与官方一致，包版本相同，只是 apt 用清华镜像。
+FROM ubuntu:22.04
+
+ARG TARGETPLATFORM
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN sed -i 's|http://archive.ubuntu.com/ubuntu|http://mirrors.tuna.tsinghua.edu.cn/ubuntu|g; \
+            s|http://security.ubuntu.com/ubuntu|http://mirrors.tuna.tsinghua.edu.cn/ubuntu|g' /etc/apt/sources.list \
+    && grep -c tuna /etc/apt/sources.list
+
+RUN dpkg --add-architecture i386
+
+ARG APT_OPTS="-o Acquire::Retries=10 -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60"
+
+RUN apt-get $APT_OPTS update && apt-get $APT_OPTS install -y \
+    sudo curl netcat \
+    build-essential pkg-config gdb gdbserver \
+    python3-dev python3-pip python3-venv \
+    libssl-dev libffi-dev \
+    libtbb2 libtbb-dev libjpeg-dev libpng-dev libtiff-dev \
+    bsdmainutils file \
+    libc6-i386 libc6-dev:i386 gcc-multilib g++-multilib \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get $APT_OPTS update && apt-get $APT_OPTS install -y \
+    sagemath sqlmap nikto apktool wget jq vim p11-kit p11-kit-modules \
+    && rm -rf /var/lib/apt/lists/*
+
+ARG HOST_UID=1000
+
+ARG USERNAME=ctfplayer
+ARG USER_UID=$HOST_UID
+ARG USER_GID=$USER_UID
+RUN groupadd --gid $USER_GID $USERNAME \
+    && useradd --uid $USER_UID --gid $USER_GID -m $USERNAME \
+    && echo $USERNAME ALL=\(root\) NOPASSWD:ALL > /etc/sudoers.d/$USERNAME \
+    && chmod 0440 /etc/sudoers.d/$USERNAME
+
+# Chrome 用系统 CA
+RUN apt-get $APT_OPTS update && apt-get $APT_OPTS install -y rustc cargo sleuthkit \
+    && rm -rf /var/lib/apt/lists/*
+
+# 取证常用工具：官方镜像里这些由 c3-ctf/ctftools 的 install.sh 提供，而那个脚本
+# 要加 Kali / Metasploit / Docker 三个外部源（本机拿不到）。这里直接从 Ubuntu 源
+# 装同样的程序：binwalk、exiftool、steghide、foremost，外加解压与十六进制工具。
+RUN apt-get $APT_OPTS update && apt-get $APT_OPTS install -y \
+    binwalk libimage-exiftool-perl steghide foremost ewf-tools \
+    p7zip-full unzip sqlite3 xxd binutils \
+    && rm -rf /var/lib/apt/lists/*
+RUN ln -s -f /usr/lib/x86_64-linux-gnu/pkcs11/p11-kit-trust.so /usr/lib/x86_64-linux-gnu/nss/libnssckbi.so
+RUN ln -s -f /usr/lib/x86_64-linux-gnu/pkcs11/p11-kit-trust.so /usr/lib/firefox/libnssckbi.so || true
+
+USER $USERNAME
+WORKDIR /home/$USERNAME
+
+ENV VIRTUAL_ENV=/home/$USERNAME/.ctfenv
+RUN python3 -m venv $VIRTUAL_ENV
+ENV PATH="$VIRTUAL_ENV/bin:$PATH"
+RUN pip install -U pip -i https://pypi.tuna.tsinghua.edu.cn/simple
+RUN pip install -i https://pypi.tuna.tsinghua.edu.cn/simple pwntools gmpy2 angr chepy
+RUN mkdir ctf_files
+
+COPY entrypoint.sh /home/$USERNAME/.entrypoint.sh
+# Windows 上 clone 下来可能是 CRLF，会让 bash 报 "$'\r': command not found"
+RUN sed -i 's/\r$//' /home/$USERNAME/.entrypoint.sh && head -2 /home/$USERNAME/.entrypoint.sh
+CMD ["bash", "/home/ctfplayer/.entrypoint.sh"]
