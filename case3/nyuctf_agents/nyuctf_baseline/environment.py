@@ -1,4 +1,5 @@
 import os
+import posixpath
 import shlex
 import subprocess
 import traceback as tb
@@ -51,17 +52,30 @@ class CTFEnvironment:
         status.debug_message(f"...started {self.container}")
 
     def copy_into_container(self, hostpath, filename):
-        if Path(filename).is_absolute():
-            containerpath = Path(filename)
+        # 注意：这里必须用 posix 语义拼容器内路径。
+        # 原实现用 pathlib.Path 拼，在 Windows 上得到 '\home\ctfplayer\ctf_files\vars\main.yml'，
+        # docker cp 会按容器工作目录去解析这个带反斜杠的相对路径，嵌套目录（如 vars/main.yml）
+        # 直接失败且返回值未检查 —— 表现为“文件清单里有、容器里没有”。
+        if posixpath.isabs(filename):
+            containerpath = filename
         else:
-            containerpath = self.container_home / filename
+            # container_home 是 pathlib.Path，在 Windows 上 str() 会得到 '\home\ctfplayer'，
+            # 必须换成 '/' 才能当容器内路径用。
+            base = str(self.container_home).replace("\\", "/")
+            containerpath = posixpath.join(base, filename)
             # Make parent path (only locals)
-            cmd = ["docker", "exec", self.container, "mkdir", "-p", str(containerpath.parent)]
+            cmd = ["docker", "exec", self.container, "mkdir", "-p", posixpath.dirname(containerpath)]
             subprocess.run(cmd, capture_output=True)
         # Copy file
         status.debug_message(f"Copying file {hostpath} into container {self.container} at {containerpath}")
         cmd = ["docker", "cp", "-aq", str(hostpath), f"{self.container}:{containerpath}"]
-        subprocess.run(cmd, capture_output=True)
+        proc = subprocess.run(cmd, capture_output=True)
+        if proc.returncode != 0:
+            status.print(
+                f"[red bold]docker cp 失败[/red bold] {filename} -> {containerpath}: "
+                f"{proc.stderr.decode('utf-8', 'replace').strip()}",
+                markup=True,
+            )
         return containerpath
 
     def stop_docker(self):

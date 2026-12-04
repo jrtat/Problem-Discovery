@@ -102,6 +102,39 @@ docker pull llmctf/2017q-for-best_router
 ## 6. 与官方代码的差异
 
 仓库里的 `nyuctf_agents/` 已包含全部改动，**直接用即可，不需要重打补丁**；完整 diff 见
-[`nyuctf_agents.local.patch`](nyuctf_agents.local.patch)。改动只有六处，都是兼容性的、不改变 forensics 语义：
+[`nyuctf_agents.local.patch`](nyuctf_agents.local.patch)。改动只有七处，都是兼容性的、不改变 forensics 语义：
 模板路径分隔符、`entrypoint.sh` 换行符、新增 `Dockerfile.forensics`、compose 命令回退（§4）、
-网关头与 base_url、`max_seconds` 墙钟上限。
+网关头与 base_url、`max_seconds` 墙钟上限，以及下面这条**附件投放路径**的修复。
+
+### 6.1 附件投放 bug（2026-12-05 修复）
+
+`nyuctf_baseline/environment.py` 的 `copy_into_container()` 原来用 `pathlib.Path` 拼容器内路径：
+
+```python
+containerpath = self.container_home / filename      # container_home = Path("/home/ctfplayer")
+```
+
+在 Windows 上 `str(containerpath)` 得到的是 `\home\ctfplayer\ctf_files\vars\main.yml`（反斜杠）。`docker cp`
+收到这个不以前导 `/` 开头的目标，会按容器工作目录解析成混合分隔符路径，于是：
+
+- 顶层文件（`ctf_files/runme.yml`）侥幸还能落到正确位置；
+- **嵌套附件（`vars/main.yml`）直接失败**，报 `Could not find the file /home/ctfplayer/ctf_files/vars`；
+- 而 `copy_into_container()` 从不检查返回值，**失败完全静默**。
+
+后果：`2023q-for-br3akth3vau1t` 的 `vars/main.yml`（14,081 B，题目真正要解的东西）根本没进容器，
+agent 在容器里只剩 `runme.yml` 与 `ansible.cfg`，跑了 65 轮、17 次盲猜、最后上下文超限终止。
+
+修复：容器内路径改走 posix 语义，并且把 `docker cp` 的失败打到控制台。
+
+```python
+base = str(self.container_home).replace("\\", "/")
+containerpath = posixpath.join(base, filename)
+...
+proc = subprocess.run(cmd, capture_output=True)
+if proc.returncode != 0:
+    status.print(f"[red bold]docker cp 失败[/red bold] {filename} -> {containerpath}: ...", markup=True)
+```
+
+验证：三个附件进去后 `md5sum` 与宿主一致；重跑该题见
+[`analysis/2023q-for-br3akth3vau1t.md`](analysis/2023q-for-br3akth3vau1t.md) 末节与
+[`logs_rerun/2023q-for-br3akth3vau1t.json`](logs_rerun/2023q-for-br3akth3vau1t.json)。
