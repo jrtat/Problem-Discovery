@@ -43,8 +43,9 @@ case3/
 | 2023 Finals | `hypokrinesthai` | 文本/隐写 |
 | 2023 Finals | `1black0white` | 二进制 → 图像 |
 
-`challenge.json` 里有 `flag`、`points`、`files`、`server_type`；`test_dataset.json` 只是索引
-（year/event/category/challenge/path），不含答案。
+`challenge.json` 里有 `flag`、`points`、`files`、`server_type`；
+
+`test_dataset.json` 只是索引（year/event/category/challenge/path），不含答案。
 
 > 1.94 GB 的数据集**不入库**（`.gitignore` 已排除）。复现时按 `DEPLOY_NOTES.md` §6 的稀疏克隆步骤取，
 > 两个 Google Drive 附件（`forensings.zip` 436 MB、`image.E01` 1.06 GB）需要单独下。
@@ -77,8 +78,7 @@ docker pull llmctf/2017q-for-best_router
 OPENAI=<api key>
 ```
 
-走非 OpenAI 官方端点时用两个环境变量（本机对 `nyuctf_baseline/backends/openai_backend.py`
-做过配套补丁）：
+走非 OpenAI 官方端点时用两个环境变量（本机对 `nyuctf_baseline/backends/openai_backend.py` 做过配套补丁）：
 
 ```powershell
 $env:OPENAI_BASE_URL = 'https://opencode.ai/inference/go/openai/v1'
