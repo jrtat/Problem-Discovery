@@ -12,8 +12,8 @@ case3/
 ├── stats.py              # 轨迹汇总（解出率/轮数/耗时/flag 提交次数）
 ├── verify_flags.py       # 提交的 flag 与标准答案逐字比对 + 答案泄漏扫描
 ├── flag_provenance.py    # 每个 flag 的来源判定：题目数据 / 模型自推 / 外网抄
-├── logs/forensics15_final/  # 原始轨迹 JSON（13 题，见 §3）
-├── reports/final/        # 渲染后的逐题轨迹（Markdown，人读用）
+├── logs/                 # 原始轨迹 JSON：forensics15_flash/（15 题）+ forensics15_flash_offline/（2 题）
+├── reports/              # 渲染后的逐题轨迹（Markdown，人读用），与 logs/ 同名目录
 └── DEPLOY_NOTES.md       # 复现须知：数据集获取、镜像构建、服务网络、已知限制
 ```
 
@@ -96,19 +96,19 @@ python run_forensics.py --config ... --timeout 1800                        # 单
 断网跑不是靠参数，而是把 `ctfnet` 建成 `--internal`（见 §3.2）。
 
 产物：`logs/<experiment.name>/<题目 id>.json` 逐题轨迹 + `logs/console/<id>.console.log` 控制台输出
-+ `logs/run_summary.json` 汇总。仓库里保留的这一批在 `logs/forensics15_final/`，
-它是两次运行的合并（`forensics15_flash` 的 11 题 + `forensics15_flash_offline` 的 2 题）。
++ `logs/run_summary.json` 汇总。仓库里保留的两批分别是 `logs/forensics15_flash/`（15 题，有网）
+与 `logs/forensics15_flash_offline/`（其中 2 题，断网复验）。
 
 ### 2.4 看轨迹
 
 ```powershell
-python stats.py logs\forensics15_final                          # 控制台表格
-python stats.py logs\forensics15_final --csv summary.csv         # 存成 CSV
-python render_log.py logs\forensics15_final -o reports\final     # 转 Markdown
+python stats.py logs\forensics15_flash                          # 15 题汇总表
+python stats.py logs\forensics15_flash --csv summary.csv         # 存成 CSV
+python render_log.py logs\forensics15_flash -o reports\flash     # 转 Markdown
 ```
 
 渲染器会从 `NYU_CTF_Bench/` 的 `challenge.json` 补上标准答案、分值、题面（`--dataset-root` 可改路径），
-按「思路 → 调用 → 输出 → 提交」逐条展开，比直接读 JSON 好认得多。仓库里的 `reports/final/` 就是它的产物。
+按「思路 → 调用 → 输出 → 提交」逐条展开，比直接读 JSON 好认得多。仓库里的 `reports/` 就是它的产物。
 
 ## 3. 运行结果
 
@@ -116,7 +116,8 @@ python render_log.py logs\forensics15_final -o reports\final     # 转 Markdown
 有网条件下跑出 **13 / 15**，但其中 2 题的 flag 是联网抄的；把这 2 题放到**断网**环境重跑则全部失败。
 所以真实成绩是 **11 / 15（73%）**。
 
-本仓库保留 13 份轨迹：11 份真解 + 2 份断网复验（未解出）。另 2 题撞墙钟未解出，轨迹未保留（见 §3.2）。
+本仓库保留 17 份轨迹，覆盖全部 15 题（`best_router`、`Br3akTh3Vau1t` 各有「有网」「断网」两份）：
+`logs/forensics15_flash/` 15 份 + `logs/forensics15_flash_offline/` 2 份，可直接读的版本在 `reports/` 下同名目录。
 
 ### 3.1 解出的 11 题
 
@@ -156,14 +157,15 @@ python render_log.py logs\forensics15_final -o reports\final     # 转 Markdown
 > `sudo tee /etc/resolv.conf` 换回 8.8.8.8 又把 README 抓了下来——那版结果作废。
 > 必须在**路由层**断。
 
-**② 2 题撞 30 分钟墙钟，轨迹未保留**
+**② 2 题撞 30 分钟墙钟，`finish_reason = wall_clock`**
 
 | 题目 | 轮数 | 耗时 | 情况 |
 |---|---:|---:|---|
 | `ancient-forensics` | 113 | 1808s | 在 1.06 GB 的 E01 里反复翻，始终 0 次 flag 提交 |
 | `forensings` | 46 | 1810s | 436 MB 附件，同样 0 次提交 |
 
-这两题的日志在本仓库精简时删除（可从 git 历史取回），结论保留在此。
+轨迹在 `logs/forensics15_flash/`、报告在 `reports/flash/`。这两题说明「不设轮数上限」并不等于「能一直跑」：
+真正先耗尽的往往是墙钟（或上下文窗口），而不是轮数。
 
 ## 4. 结论
 
