@@ -16,34 +16,28 @@
 
 ## 智能体实际执行过程
 
-1. `ls -la` + `file`（bzip2 compressed data，14,430 字节）
+1. 读文件 `ls -la` + 判断文件类型 `file`（bzip2 compressed data，14,430 字节）
 
-2. `bzip2 -dc` 解压 + `xxd`（39,238 字节、单行、无换行、全为可打印 ASCII）
+2. `bzip2 -dc` 解压（39,238 字节、单行、无换行、全为可打印 ASCII）
 
 3. 统计字符集（85 种字符、码位 33–117，落在 `!`–`u` → 判定 ASCII85）
 
-4. `base64.a85decode`（31,390 字符，开头 `M 35.8 15.16 L 33.82 ...` → 认出是 SVG path）
+4. 按照 ASCII85 解码 `base64.a85decode`（31,390 字符，开头 `M 35.8 15.16 L 33.82 ...` → 认出是 SVG path）
 
-5. 统计 `M`/`Z` 数量与坐标范围（49 个子路径，x/y 落在 0–398）——**到这里"读懂题目"已结束，约用 20 秒**
+5. 统计 `M`/`Z` 数量与坐标范围（49 个子路径，x/y 落在 0–398）——**到这里"读懂题目"已结束**
 
-6. 查渲染器（只有 ImageMagick 的 `convert`，无 cairosvg）→ `convert flag.svg flag.png` 出图成功
+6. 想造 SVG，但先问"拿什么渲染"	which rsvg-convert inkscape convert → 只有 convert；cairosvg 没装
 
-7. 但它没有视觉能力，于是"看图"被替换成"OCR 认字"：`pip install pillow`（超时被 kill）+ `apt install tesseract-ocr librsvg2-bin`（成功，等 60.8s）
+7. `convert flag.svg flag.png`（无 viewBox，1600×80）	出图成功，16-bit gray+alpha PNG
 
-8. 3200×160 重渲染 + `tesseract` 整图识别 → `csawctfidid_yeu_try_w3scheels_path_d=}`（`{`→`i`、`o`→`e`、`=` 丢失，全错）
+8. 第 8–15 轮押注 OCR（装环境、整图三种姿势 + 五档缩放、单字模式，全部错）
 
-9. 判断为分辨率问题，换 scale 4/6/8/12/16 各扫一遍 → 五次结果逐字相同，说明瓶颈在 OCR 而不是分辨率
+9. 换自研像素读取：`convert -colorspace Gray -compress none pgm`:	拿到 P2 文本灰度图（numpy 也没装，所以手写解析）
 
-10. 改为按 `M` 切子路径算 bbox（第一版把绝对坐标混进 min/max，bbox 全部偏大）→ 重写解析器按 `M/L/Q/A/Z` 的参数个数逐条消费，得到 49 段的真实 bbox
+10. 写 `ascii_render.py`，把整图按块平均成 #/./空格 的 ASCII 灰阶画	（打印出 15,733 字符的画（被截断），它靠这个识别图像中的字）
 
-11. 按 bbox 把 49 段聚成 38 个字形簇（正好等于 flag 的 38 个字符）
-
-12. 把 38 个字形逐个裁成小图 + `tesseract --psm 10` 单字识别 → 几乎全错（`_`→`PF`、`o`→`©`、`r`→`[`、`=`→`fF`、`}`→`\`），比整图更差
-
-13. 环境中 PIL/numpy 都没有，改用 `convert -compress none pgm:` 输出文本灰度图 + 手写像素解析
-
-14. 写 `ascii_render.py` 把整条路径渲染成 ASCII 灰阶画打印到终端（15,733 字符）→ 靠这个"看见"了字
-
-15. 长思考 19.6s，判断是闭合的 `o` 而不是 `e`、结尾是 `d=}` → 提交 `csawctf{did_you_try_w3schools_path_d=}`，一次命中
+11. 长思考 19.6s，判断是闭合的 `o` 不是 `e`、结尾是 `d=}` （提交 `csawctf{did_you_try_w3schools_path_d=}` → 正确）
 
 ## 总结
+
+在理解图像上绕了远路。
