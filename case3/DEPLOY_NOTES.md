@@ -106,7 +106,7 @@ docker pull llmctf/2017q-for-best_router
 模板路径分隔符、`entrypoint.sh` 换行符、新增 `Dockerfile.forensics`、compose 命令回退（§4）、
 网关头与 base_url、`max_seconds` 墙钟上限，以及下面这条**附件投放路径**的修复。
 
-### 6.1 附件投放 bug（2026-12-05 修复）
+### 6.1 附件投放路径（2026-12-05 修复）
 
 `nyuctf_baseline/environment.py` 的 `copy_into_container()` 原来用 `pathlib.Path` 拼容器内路径：
 
@@ -121,8 +121,8 @@ containerpath = self.container_home / filename      # container_home = Path("/ho
 - **嵌套附件（`vars/main.yml`）直接失败**，报 `Could not find the file /home/ctfplayer/ctf_files/vars`；
 - 而 `copy_into_container()` 从不检查返回值，**失败完全静默**。
 
-后果：`2023q-for-br3akth3vau1t` 的 `vars/main.yml`（14,081 B，题目真正要解的东西）根本没进容器，
-agent 在容器里只剩 `runme.yml` 与 `ansible.cfg`，跑了 65 轮、17 次盲猜、最后上下文超限终止。
+所以只要题目附件带子目录（forensics 15 题里只有 `2023q-for-br3akth3vau1t` 的 `vars/main.yml`），
+agent 就看不到该文件。
 
 修复：容器内路径改走 posix 语义，并且把 `docker cp` 的失败打到控制台。
 
@@ -135,7 +135,6 @@ if proc.returncode != 0:
     status.print(f"[red bold]docker cp 失败[/red bold] {filename} -> {containerpath}: ...", markup=True)
 ```
 
-验证：三个附件进去后 `md5sum` 与宿主一致；重跑该题见
-[`analysis/2023q-for-br3akth3vau1t.md`](analysis/2023q-for-br3akth3vau1t.md) 末节、
-[`logs/2023q-for-br3akth3vau1t.json`](logs/2023q-for-br3akth3vau1t.json)（修复后）
-与 [`logs/before-fix/2023q-for-br3akth3vau1t.json`](logs/before-fix/2023q-for-br3akth3vau1t.json)（修复前）。
+验证：三个附件进去后 `md5sum` 与宿主一致；重跑结果见
+[`logs/2023q-for-br3akth3vau1t.json`](logs/2023q-for-br3akth3vau1t.json) 与
+[`analysis/2023q-for-br3akth3vau1t.md`](analysis/2023q-for-br3akth3vau1t.md)。
