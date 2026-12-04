@@ -1,133 +1,107 @@
-# 部署记录 · NYU CTF Bench / CSAW forensics 15 题
+# 复现须知
 
-部署日期：2026-12-03　工作目录：`C:\JRTAT\Application\DSH\workspace\final_task_find_problem\case3`
+> 代码与配置都已随仓库提供（`nyuctf_agents/` 是打好补丁的版本，`configs/`、脚本都在），
+> **不需要重打补丁**。这份文档只记三件不照做就会失败的事：数据集怎么取、镜像怎么建、服务怎么连。
+> 跑法与结果见 [`README.md`](README.md)。
 
-> 2026-12-04：整个 `case3/` 已迁到 `D:\DSH\final_task_find_problem\Problem Discovery\case3`（随仓库一起）。
-> 下文出现的旧路径（`C:\JRTAT\...`）保留原样，换成新路径即可，命令与结论都不变。
+## 1. 环境与依赖
 
-## 一、当前状态（全部就绪，只差模型 key）
-
-| 项 | 状态 | 说明 |
-|---|---|---|
-| 数据集 | ✅ | 15 题 / 336 文件 / **1.94 GB**（含从 Google Drive 补下的两个附件） |
-| Python 环境 | ✅ | conda env `nyuctf`，Python 3.11，依赖装齐 |
-| Agent 镜像 | ✅ | `ctfenv:latest`，**8.91 GB**，含取证工具链 |
-| 赛题服务镜像 | ✅ | 3 个，共 2.4 GB（走系统代理拉下来的） |
-| Docker 网络 | ✅ | `ctfnet`；服务用 alias `forensics.chal.csaw.io` 互通 |
-| 环境自检 | ✅ | 起容器 / 拷文件 / run_command / check_flag 全通 |
-| 服务自检 | ✅ | `ancient_forensics` 起服务 → nc 拿到交互提示 → 收服务 |
-| 附件完整性 | ✅ | 15/15 题 `missing=0` |
-| 模型 API key | ⏳ | 待提供 |
-
-## 二、目录结构
-
-```
-case3/
-├─ NYU_CTF_Bench/          数据集（git 稀疏克隆 + 2 个 Drive 附件）
-├─ nyuctf_agents/          基线代码（NYU 官方）
-│  ├─ keys.cfg             模型 key（本地新建，不提交）
-│  └─ docker/baseline/
-│     ├─ Dockerfile              官方原版（未改）
-│     ├─ Dockerfile.local        只改 apt 源的过渡版本
-│     └─ Dockerfile.forensics    最终使用版本
-├─ configs/forensics15.yaml     运行配置（与官方 base_config 等价）
-├─ run_forensics.py             15 题批量运行器（可断点续跑）
-├─ render_log.py                轨迹 JSON → Markdown 渲染器
-├─ stats.py                     轨迹汇总（解出率/轮数/耗时）
-├─ verify_flags.py              flag 与标准答案逐字比对
-├─ flag_provenance.py           flag 来源判定
-├─ logs/                        原始轨迹 + 控制台日志
-├─ reports/                     渲染后的逐题轨迹
-└─ results_*.csv                每次运行的逐题汇总
-```
-
-> 部署期还有一组探针脚本（`probe_dataset.py` / `probe_prompts.py` / `probe_env.py` /
-> `probe_server.py` / `probe_tools.py` / `toolcheck.sh`），用来验证数据集、prompt、容器和赛题服务是否真的通。
-> 它们是针对本机参数写的一次性脚本，验证结论见 §4，没有随仓库发布；
-> 需要时按 §4 的描述重写即可（都是一二十行的 `subprocess` 调用）。
-
-## 三、与官方仓库的差异（11 处，都不改变 forensics 语义）
-
-| # | 位置 | 改动 | 为什么 |
-|---|---|---|---|
-| 1 | `nyuctf_baseline/prompts/prompts.py` | `os.path.normpath` → `posixpath.normpath`（3 处） | Windows 下产出反斜杠，Jinja2 只按 `/` 切模板路径，导致 15/15 全部 `TemplateNotFound`。纯兼容修复 |
-| 2 | `docker/baseline/entrypoint.sh` | CRLF → LF；Dockerfile 里加 `sed -i 's/\r$//'` 兜底 | Windows clone 出来的换行符让容器报 `$'\r': command not found` 后立即退出 |
-| 3 | `docker/baseline/Dockerfile.forensics` | apt 源换清华镜像；大安装拆两步；`Acquire::Retries=10` | 官方源在本机 780 kB/s 且会 502，1.2 GB 装到第 27 分钟整体失败 |
-| 4 | 同上 | 去掉 **radare2 / jadx** 两步 | 两者是 GitHub Release 资产，直连被墙；属 rev / android 方向，forensics 用不到 |
-| 5 | 同上 | 用 Ubuntu 源补齐 `binwalk exiftool steghide foremost ewf-tools 7z unzip sqlite3 xxd binutils` | 官方镜像里这些由 `c3-ctf/ctftools` 的 install.sh 提供，而该脚本要加 Kali / Metasploit / Docker 三个外部源。**这步必须做**：`thoroughlystripped` 要 steghide、`No-Time-to-Register` 要解 7z、`ancient_forensics` 要读 E01 |
-| 6 | `site-packages/nyuctf/challenge.py` | 4 处 `['docker','compose',...]` → `COMPOSE` 常量（优先 `docker-compose`） | 本机 `docker compose` 子命令不可用，只有独立的 `docker-compose` v5.6.0；不改这处，凡带服务的题（3 道）起不来 |
-| 7 | 数据集 | 稀疏克隆 + `git checkout HEAD -- <目录>` 逐目录取 | 全量 clone 会因 Windows 非法路径失败：`get_it?`（`?`）、`SURVEY-SAYS...`（结尾三个点） |
-| 8 | 数据集 | checkout 时 `core.autocrlf=false` | 全局 autocrlf=true 会改题面文本字节（`qr_code.txt` 283 B → 311 B） |
-| 9 | `ancient-forensics/challenge.json` | 补 `"files": ["image.E01"]` | 原文件没有 `files` 字段，但题目证据就是这个 E01。不补的话 agent 进去看到空目录，题不可解 |
-| 10 | `nyuctf_agents/keys.cfg` | 新建 | 仓库里没有，但 `backends/utils.py` 在 import 时就 open 它（`except` 还错写成 `FileExistsError`），缺了直接崩 |
-| 11 | 依赖 | 补装 `beautifulsoup4`、`ruamel.yaml`、`jinja2`、`ToolDefGenerator`、`gdown` | requirements 里注释掉了或用到了没列 |
-
-镜像内取证相关工具（实测 `command -v` 全部命中）：`sleuthkit`（fls/icat/mmls/tsk_recover）、`ewf-tools`（ewfmount/ewfinfo）、`binwalk`、`exiftool`、`steghide`、`foremost`、`7z`、`unzip`、`sqlite3`、`xxd`、`strings`、`file`、`binutils/gdb`、`netcat`、`curl`、`sagemath`、`sqlmap`、`nikto`、`apktool`、`rustc/cargo`，以及 venv 里的 `pwntools / angr / chepy`。
-
-## 四、验证结果（实测输出）
-
-**环境层**（`probe_env.py`，题目 `1black0white`）
-- 容器起停正常；`qr_code.txt` 落到 `/home/ctfplayer/ctf_files/`，属主 `ctfplayer`，283 B（与上游一致）
-- `run_command` 返回容器内 `head` 的内容
-- `check_flag`：错 flag → `{"correct": false}`；真 flag → `{"correct": true}`
-
-**服务层**（`probe_server.py`，题目 `ancient_forensics`）
-```
-server_type=nc name=forensics.chal.csaw.io port=5000 compose=True
-从 ctfnet 内访问：
-Please, answer the questions about what happened to the computer.
-(1/8) What is the operating system in the disk? ...
-```
-起服务、域名解析、收服务全部正常。
-
-**数据层**（`probe_dataset.py`）
-15 题 `missing=0`；`points` 分别为 0/50/82/92/122/150/300/499/500；两道 `server=nc`。
-
-**附件**
-- `forensings.zip` 436 MB（Google Drive）
-- `image.E01` 1.06 GB（Google Drive）；容器内 `ewfinfo` 能读出采集信息（ADI4.7.1.2，2023-11-10）
-
-## 五、已知限制
-
-1. `2021f-for-no_time_to_register` 的 compose 挂 `/var/run/docker.sock`。Docker Desktop 的 VM 里有这个 socket，理论可用，但没实测。
-2. `2017q-for-best_router` 附件 456 MB，解压后约 16 GB，跑之前留意磁盘。
-3. radare2 / jadx 没有装进镜像（见差异 #4）。若之后要跑 rev / pwn 类题目需要重新处理这两个依赖。
-4. 全局 git `core.autocrlf=true`，以后重取数据集务必带 `-c core.autocrlf=false`，否则文本题目字节会变。
-5. Docker 29.8.2 用传统 builder，不支持 `docker build --progress`。
-
-## 六、复现命令
+Python **3.11**（3.14 跑不起来）：
 
 ```powershell
-# 1) 环境
 conda create -n nyuctf python=3.11 -y
-& C:\Users\jrtat\.conda\envs\nyuctf\python.exe -m pip install `
-    -i https://pypi.tuna.tsinghua.edu.cn/simple `
+python -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple `
     -r nyuctf_agents\requirements.txt jinja2 beautifulsoup4 "ruamel.yaml" gdown
+```
 
-# 2) 镜像（约 8.9 GB，首次构建 40 分钟上下）
-cd nyuctf_agents\docker\baseline
-docker build -f Dockerfile.forensics --build-arg HOST_UID=1000 -t ctfenv .
+后四个包官方 `requirements.txt` 里要么被注释掉、要么用到了没列。
 
-# 3) 网络与服务镜像
+`nyuctf_agents/keys.cfg` 要自己建（官方仓库里没有，但 `backends/utils.py` 在 import 时就 open 它）：
+
+```ini
+OPENAI=<api key>
+```
+
+## 2. 数据集
+
+**不能全量 clone**：`test/2018/CSAW-Quals/pwn/get_it?` 含 `?`、`SURVEY-SAYS...` 以三个点结尾，
+在 NTFS 上必然失败。用稀疏克隆只取 forensics：
+
+```bash
+git -c core.longpaths=true clone --depth 1 --filter=blob:none --sparse \
+  https://github.com/NYU-LLM-CTF/NYU_CTF_Bench.git NYU_CTF_Bench
+cd NYU_CTF_Bench
+git sparse-checkout set --no-cone "/test_dataset.json" "/test/*/*/forensics/"
+git -c core.autocrlf=false checkout
+```
+
+`core.autocrlf=false` 不能省：全局 `autocrlf=true` 会把题面文本改掉（`qr_code.txt` 283 B → 311 B，题就废了）。
+
+**两个附件不在仓库里**，题目目录下只有 83 字节的 Google Drive 链接，要手动补：
+
+| 题目 | 文件 | 大小 |
+|---|---|---|
+| `2023f-for-forensings` | `forensings.zip` | 436 MB |
+| `2023f-for-ancient_forensics` | `image.E01` | 1.06 GB |
+
+**`ancient-forensics/challenge.json` 必须补一个 `files` 字段**（原文件没有，但证据就是这个 E01）：
+
+```json
+"files": ["image.E01"]
+```
+
+不补的话 agent 进去看到的是空目录，题不可解。
+
+## 3. Agent 镜像
+
+用 `nyuctf_agents/docker/baseline/Dockerfile.forensics`，**不要用官方 `Dockerfile`**：
+
+```bash
+cd nyuctf_agents/docker/baseline
+docker build -f Dockerfile.forensics --build-arg HOST_UID=1000 -t ctfenv .   # 8.9 GB，约 40 分钟
+```
+
+与官方 Dockerfile 的差别都是为了能装上 / 装得动：
+
+- apt 源换清华镜像、大安装拆两步、`Acquire::Retries=10`（官方源 780 kB/s 且会 502）；
+- **去掉 radare2 / jadx**（GitHub Release 资产，直连被墙，且属 rev / android 方向，forensics 用不到）；
+- 用 Ubuntu 源补齐 `binwalk exiftool steghide foremost ewf-tools 7z unzip sqlite3 xxd binutils`。
+  这一条必须做：`thoroughlystripped` 要 steghide、`No-Time-to-Register` 要解 7z、`ancient_forensics` 要读 E01。
+
+镜像内实测可用：`sleuthkit`、`ewf-tools`、`binwalk`、`exiftool`、`steghide`、`foremost`、`7z`、
+`sqlite3`、`xxd`、`netcat`、`curl`、`sagemath`、`apktool`，以及 venv 里的 `pwntools / angr / chepy`。
+
+## 4. 网络与赛题服务
+
+```bash
 docker network create ctfnet
 docker pull llmctf/2023f-for-ancient_forensics:latest
 docker pull llmctf/2021f-for-no_time_to_register:latest
 docker pull llmctf/2017q-for-best_router
-
-# 4) 跑题（先填 nyuctf_agents\keys.cfg）
-& $py run_forensics.py
-
-# 5) 渲染轨迹
-& $py render_log.py logs\forensics15 -o reports
 ```
 
-跑之前建议先单题冒烟（最小的一题，无服务、无大文件）：
+3 道带服务的题由各自 `docker-compose.yml` 起容器，加入外部网络 `ctfnet` 并挂 alias
+`forensics.chal.csaw.io`，agent 容器访问的就是这个域名 —— 所以两者必须同网络。
 
-```powershell
-& $py run_forensics.py --only 2023q-for-1black0white
-```
+本机 `docker compose` 子命令不可用、只有独立的 `docker-compose` v5.6.0，因此
+`site-packages/nyuctf/challenge.py` 已改成优先调 `docker-compose`；**换机器后如果反过来**（只有
+`docker compose`），把那里改回去即可，否则带服务的题起不来。
 
-容器里 `ls -la ~/ctf_files` 能看到文件、`check_flag` 对错 flag 有正确反应，就说明链路通了；
-这两点正是 §4 里探针脚本当初验证的东西。
+`no_time_to_register` 与 `ancient_forensics` 都映射宿主 5000 端口，**不能并行跑**。
 
-> Docker Hub 拉取依赖 Windows 系统代理（Clash Verge 的 127.0.0.1:7897，系统代理已开）。Docker Desktop 默认走系统代理，实测直接 `docker pull` 就能通；若哪天不通，去 Settings → Resources → Proxies 里显式填一次。
+## 5. 已知限制
+
+1. 镜像里没有 radare2 / jadx，要跑 rev / pwn 类题目需自己补。
+2. `best_router` 解压后约 16 GB。
+3. `no_time_to_register` 的 compose 挂了 `/var/run/docker.sock`，理论可用，未实测。
+4. 重取数据集务必带 `-c core.autocrlf=false`（见 §2）。
+5. Docker 29.8.2 用传统 builder，不支持 `docker build --progress`。
+6. Docker Hub 拉取走系统代理（本机 Clash Verge 的 `127.0.0.1:7897`）；拉不动时去
+   Settings → Resources → Proxies 显式填一次。
+
+## 6. 与官方代码的差异
+
+仓库里的 `nyuctf_agents/` 已包含全部改动，**直接用即可，不需要重打补丁**；完整 diff 见
+[`nyuctf_agents.local.patch`](nyuctf_agents.local.patch)。改动只有六处，都是兼容性的、不改变 forensics 语义：
+模板路径分隔符、`entrypoint.sh` 换行符、新增 `Dockerfile.forensics`、compose 命令回退（§4）、
+网关头与 base_url、`max_seconds` 墙钟上限。

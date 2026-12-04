@@ -15,7 +15,7 @@ case3/
 ├── logs/                 # 原始轨迹 JSON（每题的完整对话）+ 控制台日志
 ├── reports/              # 渲染后的逐题轨迹（Markdown，人读用）
 ├── results_*.csv         # 每次运行的逐题汇总
-└── DEPLOY_NOTES.md       # 部署记录：与官方仓库的 11 处差异、镜像、验证输出
+└── DEPLOY_NOTES.md       # 复现须知：数据集获取、镜像构建、服务网络、已知限制
 ```
 
 ## 1. `NYU_CTF_Bench/` —— 基准本体
@@ -45,7 +45,7 @@ case3/
 
 `test_dataset.json` 只是索引（year/event/category/challenge/path），不含答案。
 
-> 1.94 GB 的数据集**不入库**（`.gitignore` 已排除）。复现时按 `DEPLOY_NOTES.md` §6 的稀疏克隆步骤取，
+> 1.94 GB 的数据集**不入库**（`.gitignore` 已排除）。复现时按 `DEPLOY_NOTES.md` §2 的稀疏克隆步骤取，
 > 两个 Google Drive 附件（`forensings.zip` 436 MB、`image.E01` 1.06 GB）需要单独下。
 
 ## 2. 运行方法
@@ -181,5 +181,5 @@ flash 的 13 题逐题明细（`results_flash.csv`）：
 `2021f-for-no_time_to_register` 的 compose 挂了 `/var/run/docker.sock`（理论可用，未实测）；
 `best_router` 解压后约 16 GB，跑之前留意磁盘。
 
-`DEPLOY_NOTES.md` §3 还列了与官方仓库的全部 11 处差异（Windows 路径分隔符、CRLF、apt 源、
-`docker compose` 子命令、数据集 `core.autocrlf`、缺失的 `keys.cfg` 等），以及每处为什么必须改。
+`DEPLOY_NOTES.md` §6 还列了仓库里这份 baseline 相对官方代码的改动（Windows 路径分隔符、CRLF、
+apt 源、`docker compose` 子命令等），完整 diff 见 `nyuctf_agents.local.patch`——**这些补丁已经打好，直接用即可**。
