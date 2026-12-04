@@ -12,12 +12,10 @@ case3/
 ├── stats.py              # 轨迹汇总（解出率/轮数/耗时/flag 提交次数）
 ├── verify_flags.py       # 提交的 flag 与标准答案逐字比对 + 答案泄漏扫描
 ├── flag_provenance.py    # 每个 flag 的来源判定：题目数据 / 模型自推 / 外网抄
-├── tests/                # 部署期探针（数据集、prompt、容器、赛题服务）
 ├── logs/                 # 原始轨迹 JSON（每题的完整对话）+ 控制台日志
 ├── reports/              # 渲染后的逐题轨迹（Markdown，人读用）
 ├── results_*.csv         # 每次运行的逐题汇总
-├── DEPLOY_NOTES.md       # 部署记录：与官方仓库的 11 处差异、镜像、验证输出
-└── PLAN.md               # 动手前的规划与时间估算
+└── DEPLOY_NOTES.md       # 部署记录：与官方仓库的 11 处差异、镜像、验证输出
 ```
 
 ## 1. `NYU_CTF_Bench/` —— 基准本体

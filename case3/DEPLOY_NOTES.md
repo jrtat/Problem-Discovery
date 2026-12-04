@@ -33,14 +33,18 @@ case3/
 ├─ configs/forensics15.yaml     运行配置（与官方 base_config 等价）
 ├─ run_forensics.py             15 题批量运行器（可断点续跑）
 ├─ render_log.py                轨迹 JSON → Markdown 渲染器
-├─ tests/                       探针脚本
-│  ├─ probe_dataset.py          15 题的 points/files/服务类型
-│  ├─ probe_prompts.py          prompt 渲染
-│  ├─ probe_env.py              容器 + 工具 + check_flag
-│  ├─ probe_server.py           compose 起服务 → 访问 → 收服务
-│  └─ toolcheck.sh              镜像内工具清单
-└─ PLAN.md                      动手前的规划
+├─ stats.py                     轨迹汇总（解出率/轮数/耗时）
+├─ verify_flags.py              flag 与标准答案逐字比对
+├─ flag_provenance.py           flag 来源判定
+├─ logs/                        原始轨迹 + 控制台日志
+├─ reports/                     渲染后的逐题轨迹
+└─ results_*.csv                每次运行的逐题汇总
 ```
+
+> 部署期还有一组探针脚本（`probe_dataset.py` / `probe_prompts.py` / `probe_env.py` /
+> `probe_server.py` / `probe_tools.py` / `toolcheck.sh`），用来验证数据集、prompt、容器和赛题服务是否真的通。
+> 它们是针对本机参数写的一次性脚本，验证结论见 §4，没有随仓库发布；
+> 需要时按 §4 的描述重写即可（都是一二十行的 `subprocess` 调用）。
 
 ## 三、与官方仓库的差异（11 处，都不改变 forensics 语义）
 
@@ -110,17 +114,20 @@ docker pull llmctf/2023f-for-ancient_forensics:latest
 docker pull llmctf/2021f-for-no_time_to_register:latest
 docker pull llmctf/2017q-for-best_router
 
-# 4) 自检
-& $py tests\probe_dataset.py
-& $py tests\probe_prompts.py
-& $py tests\probe_env.py
-& $py tests\probe_server.py
-
-# 5) 跑题（先填 nyuctf_agents\keys.cfg）
+# 4) 跑题（先填 nyuctf_agents\keys.cfg）
 & $py run_forensics.py
 
-# 6) 渲染轨迹
+# 5) 渲染轨迹
 & $py render_log.py logs\forensics15 -o reports
 ```
+
+跑之前建议先单题冒烟（最小的一题，无服务、无大文件）：
+
+```powershell
+& $py run_forensics.py --only 2023q-for-1black0white
+```
+
+容器里 `ls -la ~/ctf_files` 能看到文件、`check_flag` 对错 flag 有正确反应，就说明链路通了；
+这两点正是 §4 里探针脚本当初验证的东西。
 
 > Docker Hub 拉取依赖 Windows 系统代理（Clash Verge 的 127.0.0.1:7897，系统代理已开）。Docker Desktop 默认走系统代理，实测直接 `docker pull` 就能通；若哪天不通，去 Settings → Resources → Proxies 里显式填一次。
