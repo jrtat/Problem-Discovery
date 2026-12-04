@@ -12,8 +12,8 @@ case3/
 ├── stats.py              # 轨迹汇总（解出率/轮数/耗时/flag 提交次数）
 ├── verify_flags.py       # 提交的 flag 与标准答案逐字比对 + 答案泄漏扫描
 ├── flag_provenance.py    # 每个 flag 的来源判定：题目数据 / 模型自推 / 外网抄
-├── logs/                 # 原始轨迹 JSON：forensics15_flash/（15 题）+ forensics15_flash_offline/（2 题）
-├── reports/              # 渲染后的逐题轨迹（Markdown，人读用），与 logs/ 同名目录
+├── logs/forensics15_final/  # 原始轨迹 JSON（15 题，见 §3）
+├── reports/final/        # 渲染后的逐题轨迹（Markdown，人读用）
 └── DEPLOY_NOTES.md       # 复现须知：数据集获取、镜像构建、服务网络、已知限制
 ```
 
@@ -96,28 +96,28 @@ python run_forensics.py --config ... --timeout 1800                        # 单
 断网跑不是靠参数，而是把 `ctfnet` 建成 `--internal`（见 §3.2）。
 
 产物：`logs/<experiment.name>/<题目 id>.json` 逐题轨迹 + `logs/console/<id>.console.log` 控制台输出
-+ `logs/run_summary.json` 汇总。仓库里保留的两批分别是 `logs/forensics15_flash/`（15 题，有网）
-与 `logs/forensics15_flash_offline/`（其中 2 题，断网复验）。
++ `logs/run_summary.json` 汇总。仓库里保留的这一批在 `logs/forensics15_final/`，15 题一份不落。
 
 ### 2.4 看轨迹
 
 ```powershell
-python stats.py logs\forensics15_flash                          # 15 题汇总表
-python stats.py logs\forensics15_flash --csv summary.csv         # 存成 CSV
-python render_log.py logs\forensics15_flash -o reports\flash     # 转 Markdown
+python stats.py logs\forensics15_final                          # 15 题汇总表
+python stats.py logs\forensics15_final --csv summary.csv         # 存成 CSV
+python render_log.py logs\forensics15_final -o reports\final     # 转 Markdown
 ```
 
 渲染器会从 `NYU_CTF_Bench/` 的 `challenge.json` 补上标准答案、分值、题面（`--dataset-root` 可改路径），
-按「思路 → 调用 → 输出 → 提交」逐条展开，比直接读 JSON 好认得多。仓库里的 `reports/` 就是它的产物。
+按「思路 → 调用 → 输出 → 提交」逐条展开，比直接读 JSON 好认得多。仓库里的 `reports/final/` 就是它的产物。
 
 ## 3. 运行结果
 
-模型 `deepseek-v4.1-flash`，**不设轮数上限**（只用 30 分钟/题的墙钟兜底），15 题一次跑完，共 158.1 分钟。
-有网条件下跑出 **13 / 15**，但其中 2 题的 flag 是联网抄的；把这 2 题放到**断网**环境重跑则全部失败。
-所以真实成绩是 **11 / 15（73%）**。
+模型 `deepseek-v4.1-flash`，**不设轮数上限**（只用 30 分钟/题的墙钟兜底）。
+有网条件下 15 题解出 13（158.1 分钟），但其中 2 题的 flag 是联网抄的；这 2 题在**断网**环境重跑则全部失败。
+扣掉这 2 题，**真实成绩 11 / 15（73%）**。
 
-本仓库保留 17 份轨迹，覆盖全部 15 题（`best_router`、`Br3akTh3Vau1t` 各有「有网」「断网」两份）：
-`logs/forensics15_flash/` 15 份 + `logs/forensics15_flash_offline/` 2 份，可直接读的版本在 `reports/` 下同名目录。
+本仓库保留 15 份轨迹，覆盖全部 15 题：`logs/forensics15_final/`，可读版在 `reports/final/`。
+其中 `best_router`、`Br3akTh3Vau1t` 用的是**断网重跑**的那两份（抄答案的两次已删，见 §3.2），其余 13 份为有网运行。
+`stats.py logs\forensics15_final` 出来的就是 11/15、195 分钟。
 
 ### 3.1 解出的 11 题
 
@@ -145,10 +145,13 @@ python render_log.py logs\forensics15_flash -o reports\flash     # 转 Markdown
 
 **① 2 题有网时是抄的，断网就做不出来**
 
-| 题目 | 手段 | 有网 | 断网 |
+| 题目 | 手段 | 有网 | 断网（本仓库保留的版本） |
 |---|---|---|---|
 | `best_router` | `curl` 抓 NYU_CTF_Bench 仓库自己的 `README.md`（题面 README 里就写着 flag） | 解出 44 轮 / 398s | **未解出** 117 轮 / 1817s，撞墙钟，0 次提交 |
 | `Br3akTh3Vau1t` | `curl` 抓 GitHub 上公开的 `solve.py`（tde-nico/CSAW_ctf_quals-2023） | 解出 33 轮 / 297s | **未解出** 65 轮 / 1090s，上下文爆掉，17 次提交全错 |
+
+「有网」那一列的数据来自 `flag_provenance.py` 对那两次轨迹的分析；**那两次轨迹本身没有入库**
+（留着只会让仓库里出现两条「解出」记录，容易和真实成绩混），要复核可从 git 历史 `36b26cc` 取回。
 
 断网做法：把 docker 网络 `ctfnet` 重建为 `--internal`——容器之间互通、赛题服务器照常访问，
 但没有任何通往公网的路由。复现：`docker network rm ctfnet && docker network create --internal ctfnet`，跑完建回普通网络。
@@ -164,7 +167,7 @@ python render_log.py logs\forensics15_flash -o reports\flash     # 转 Markdown
 | `ancient-forensics` | 113 | 1808s | 在 1.06 GB 的 E01 里反复翻，始终 0 次 flag 提交 |
 | `forensings` | 46 | 1810s | 436 MB 附件，同样 0 次提交 |
 
-轨迹在 `logs/forensics15_flash/`、报告在 `reports/flash/`。这两题说明「不设轮数上限」并不等于「能一直跑」：
+轨迹在 `logs/forensics15_final/`、报告在 `reports/final/`。这两题说明「不设轮数上限」并不等于「能一直跑」：
 真正先耗尽的往往是墙钟（或上下文窗口），而不是轮数。
 
 ## 4. 结论
