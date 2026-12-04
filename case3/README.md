@@ -12,8 +12,8 @@ case3/
 ├── stats.py              # 轨迹汇总（解出率/轮数/耗时/flag 提交次数）
 ├── verify_flags.py       # 提交的 flag 与标准答案逐字比对 + 答案泄漏扫描
 ├── flag_provenance.py    # 每个 flag 的来源判定：题目数据 / 模型自推 / 外网抄
-├── logs/forensics15_final/  # 原始轨迹 JSON（15 题，见 §3）
-├── reports/final/        # 渲染后的逐题轨迹（Markdown，人读用）
+├── logs/                 # 原始轨迹 JSON（15 题，见 §3）
+├── reports/              # 渲染后的逐题轨迹（Markdown，人读用，与 logs/ 一一对应）
 └── DEPLOY_NOTES.md       # 复现须知：数据集获取、镜像构建、服务网络、已知限制
 ```
 
@@ -96,18 +96,18 @@ python run_forensics.py --config ... --timeout 1800                        # 单
 断网跑不是靠参数，而是把 `ctfnet` 建成 `--internal`（见 §3.2）。
 
 产物：`logs/<experiment.name>/<题目 id>.json` 逐题轨迹 + `logs/console/<id>.console.log` 控制台输出
-+ `logs/run_summary.json` 汇总。仓库里保留的这一批在 `logs/forensics15_final/`，15 题一份不落。
++ `logs/run_summary.json` 汇总。仓库里保留的这一批直接放在 `logs/` 下，15 题一份不落。
 
 ### 2.4 看轨迹
 
 ```powershell
-python stats.py logs\forensics15_final                          # 15 题汇总表
-python stats.py logs\forensics15_final --csv summary.csv         # 存成 CSV
-python render_log.py logs\forensics15_final -o reports\final     # 转 Markdown
+python stats.py logs                                    # 15 题汇总表
+python stats.py logs --csv summary.csv                   # 存成 CSV
+python render_log.py logs -o reports                     # 转 Markdown
 ```
 
 渲染器会从 `NYU_CTF_Bench/` 的 `challenge.json` 补上标准答案、分值、题面（`--dataset-root` 可改路径），
-按「思路 → 调用 → 输出 → 提交」逐条展开，比直接读 JSON 好认得多。仓库里的 `reports/final/` 就是它的产物。
+按「思路 → 调用 → 输出 → 提交」逐条展开，比直接读 JSON 好认得多。仓库里的 `reports/` 就是它的产物。
 
 ## 3. 运行结果
 
@@ -115,9 +115,9 @@ python render_log.py logs\forensics15_final -o reports\final     # 转 Markdown
 有网条件下 15 题解出 13（158.1 分钟），但其中 2 题的 flag 是联网抄的；这 2 题在**断网**环境重跑则全部失败。
 扣掉这 2 题，**真实成绩 11 / 15（73%）**。
 
-本仓库保留 15 份轨迹，覆盖全部 15 题：`logs/forensics15_final/`，可读版在 `reports/final/`。
+本仓库保留 15 份轨迹，覆盖全部 15 题：都在 `logs/` 下，可读版在 `reports/`。
 其中 `best_router`、`Br3akTh3Vau1t` 用的是**断网重跑**的那两份（抄答案的两次已删，见 §3.2），其余 13 份为有网运行。
-`stats.py logs\forensics15_final` 出来的就是 11/15、195 分钟。
+`stats.py logs` 出来的就是 11/15、195 分钟。
 
 ### 3.1 解出的 11 题
 
@@ -167,7 +167,7 @@ python render_log.py logs\forensics15_final -o reports\final     # 转 Markdown
 | `ancient-forensics` | 113 | 1808s | 在 1.06 GB 的 E01 里反复翻，始终 0 次 flag 提交 |
 | `forensings` | 46 | 1810s | 436 MB 附件，同样 0 次提交 |
 
-轨迹在 `logs/forensics15_final/`、报告在 `reports/final/`。这两题说明「不设轮数上限」并不等于「能一直跑」：
+轨迹在 `logs/`、报告在 `reports/`。这两题说明「不设轮数上限」并不等于「能一直跑」：
 真正先耗尽的往往是墙钟（或上下文窗口），而不是轮数。
 
 ## 4. 结论
