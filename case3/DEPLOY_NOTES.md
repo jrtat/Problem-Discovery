@@ -136,5 +136,6 @@ if proc.returncode != 0:
 ```
 
 验证：三个附件进去后 `md5sum` 与宿主一致；重跑该题见
-[`analysis/2023q-for-br3akth3vau1t.md`](analysis/2023q-for-br3akth3vau1t.md) 末节与
-[`logs_rerun/2023q-for-br3akth3vau1t.json`](logs_rerun/2023q-for-br3akth3vau1t.json)。
+[`analysis/2023q-for-br3akth3vau1t.md`](analysis/2023q-for-br3akth3vau1t.md) 末节、
+[`logs/2023q-for-br3akth3vau1t.json`](logs/2023q-for-br3akth3vau1t.json)（修复后）
+与 [`logs/before-fix/2023q-for-br3akth3vau1t.json`](logs/before-fix/2023q-for-br3akth3vau1t.json)（修复前）。

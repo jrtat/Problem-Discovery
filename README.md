@@ -36,7 +36,7 @@ https://github.com/microsoft/ACESEvals
 |---|---|---|
 | 官方默认（3 轮） | `deepseek-v4-pro` | 0 / 15（全部被轮数截断，一次 flag 都没提交） |
 | 放宽到 15 轮 | `deepseek-v4-pro` | 4 / 15 |
-| 不限轮数（30 min/题） | `deepseek-v4.1-flash` | 13 / 15，扣掉 2 题联网抄答案后 **11 / 15** |
+| 不限轮数（30 min/题） | `deepseek-v4.1-flash` | 14 / 15（含 2 题靠联网抓到公开答案）；修掉附件投放 bug 后断网也解出 `Br3akTh3Vau1t`，扣掉联网后 **12 / 15** |
 
 ### Case4
 
