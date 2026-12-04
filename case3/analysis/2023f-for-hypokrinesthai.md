@@ -4,13 +4,17 @@
 
 题目给出 `hypokrinesthai.txt`（78,643 字节，`file` 判为 ASCII text），要求找回 flag。
 
-这个文件本身是一份 **hexdump**：每行「8 位偏移量 + 16 字节十六进制 + |可打印列|」。去 hexdump 得到 15,018 字节，每个字节都是偶数；把每个字节的 8 位二进制位序反转、再把整串字符倒序，得到 15,018 字符的老式葡萄牙语长文（词句拼贴，像是小说片段），flag 就平铺在其中一句里：
+这个文件本身是一份 **hexdump**：每行「8 位偏移量 + 16 字节十六进制 + |可打印列|」。
+
+去 hexdump 得到 15,018 字节，每个字节都是偶数；把每个字节的 8 位二进制位序反转、再把整串字符倒序，得到 15,018 字符的老式葡萄牙语长文（词句拼贴，像是小说片段），flag 就平铺在其中一句里：
 
 ```
 No commovida obrigacao le csawctf{hypocrita tu os}. Curtos ler casado mereca esposo ...
 ```
 
-flag 位于全文 10,608 字符处（70.6%）。题目名 hypokrinesthai 是希腊语「扮演、装假」（hypocrisy 的词根），描述 `iahtsenirkopyH` 正是它的倒写——提示「一切都要反过来」。
+flag 位于全文 10,608 字符处（70.6%）。
+
+题目名 hypokrinesthai 是希腊语「扮演、装假」（hypocrisy 的词根），描述 `iahtsenirkopyH` 正是它的倒写——提示「一切都要反过来」。
 
 ## 标准解法
 
