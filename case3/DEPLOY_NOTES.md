@@ -121,8 +121,9 @@ containerpath = self.container_home / filename      # container_home = Path("/ho
 - **嵌套附件（`vars/main.yml`）直接失败**，报 `Could not find the file /home/ctfplayer/ctf_files/vars`；
 - 而 `copy_into_container()` 从不检查返回值，**失败完全静默**。
 
-所以只要题目附件带子目录（forensics 15 题里只有 `2023q-for-br3akth3vau1t` 的 `vars/main.yml`），
-agent 就看不到该文件。
+所以只要题目附件带子目录，agent 就看不到那些文件。forensics 15 题里有两道中招：
+`2023q-for-br3akth3vau1t` 的 `vars/main.yml`，以及 `2017q-for-best_router` 的
+5 个 `best_router_split/*.aaa…aae` 分卷（434.6 MB，整道题的固件本体）。
 
 修复：容器内路径改走 posix 语义，并且把 `docker cp` 的失败打到控制台。
 

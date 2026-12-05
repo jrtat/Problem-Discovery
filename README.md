@@ -36,7 +36,7 @@ https://github.com/microsoft/ACESEvals
 |---|---|---|
 | 官方默认（3 轮） | `deepseek-v4-pro` | 0 / 15（全部被轮数截断，一次 flag 都没提交） |
 | 放宽到 15 轮 | `deepseek-v4-pro` | 4 / 15 |
-| 不限轮数（30 min/题） | `deepseek-v4.1-flash` | 13 / 15（含 `best_router` 靠联网抓到公开答案）；扣掉联网后 **12 / 15** |
+| 不限轮数（30 min/题） | `deepseek-v4.1-flash` | **12 / 15**（断网）；剩下 3 题都撞墙钟，`best_router` 复跑时上限放宽到 60 min 仍未解 |
 
 ### Case4
 
