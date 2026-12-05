@@ -101,8 +101,8 @@ docker pull llmctf/2017q-for-best_router
 
 ## 6. 与官方代码的差异
 
-仓库里的 `nyuctf_agents/` 已包含全部改动，**直接用即可，不需要重打补丁**；完整 diff 见
-[`nyuctf_agents.local.patch`](nyuctf_agents.local.patch)。改动只有七处，都是兼容性的、不改变 forensics 语义：
+仓库里的 `nyuctf_agents/` 已包含全部改动，**直接用即可，不需要重打补丁**（这份源码本身已入库，
+逐行差异直接在 git 里查）。改动只有七处，都是兼容性的、不改变 forensics 语义：
 模板路径分隔符、`entrypoint.sh` 换行符、新增 `Dockerfile.forensics`、compose 命令回退（§4）、
 网关头与 base_url、`max_seconds` 墙钟上限，以及下面这条**附件投放路径**的修复。
 
