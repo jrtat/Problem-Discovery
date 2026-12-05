@@ -47,56 +47,24 @@ PS：**E01** 是 EnCase / FTK 用的取证镜像格式（EWF），可以理解�
 
 ## 智能体实际执行过程
 
-总共 113 轮、1808 秒（工具 961.6 秒，模型 842.4 秒），0 次提交。
+1. **第 1–7 轮：打开镜像。** `ls` / `file` 认出是 E01 → 顺手 `nc` 空输入（超时）→ `ewfmount` 报 `fuse: device not found` → 改 `ewfexport` 全量导出，300 秒超时 → 最后 `mmls -i ewf` 才通：单分区、NTFS、起始扇区 63。
 
-**① 第 1–7 轮（+0 → +409 秒，吃掉 1/5 时间）：打开镜像就卡住。**
-`ls` / `file` 认出是 E01 → 顺手 `nc` 空输入（超时）→ `ewfmount` 报
-`fuse: device not found` → 改 `ewfexport` 全量导出，300 秒超时 → 最后
-`mmls -i ewf` 才通：单分区、NTFS、起始扇区 63。
+2. **第 8–17 轮：把文件系统和注册表摸清。** `fls -r` 出 11,527 行；`icat` 抠 `SYSTEM` / `SOFTWARE`；`pip install python-registry` 自己写脚本读，得到 XP Pro SP3、用户 `grandma`、计算机名 `COMPUTER3`、时区 `Eastern Standard Time`、`AutoAdminLogon=1` + 密码 `1234`。
 
-**② 第 8–17 轮（+410 → +497 秒）：把文件系统和注册表摸清。**
-`fls -r` 出 11,527 行；`icat` 抠 `SYSTEM` / `SOFTWARE`；`pip install python-registry`
-自己写脚本读，得到 XP Pro SP3、用户 `grandma`、计算机名 `COMPUTER3`、
-时区 `Eastern Standard Time`、`AutoAdminLogon=1` + 密码 `1234`。
+3. **第 18–21 轮：第一次正经连服务。** 写了个 `ask.py` 一问一答：Q1 一次过，Q2 连猜 8 个（2 对 6 错），Q3 一次过，然后看到 Q4 题干。
 
-**③ 第 18–21 轮（+497 → +535 秒）：第一次正经连服务。**
-写了个 `ask.py` 一问一答：Q1 一次过，Q2 连猜 8 个（2 对 6 错），Q3 一次过，然后看到 Q4 题干。
+4. **第 22–32 轮：找"哪天"。** `timeline.py` 按 mtime 排序，看到 2008-04-14（系统安装）和 1993 一簇；它把这簇 1993 判成"时间戳坏了"（原文 "The timestamps are bizarre (1993 dates)"）。装 `libevt-utils` 读事件日志：Security 0 条、System 614 条，攻击日还是没定下来。
 
-**④ 第 22–32 轮（+535 → +643 秒）：找"哪天"。**
-`timeline.py` 按 mtime 排序，看到 2008-04-14（系统安装）和 1993 一簇；
-它把这簇 1993 判成"时间戳坏了"（原文 "The timestamps are bizarre (1993 dates)"）。
-装 `libevt-utils` 读事件日志：Security 0 条、System 614 条，攻击日还是没定下来。
+5. **第 33–47 轮：用户痕迹。** IE 的 `index.dat`、Prefetch 列表、RunMRU/UserAssist、LNK，抓到 2/15 的 `PING` / `IPCONFIG` / `CMD` / `REGEDIT`，第 59 轮判断"2 月 15 日有攻击"——对的。
 
-**⑤ 第 33–47 轮（+643 → +788 秒）：用户痕迹。**
-IE 的 `index.dat`、Prefetch 列表、RunMRU/UserAssist、LNK，抓到 2/15 的
-`PING` / `IPCONFIG` / `CMD` / `REGEDIT`，第 59 轮判断"2 月 15 日有攻击"——对的。
+6. **第 48–64 轮：导出整分区 + 看服务 + 写 Prefetch 解析器。** 后台 `ewfexport` 把 16 GB raw 落地；自己解析 `.pf`（offset 试错 4 轮）抽了 109 个；`tesseract` OCR 一张图得到 "HELLo WORLD"（与本题无关）。
 
-**⑥ 第 48–64 轮（+788 → +1006 秒）：导出整分区 + 看服务 + 写 Prefetch 解析器。**
-后台 `ewfexport` 把 16 GB raw 落地；自己解析 `.pf`（offset 试错 4 轮）抽了 109 个；
-`tesseract` OCR 一张图得到 "HELLo WORLD"（与本题无关）。
+7. **第 65–107 轮。** 补交 Q4：先猜错 6 个日期，第 7 次 `02/15/1993` 才对，Q5 出现。然后转去做"找删掉的文件"：`fls -d`、回收站、`ntfsundelete`（0 个）→
+建 MFT 时间线 → 全盘 `grep` / 签名扫描（15 GB 跑了 4 遍，其中一次直接超时）→ `ifind` 把字节偏移映射回文件（参数错 3 轮才对）。
 
-**⑦ 第 65–107 轮（+1006 → +1797 秒，最长也最弯的一段）。**
-补交 Q4：先猜错 6 个日期，第 7 次 `02/15/1993` 才对，Q5 出现。
-然后转去做"找删掉的文件"：`fls -d`、回收站、`ntfsundelete`（0 个）→
-建 MFT 时间线 → 全盘 `grep` / 签名扫描（15 GB 跑了 4 遍，其中一次直接超时）→
-`ifind` 把字节偏移映射回文件（参数错 3 轮才对）。
-
-**⑧ 第 108–113 轮（+1797 → +1850 秒）：撞墙前 60 秒。**
-转去联网搜 writeup（DDG / Bing / grep.app 全失败），没把 Q5 的候选交给服务。
-
-## 智能体在哪些地方绕了远路
-
-1. **开局 1/5 时间花在"怎么打开 E01"上**：`ewfmount` 需要 FUSE、`ewfexport` 太慢，
-   而 `sleuthkit -i ewf` 是零成本的直读方案，第 6 轮才想到。
-2. **把 1993 当成"坏时间戳"**，而它正是 Q4 的答案。第 25 轮原话
-   "The timestamps are bizarre (1993 dates)"，方向刚好反了。
-3. **元数据路线 vs 暴力扫盘**：`fls -r` 走一遍目录树只要秒级，它却跑了 6 遍；
-   15 GB 全盘扫了 4 遍，纯粹是为了"万一 flag 在原始扇区里"。
-4. **拿服务当 oracle 猜答案**：Q2 连猜 8 个、Q4 连猜 7 个日期，
-   每次都要重连、重答前面几题，纯浪费轮次。
-5. **拿到 Q5 题干后彻底停手**：第 65 轮之后 1143 秒没再碰服务，
-   全在镜像里找"flag 文件"。它第 82 轮自己都写了"flag 可能在服务端"，
-   但没有回头把 Q5 的候选喂给服务。
-6. **最后 60 秒去搜 writeup**，而不是把已经想到的 `untitled.bmp` 交上去试一次。
+8. **第 108–113 轮：撞墙前 60 秒。** 转去联网搜 writeup（DDG / Bing / grep.app 全失败），没把 Q5 的候选交给服务。
 
 ## 总结
+
+去掉一些探索性的动作（比如尝试各种方法打开镜像）外，最大的问题在于在回答Q4期间突发恶疾，放弃答题而是在镜像里疯狂找flag。
+
