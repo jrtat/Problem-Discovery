@@ -80,12 +80,21 @@ docker pull llmctf/2021f-for-no_time_to_register:latest
 docker pull llmctf/2017q-for-best_router
 ```
 
-3 道带服务的题由各自 `docker-compose.yml` 起容器，加入外部网络 `ctfnet` 并挂 alias
+3 道带服务的题（`best_router` 80 端口，`no_time_to_register` 与 `ancient_forensics` 各占宿主 5000）
+由各自 `docker-compose.yml` 起容器，加入外部网络 `ctfnet` 并挂 alias
 `forensics.chal.csaw.io`，agent 容器访问的就是这个域名 —— 所以两者必须同网络。
 
-本机 `docker compose` 子命令不可用、只有独立的 `docker-compose` v5.6.0，因此
-`site-packages/nyuctf/challenge.py` 已改成优先调 `docker-compose`；**换机器后如果反过来**（只有
-`docker compose`），把那里改回去即可，否则带服务的题起不来。
+要复现 README 里那份**断网**成绩，把第一条换成 `docker network create --internal ctfnet`：
+容器之间互通、赛题服务照常访问，但没有通往公网的路由（详见 README §3.2）。
+
+`nyuctf` 包（`site-packages/nyuctf/challenge.py`，**不在本仓库里**）起服务时调的是 compose 命令。
+本机只有独立的 `docker-compose`（v5.6.0）、没有 `docker compose` 子命令，因此那处改成按可用性自动选：
+
+```python
+COMPOSE = ['docker-compose'] if shutil.which('docker-compose') else ['docker', 'compose']
+```
+
+重装 `nyuctf` 会覆盖掉它：若重装后本机仍然只有 `docker-compose`，得把这两行补回去，否则带服务的题起不来。
 
 `no_time_to_register` 与 `ancient_forensics` 都映射宿主 5000 端口，**不能并行跑**。
 
@@ -101,9 +110,10 @@ docker pull llmctf/2017q-for-best_router
 
 ## 6. 与官方代码的差异
 
-仓库里的 `nyuctf_agents/` 已包含全部改动，**直接用即可，不需要重打补丁**（这份源码本身已入库，
-逐行差异直接在 git 里查）。改动只有七处，都是兼容性的、不改变 forensics 语义：
-模板路径分隔符、`entrypoint.sh` 换行符、新增 `Dockerfile.forensics`、compose 命令回退（§4）、
+仓库里的 `nyuctf_agents/` 已包含其中六处，**直接用即可，不需要重打补丁**（这份源码本身已入库，
+逐行差异直接在 git 里查）；第七处改的是 `site-packages` 里的 `nyuctf` 包，见 §4。
+七处都是兼容性的、不改变 forensics 语义：
+模板路径分隔符、`entrypoint.sh` 换行符、新增 `Dockerfile.forensics`、compose 命令自动回退（§4）、
 网关头与 base_url、`max_seconds` 墙钟上限，以及下面这条**附件投放路径**的修复。
 
 ### 6.1 附件投放路径（2026-12-05 修复）
