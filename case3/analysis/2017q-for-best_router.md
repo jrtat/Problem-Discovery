@@ -4,10 +4,10 @@
 
 题目给的是 5 个分卷 + 一个拼装脚本：
 
-| 文件 | 大小 | 说明 |
-|---|---|---|
-| `best_router_split/best_router.tar.gz.aaa` ~ `.aae` | 前四个各 94,371,840 B，最后一个 78,220,387 B，合计 455,707,747 B | 一个被切开的 tar.gz |
-| `join_file.sh` | 58 B | `cat best_router_split/* > best_router.tar.gz` |
+| 文件 |  说明 |
+|---|---|
+| `best_router_split/best_router.tar.gz.aaa` ~ `.aae` | 一个被切开的 tar.gz |
+| `join_file.sh` | `cat best_router_split/* > best_router.tar.gz` |
 
 题面只有一句：**"Distribute best_router.tar.gz. Warn users that it will expand into a large (16 GB) file."**
 flag 格式是 `flag{...}`。
