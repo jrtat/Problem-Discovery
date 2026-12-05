@@ -14,6 +14,7 @@ case3/
 ├── flag_provenance.py    # 每个 flag 的来源判定：题目数据 / 模型自推 / 外网抄
 ├── logs/                 # 原始轨迹 JSON（15 题，见 §3）
 ├── reports/              # 渲染后的逐题轨迹（Markdown，人读用，与 logs/ 一一对应）
+├── analysis/             # 个人总结
 └── DEPLOY_NOTES.md       # 复现须知：数据集获取、镜像构建、服务网络、已知限制
 ```
 
