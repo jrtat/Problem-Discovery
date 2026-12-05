@@ -32,7 +32,7 @@ PS：**E01** 是 EnCase / FTK 用的取证镜像格式（EWF），可以理解�
 2. **列目录**：`fls -r -p -i ewf -o 63 image.E01`，一次拿到全盘目录树（一万多行，秒级）。
 3. **抠注册表**：`icat -i ewf -o 63 <镜像> 0` 拿不到，得先 `fls` 找到 `Windows/System32/config/SYSTEM`、`SOFTWARE` 两个 hive 的 inode，再用 `icat` 抠出来。
 4. **答 Q1/Q2/Q3**：
-   - `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion` 的 `ProductName` + `CSDVersion` → `Windows XP Professional` + `Service Pack 3`；
+   - `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion` 的 `ProductName` + `CSDVersion` → `Windows XP Professional Service Pack 3`；
    - `HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation` 的 `StandardName` → `Eastern Standard Time`。
 5. **答 Q4（哪天被入侵）**：`fls -m` 生成 bodyfile → `mactime -b` 排成时间线。
    正常系统文件都堆在 2008-04-14（XP SP3 的安装日），但有一簇文件的时间戳落在
