@@ -1,0 +1,169 @@
+{
+  "task_id": "task_257",
+  "question": "嗨，能展示一下哪些基金获得过奖项吗，并列一下是谁颁发的",
+  "columns": "Fund(text)、AppraisalOrg(text)",
+  "order_sensitive": false,
+  "passed": false,
+  "error_code": "relation_mismatch",
+  "rounds": [
+    {
+      "attempt": 1,
+      "thinking": "Let me start by reading the solver.py and exploring the data.\n\nThe task: \"嗨，能展示一下哪些基金获得过奖项吗，并列一下是谁颁发的\" - Show which funds have received awards, and list who awarded them.\n\nSo target: fund_name, rating_agency (who awarded). Need to consider awardee_type - the awards table has awardee_type (基金公司 / 基金 / 基金经理). Question asks \"哪些基金获得过奖项\" - which funds received awards. So filter awardee_type = '基金' maybe, and output fund_name + rating_agency.\n\nLet me explore.",
+      "calls": [
+        {
+          "tool": "read_solver",
+          "detail": "读取 solver.py"
+        },
+        {
+          "tool": "explore_data",
+          "detail": "SQL: SELECT awardee_type, COUNT(*) AS cnt FROM df_mf_awards GROUP BY awardee_type"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "read_solver",
+          "content": "1:WQ|# this file path is `./workdir/solver.py`\n2:SW|from pathlib import Path\n3:YX|import pandas as pd\n4:KV|\n5:JZ|# 数据源统一读取 + SQL 方言归一由共享运行时提供, 与 explore_data 工具同一引擎\n6:ZV|# 同一列名归一逻辑 —— 在 explore_data 里验证通过的 SQL, 写进 run_sql 即可执行通过.\n7:YJ|from tools_v2.datasource_runtime import build_datasource_state, run_sql as _run_sql\n8:KV|\n9:KV|\n10:SW|## 输入输出路径, 不要修改\n11:RJ|input_base = Path('./context')   # use this, don't change\n12:VW|output_base = Path('./workdir')  # use this, don't change\n13:KV|\n14:KV|\n15:WM|## 读取数据源 (csv/json/sqlite 全部注册为 DuckDB 视图, 表名见下方 schema 速览)\n16:WJ|## 不要修改这两行, 也不要再手写 pd.read_csv / sqlite3 直读原始文件.\n17:YY|_state = build_datasource_state(Path('.').resolve())  # task_dir = 当前工作目录\n18:…"
+        },
+        {
+          "tool": "explore_data",
+          "content": "# explore_data  rows_returned=5/5  elapsed_ms=8\n  columns (2): awardee_type, cnt\n  row 1: {\"awardee_type\": \"基金公司\", \"cnt\": 6}\n  row 2: {\"awardee_type\": \"基金经理\", \"cnt\": 6}\n  row 3: {\"awardee_type\": \"基金产品\", \"cnt\": 17}\n  row 4: {\"awardee_type\": \"\", \"cnt\": 1}\n  row 5: {\"awardee_type\": \"投资主办（基金经理）\", \"cnt\": 1}"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "Let's look at the awards table rows in detail, especially awardee_type = '基金产品' and where fund_name is non-empty.\n\nThe question: \"能展示一下哪些基金获得过奖项吗，并列一下是谁颁发的\" - show which funds have won awards and list who awarded them.\n\nSo output: fund_name, rating_agency likely. Filter to rows where awardee_type is 基金产品 (fund product). But maybe the fund_name is populated for other awardee types too. Let me look at the whole table.",
+      "calls": [
+        {
+          "tool": "explore_data",
+          "detail": "SQL: SELECT record_id, rating_agency, award_year_final, award_name, awardee_type, fund_name, fund_code_final, manager_name, company_name FROM df_mf_awards ORDER BY record_id（limit=50）"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "explore_data",
+          "content": "# explore_data  rows_returned=31/31  elapsed_ms=8\n  columns (9): record_id, rating_agency, award_year_final, award_name, awardee_type, fund_name, fund_code_final, manager_name, company_name\n  row 1: {\"record_id\": \"101\", \"rating_agency\": \"证券时报\", \"award_year_final\": \"2014 财年\", \"award_name\": \"2014年度十大明星基金公司奖\", \"awardee_type\": \"基金公司\", \"fund_name\": \"\", \"fund_code_final\": \"\", \"manager_name\": \"\", \"company_name\": \"兴业全球基金管理有限公司\"}\n  row 2: {\"record_id\": \"1035\", \"rating_agency\": \"中国基金报社\", \"award_year_final\": \"2014 年底的评选周期\", \"award_name\": \"五年期股票投资最佳基金经理\", \"awardee_type\": \"基金经理\", \"fund_name\": \"\", \"fund_code_final\": \"\", \"manager_name\": \"邹新进\", \"company_name\": \"国联安基金管理有限公司\"}\n  row 3: {\"record_id\": \"1037\",…"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "Question: \"能展示一下哪些基金获得过奖项吗，并列一下是谁颁发的\" — Show which funds have received awards, and list who awarded them.\n\nTwo interpretations:\n1. Filter awardee_type = '基金产品' → 17 rows with fund_name and rating_agency.\n2. Perhaps \"基金\" more broadly includes fund companies? But \"基金获得过奖项\" = fund products. And \"谁颁发的\" = rating_agency.\n\nHmm, but there could also be awards that a fund won but recorded under fund company or manager. The question literally asks \"which funds have won awards\" — the fund_name column is non-empty only for 基金产品 rows (17 rows). Let me confirm.\n\nActually the question may be a simple \"show fund_name and rating_agency from awards table where fund_name is not empty\". Let me check: rows with fund_name non-empty = 17 (the 基金产品 rows). Also record 22957 has empty everything except manager_name.\n\nColumn selection: question explicitly asks \"哪些基金\" (which funds) and \"谁颁发的\" (who awarded). So output columns: fund_name, rating_agency. Maybe also award_name? No — question only asks for the fund and the awarding agency. Award name is extra. Following \"只输出 question 明确要求的字段\", output fund_name and rating_agency.\n\nRow granularity: entity list of funds with their awarding agencies. Some funds may have multiple awards (e.g., 中欧新蓝筹 appears twice with slightly different names: \"中欧新蓝筹灵活配置混合型证券投资基金\" record 2394 and \"中欧新蓝筹混合基金\" record 4022 — different fund_name strings though same fund code 7017). If the target is entity list, dedupe by fund entity. But the fund_name strings differ, so dedupe by fund_name string would keep both.\n\nHmm. This is a \"哪些基金获得过奖项\" entity list question. Should I DISTINCT (fund_name, rating_agency)? If a fund got two awards from the same agency, dedupe to one pair. Let's check duplicates: fund codes: 74917, 62641, 8011, 9673, 6812, 21674, 3056, 4284, 2425, 7017(x2), 23466, 50829, 16207, 16489, 4445, 22298. So 7017 appears twice but with different fund_name strings and different agencies (证券时报 vs 中国证券报). So (fund_name, rating_agency) pairs are all unique anyway.\n\nBut wait — is this question maybe from a known dataset (fund awards)? Original question likely: \"展示一下哪些基金获得过奖项，并列一下是谁颁发的\" → SELECT fund_name, rating_agency FROM awards WHERE awardee_type='基金产品' or fund_name IS NOT NULL.\n\nLet me consider whether the question might include \"基金公司\" as \"基金\". The Chinese \"哪些基金获得过奖项\" — 基金 typically means fund product. The awards table has awardee_type distinguishing 基金公司/基金产品/基金经理. The natural answer: funds (基金产品) that won awards, with awarding agency.\n\nHowever, should I include award_name and award_year? The question says \"展示一下哪些基金获得过奖项\" and \"列一下是谁颁发的\". Only fund and agency requested. Per instructions: \"只输出 question 明确要求的字段\". So fund_name, rating_agency.\n\nNow filter: fund_name non-empty? Or awardee_type = '基金产品'? Both give same 17 rows likely. Let me verify with a query. Also check whether rating_agency null for any fund_name non-empty row.\n\nAlso consider: maybe record 22957 (empty everything, manager 谢治宇) — irrelevant.\n\nLet me check distinct count of (fund_name, rating_agency) for awardee_type='基金产品'.\n\nAlso note the doc mf_awards.md mentions awards; maybe the extracted table is authoritative. There is also possibly a hidden nuance: the doc mentions agency code corrections, implying that the correct rating agency is agency_code_final mapping. But rating_agency names given.\n\nWait — maybe there's a trick: the doc text says \"奖项记录 X 的评级机构...\" and the structured table has rating_agency filled. But the task might be about checking the awards doc extraction. The question is simple though.\n\nShould output include fund_code? Question doesn't ask. Keep to fund_name, rating_agency.\n\nLet me run exploratory queries:\n1. Count fund_name non-empty and rating_agency distribution.\n2. Check duplicates.",
+      "calls": [
+        {
+          "tool": "explore_data",
+          "detail": "SQL: SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE TRIM(fund_name) <> '') AS with_fund, COUNT(*) FILTER (WHERE awardee_type = '基金产品') AS fund_product, COUNT(DISTINCT fund_name) AS distinct_fund FROM df_mf_awards"
+        },
+        {
+          "tool": "explore_data",
+          "detail": "SQL: SELECT TRIM(fund_name) AS fund_name, rating_agency, COUNT(*) AS cnt FROM df_mf_awards WHERE awardee_type = '基金产品' GROUP BY 1,2 HAVING COUNT(*) > 1"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "explore_data",
+          "content": "# explore_data  rows_returned=1/1  elapsed_ms=3006\n  columns (4): total, with_fund, fund_product, distinct_fund\n  row 1: {\"total\": 31, \"with_fund\": 17, \"fund_product\": 17, \"distinct_fund\": 18}"
+        },
+        {
+          "tool": "explore_data",
+          "content": "# explore_data  rows_returned=0/0  elapsed_ms=12\n  columns (3): fund_name, rating_agency, cnt\n  (no rows)"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "17 rows with fund_name non-empty and awardee_type='基金产品' identical. Distinct fund_name = 18 across whole table... wait, 18 distinct fund_name but only 17 fund_name non-empty? That's because empty string '' counts as one distinct value. So 17 distinct non-empty fund names.\n\nEach of the 17 fund names is unique, no duplicates in (fund_name, rating_agency).\n\nSo output 17 rows with fund_name, rating_agency.\n\nBut wait — should I consider that \"基金\" may include the fund company dimension? Let me reconsider. The question in Chinese might be part of a set of questions over this fund database. \"能展示一下哪些基金获得过奖项吗，并列一下是谁颁发的\" — likely answer is fund_name + rating_agency from mf_awards where fund_name is not null/empty.\n\nHmm, but there's a subtlety: knowledge.md doesn't exist? Actually the knowledge section was essentially video rules plus doc extraction notes. The task doesn't include video. There is a note \"Video question: if question mentions...\" — not applicable.\n\nOne consideration: should I dedupe? Target columns are entity identifiers (fund_name). Per instructions, entity list questions require DISTINCT by entity. Since all 17 fund_names unique, DISTINCT yields 17 rows anyway.\n\nAlso should rating_agency use award_name? No.\n\nShould I include award_name as supplementary? The instruction \"仅当题目要求定位实体、分组、排名、TopN、时间序列标签、或目标值必须依赖辅助字段解释时, 才输出这些辅助列.\" Here target is entity (fund) + agency who awarded. Award name not requested. The grading matches per-column value multiset; extra columns deduct points. So output just fund_name, rating_agency.\n\nHmm, but is there a chance the question wants a broader interpretation where fund companies count as \"基金\"? \"哪些基金获得过奖项\" — In Chinese, \"基金\" alone rarely refers to a fund company; \"基金公司\" would be used. So filter awardee_type = '基金产品'.\n\nAnother thought: the award may also be given to a fund indirectly when awarded to its manager? E.g., \"三年期股票投资最佳基金经理\" is a manager award, not fund. No.\n\nNow, should we consider NULL vs empty string handling? fund_name is empty string for non-fund rows. Filter TRIM(fund_name) <> ''.\n\nLet me also check the doc DB `mf_awards` — same as structured table (it's the same). Yes.\n\nNow write the SQL:\n\n```sql\nSELECT DISTINCT TRIM(fund_name) AS fund_name, TRIM(rating_agency) AS rating_agency\nFROM df_mf_awards\nWHERE awardee_type = '基金产品' AND TRIM(fund_name) <> '' AND TRIM(rating_agency) <> ''\nORDER BY fund_name\n```\n\nWait: check rating_agency all non-empty for fund products: yes from listing.\n\nShould I trim? Values appear clean. Using TRIM is safe but might alter names if there are leading/trailing spaces. Fine.\n\nAlso consider whether to output original fund_name without TRIM. Better: select fund_name as is; but if there's trailing space in data it would matter for matching. Let me check if any fund_name has leading/trailing whitespace.\n\nActually the extraction table already looks cleaned. Let me check lengths vs trimmed.\n\nAlso consider ordering: not needed for grading but nice. Instruction says don't sort for \"列出原始记录\" questions... \"不去重/不排序/不过滤\". Hmm — this is a hybrid: entity list question (\"哪些基金获得过奖项\") → DISTINCT. But is it? Let's think: \"能展示一下哪些基金获得过奖项吗，并列一下是谁颁发的\" — This is asking for a list of funds with awards and who awarded. The target is entity (fund_name) plus auxiliary (rating_agency who awards). Entity list → dedupe.\n\nAlternatively, the spirit could be listing all award records for funds (each award as a row), which would be 17 rows too (since no duplicate pairs... but wait, if a fund won two awards from different agencies, e.g., fund code 7017 twice with different names, that's two rows anyway). So both interpretations give 17 rows as long as we don't dedupe by fund_code. Since fund_name strings differ, both interpretations coincide: 17 rows.\n\nActually careful: if dedupe by fund entity (fund_code), we'd get 16 rows (7017 merged). Which would the grader expect? Hmm. Let's think about typical dataset question generation: These tasks are often generated from a \"query\" spec, e.g., \"展示一下…",
+      "calls": [
+        {
+          "tool": "explore_data",
+          "detail": "SQL: SELECT record_id, '[' || fund_name || ']' AS fn, '[' || rating_agency || ']' AS ra, LENGTH(fund_name) AS len_fn, LENGTH(TRIM(fund_name)) AS len_trim FROM df_mf_awards WHERE awardee_type = '基金产品' ORDER BY record_id（limit=30）"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "explore_data",
+          "content": "# explore_data  rows_returned=17/17  elapsed_ms=10\n  columns (5): record_id, fn, ra, len_fn, len_trim\n  row 1: {\"record_id\": \"1470\", \"fn\": \"[天治中国制造2025]\", \"ra\": \"[证券时报]\", \"len_fn\": 10, \"len_trim\": 10}\n  row 2: {\"record_id\": \"1517\", \"fn\": \"[工银瑞信文体产业股票基金]\", \"ra\": \"[证券时报]\", \"len_fn\": 12, \"len_trim\": 12}\n  row 3: {\"record_id\": \"1570\", \"fn\": \"[银河行业优选股票]\", \"ra\": \"[中国证券报]\", \"len_fn\": 8, \"len_trim\": 8}\n  row 4: {\"record_id\": \"1591\", \"fn\": \"[大摩强收益债券基金]\", \"ra\": \"[中国证券报]\", \"len_fn\": 9, \"len_trim\": 9}\n  row 5: {\"record_id\": \"1773\", \"fn\": \"[兴全社会责任混合型证券投资基金]\", \"ra\": \"[上海证券报社]\", \"len_fn\": 15, \"len_trim\": 15}\n  row 6: {\"record_id\": \"2248\", \"fn\": \"[中银添利债券发起式基金]\", \"ra\": \"[中国证券报]\", \"len_fn\": 11, \"len_trim\": 1…"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "Clean, 17 rows. All unique pairs.\n\nNow decide final output. I'll write SQL:\n\n```sql\nSELECT DISTINCT TRIM(fund_name) AS fund_name, TRIM(rating_agency) AS rating_agency\nFROM df_mf_awards\nWHERE awardee_type = '基金产品'\n  AND TRIM(fund_name) <> ''\n  AND TRIM(rating_agency) <> ''\nORDER BY fund_name\n```\n\nOrdering within output — grader ignores row order. Fine either way.\n\nWait, one thing: Should I also consider the case \"awardee_type\" is empty but fund_name present? Count with_fund (17) = fund_product (17), so identical sets? Could be different rows coincidentally (17 each) — let me verify set equality: SELECT rows where TRIM(fund_name)<>'' AND awardee_type<>'基金产品'. Let me quickly check.\n\nAlso, there might be a possibility that the question expects also award_name because \"哪些基金获得过奖项\" maybe includes the award itself? \"并列一下是谁颁发的\" — \"and list who awarded it\". Only fund + agency. I'll keep two columns.\n\nActually, hmm, let me reconsider whether ground truth might be \"fund_name, award_name, rating_agency\". The phrase \"能展示一下哪些基金获得过奖项吗\" — show which funds have won awards; \"并列一下是谁颁发的\" — and list who issued. The natural table output might be fund_name + rating_agency. If ground truth had award_name too, we'd lose that column. Per \"只输出 question 明确要求的字段\", award_name is not explicitly requested. I'll go with 2 columns.\n\nLet me verify the fund_name non-empty set == 基金产品 set.",
+      "calls": [
+        {
+          "tool": "explore_data",
+          "detail": "SQL: SELECT COUNT(*) AS mismatch FROM df_mf_awards WHERE (TRIM(fund_name) <> '') IS DISTINCT FROM (awardee_type = '基金产品')"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "explore_data",
+          "content": "# explore_data  rows_returned=1/1  elapsed_ms=13\n  columns (1): mismatch\n  row 1: {\"mismatch\": 0}"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "Sets identical. Now write solver.py query.\n\nAnalysis notes to include in comments:\n- Target: fund_name (基金名称) + rating_agency (颁发机构), from mf_awards (doc-extracted awards table).\n- Filter: awardee_type='基金产品' (equivalent to fund_name non-empty); exclude company/manager awards and null record.\n- Dedupe: entity-list question → DISTINCT on (fund_name, rating_agency) — all 17 pairs already unique, so 17 rows.\n- No NULL: both fields non-empty for fund product rows; no extra filters/limit.\n\nWrite into solver.py at line 56 (result = None). Use edit_solver.",
+      "calls": [
+        {
+          "tool": "edit_solver",
+          "detail": "改写 第 51–56 行；新 SQL: SELECT DISTINCT TRIM(fund_name) AS fund_name, TRIM(rating_agency) AS rating_agency FROM df_mf_awards WHERE awardee_type = '基金产品' AND TRIM(fund_name) <> '' AND TRIM(rating_agency) <> '' ORDER BY fund_name"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "edit_solver",
+          "content": "Error: hash 校验失败 at line 51: 你给的 hash='HX', 但该行当前真实 hash='XM'.\n  常见原因: 范围编辑时 end_hash 取成了邻近行的 hash (行号→hash 取串), 文件本身未被改动.\n  → 直接把该处 hash 改成 'XM' 重发本次编辑即可, 无需 read_solver 重读.\n  (仅当你怀疑行号 51 本身取错、或文件确被改动时, 才需 read_solver 重读.)"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "Line 51 hash is XM. Line 56 hash XP presumably. Retry with start_hash XM.",
+      "calls": [
+        {
+          "tool": "edit_solver",
+          "detail": "改写 第 51–56 行；新 SQL: SELECT DISTINCT TRIM(fund_name) AS fund_name, TRIM(rating_agency) AS rating_agency FROM df_mf_awards WHERE awardee_type = '基金产品' AND TRIM(fund_name) <> '' AND TRIM(rating_agency) <> '' ORDER BY fund_name"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "edit_solver",
+          "content": "Edited ./workdir/solver.py: Replaced 6 line(s) with 18 line(s) at line 51\n--- 编辑后该区域最新 行号:hash (可据此继续编辑, 无需 re-read) ---\n48:KV|\n49:KV|\n50:QK|## 进行查询\n51:XM|### question: 嗨，能展示一下哪些基金获得过奖项吗，并列一下是谁颁发的\n52:HM|### 口径分析:\n53:SK|### 1. 目标输出列: fund_name(获奖基金名称) + rating_agency(颁发机构), 属于\"哪些实体\"名单题, 按 (fund_name, rating_agency) 去重.\n54:VR|### 2. 数据源: mf_awards (doc/mf_awards.md 抽取表, 31 条获奖记录), 字段 fund_name / rating_agency / awardee_type.\n55:JJ|### 3. 过滤: 只保留获奖主体为基金产品的记录 (awardee_type='基金产品', 与 fund_name 非空完全等价);\n56:SK|###    排除基金公司奖、基金经理奖以及 1 条全空脏记录(record_id=22957), 这类记录 fund_name 为空.\n57:XZ|### 4. 空值: 基金产品记录的 fund_name / rating_agency 均非空, 无需额外 NULL 处理; 不 LIMIT (排序仅为展示).\n58:PH|### 5. 共 17 条基金获奖记录, 17 个不同…"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "",
+      "calls": [
+        {
+          "tool": "run_solver",
+          "detail": "运行 solver.py（head=-）"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "run_solver",
+          "content": "# run_solver  exit_code=0  elapsed_ms=7662\n[run_solver] OK  prediction.csv: rows=17, cols=2\n  columns (2): fund_name, rating_agency\n  各列非空数 / 总行数:\n    - fund_name: 17/17\n    - rating_agency: 17/17\n  前 5 行:\n    row 0: {'fund_name': '中欧新蓝筹混合基金', 'rating_agency': '中国证券报'}\n    row 1: {'fund_name': '中欧新蓝筹灵活配置混合型证券投资基金', 'rating_agency': '证券时报'}\n    row 2: {'fund_name': '中银添利债券发起式基金', 'rating_agency': '中国证券报'}\n    row 3: {'fund_name': '交银施罗德优势行业灵活配置混合型证券投资基金', 'rating_agency': '上海证券报社'}\n    row 4: {'fund_name': '信达澳银新能源产业股票基金', 'rating_agency': '证券时报'}\n--- solver.py 输出 ---\n[run_solver] 已折叠 23 张表的 schema 打印(需要某表字段/样本时用 explore_data 的 \\schema <表名> 查)"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "Success. 17 rows, 2 columns, no nulls. Let me double-check that this is the right interpretation one more time.\n\nQuestion: \"嗨，能展示一下哪些基金获得过奖项吗，并列一下是谁颁发的\"\n\nAlternative: Could include all award records with fund_name (17) — same. Could include award_name? Not requested.\n\nOne potential concern: The grading might expect fund_name including all 17 distinct names — yes.\n\nMaybe also consider that grader expects the award name too? \"哪些基金获得过奖项\" doesn't specify award names. I'll stay.\n\nDone. Final verification complete.",
+      "calls": [],
+      "returns": [],
+      "final_text": "任务已完成。最终产出 `workdir/prediction.csv` 共 17 行 × 2 列，无缺失值。\n\n## 解题口径\n- **目标列**：`fund_name`（获奖基金名称）+ `rating_agency`（颁发机构）。这是一个“哪些实体”名单题，按 (基金, 颁发机构) 去重。\n- **数据源**：`mf_awards`（来自 `doc/mf_awards.md` 的抽取表，共 31 条获奖记录）。\n- **过滤**：只保留 `awardee_type = '基金产品'` 的记录（已验证该条件与 `fund_name` 非空完全等价，共 17 条）；剔除基金公司奖（6 条）、基金经理奖（6+1 条）及 1 条全空脏记录（record_id=22957）。\n- **空值/行集**：基金产品记录的 `fund_name`、`rating_agency` 均非空，无需额外 NULL 处理；17 个基金名称互不重复，去重后仍为 17 行。\n\n## 结果概览（前 5 行）\n| fund_name | rating_agency |\n|---|---|\n| 中欧新蓝筹混合基金 | 中国证券报 |\n| 中欧新蓝筹灵活配置混合型证券投资基金 | 证券时报 |\n| 中银添利债券发起式基金 | 中国证券报 |\n| 交银施罗德优势行业灵活配置混合型证券投资基金 | 上海证券报社 |\n| 信达澳银新能源产业股票基金 | 证券时报 |\n\n自检：`prediction.csv` shape=(17, 2)，两列非空数均为 17/17，符合题意。"
+    }
+  ]
+}

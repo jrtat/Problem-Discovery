@@ -1,0 +1,135 @@
+{
+  "task_id": "task_103",
+  "question": "For the 2021 batch shown in the video, which companies announced A-share additional issuance proposals, and what were their stated purposes? Return each company's abbreviated name and corresponding issuance purpose in archive order.",
+  "columns": "中文名称缩写(text)、增发目的(text)",
+  "order_sensitive": true,
+  "passed": false,
+  "error_code": "relation_mismatch",
+  "rounds": [
+    {
+      "attempt": 1,
+      "thinking": "Let me start by reading the solver.py to understand the scaffold.",
+      "calls": [
+        {
+          "tool": "read_solver",
+          "detail": "读取 solver.py"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "read_solver",
+          "content": "1:WQ|# this file path is `./workdir/solver.py`\n2:SW|from pathlib import Path\n3:YX|import pandas as pd\n4:KV|\n5:JZ|# 数据源统一读取 + SQL 方言归一由共享运行时提供, 与 explore_data 工具同一引擎\n6:ZV|# 同一列名归一逻辑 —— 在 explore_data 里验证通过的 SQL, 写进 run_sql 即可执行通过.\n7:YJ|from tools_v2.datasource_runtime import build_datasource_state, run_sql as _run_sql\n8:KV|\n9:KV|\n10:SW|## 输入输出路径, 不要修改\n11:RJ|input_base = Path('./context')   # use this, don't change\n12:VW|output_base = Path('./workdir')  # use this, don't change\n13:KV|\n14:KV|\n15:WM|## 读取数据源 (csv/json/sqlite 全部注册为 DuckDB 视图, 表名见下方 schema 速览)\n16:WJ|## 不要修改这两行, 也不要再手写 pd.read_csv / sqlite3 直读原始文件.\n17:YY|_state = build_datasource_state(Path('.').resolve())  # task_dir = 当前工作目录\n18:…"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "Now let me understand the task:\n\n\"For the 2021 batch shown in the video, which companies announced A-share additional issuance proposals, and what were their stated purposes? Return each company's abbreviated name and corresponding issuance purpose in archive order.\"\n\nThe video says:\n- 归档键 (archive key) = 预案公布日期 (proposal announcement date)\n- Batch archiving is by the year of 预案公布日期 (announcement date year)\n- The 2021 batch: FY2021, 预案公布年度 = 2021\n- Field extraction config: 公司简称 (company abbreviated name), 增发目的 (issuance purpose), 预计募集资金总额(元), 发行对象, 发行日期起始日 — but selected fields shown were 公司简称 and 增发目的 (checkboxes checked), the rest unchecked/greyed.\n- Slide 11 \"A股增发 — 可选字段列表\": 预案公布日期 (归档键), 增发目的 (输出列), 发行对象, 认购方式, 发行价上限, 发行价下限, 发行量上限, 预计募集资金总额, 实际募集资金总额, 发行日期起始日 (含空值, 鼠标悬停)\n- Slide 3: 归档键 = 预案公布日期 (待填写), 参考字段 = 发行日期起始日 (2022-01-01 / 2022-12-31) — 参考字段, 非归档键. This is a distractor: the range 2022-01-01/2022-12-31 corresponds to 发行日期起始日 reference field, NOT the archive key. The archive key is 预案公布日期 year.\n\nWait — slide 2 says \"当前选中批次: 2022年度批次\" with \"上一操作: 2022批次配置已保存\". Then slides 5-8 show 2021. Hmm, slide 2 says 2022年度批次 was the previously saved batch. But the question asks about \"the 2021 batch shown in the video\". Slides 6-8 clearly show 2021: \"2021 预案公布年度\", \"当前批次年度 2021\". So the target batch is 2021 — based on 预案公布日期 year = 2021.\n\nWait, but there's a trap: slide 3 shows \"发行日期起始日（参考字段）2022-01-01 / 2022-12-31\" — this is a reference field, NOT the archive key. The archive key is 预案公布日期. So the filter should be YEAR(预案公布日期) = 2021, NOT 发行日期起始日 in 2022.\n\nAlso slide 9 boundary sample: 意华股份, 增发目的 \"用于天津光伏支架核心部件生产基地建设项目等\", 日期 \"--/03-15\" — date partially hidden. Let me check the data: 意华股份 with 预案公布日期 possibly 2021-03-15? Let me check.\n\nThe question: \"For the 2021 batch shown in the video, which companies announced A-share additional issuance proposals, and what were their stated purposes? Return each company's abbreviated name and corresponding issuance purpose in archive order.\"\n\nOutput columns: company abbreviated name (中文名称缩写) and 增发目的. \"in archive order\" — probably order by 预案公布日期 (archive key) — ascending presumably. Or maybe by 序号. Archive order = order within the batch, likely sorted by the archive key (预案公布日期), or by 序号 (record sequence). Let me check the data first.\n\nNote the row-set consideration: The task says scoring ignores column names and row order, but matches each column's value set. Hmm, \"最终评分忽略列名和行顺序, 但按每列取值集合匹配\" — so row order doesn't matter for scoring, but \"in archive order\" suggests we should sort anyway. Value-set matching per column: two columns — 中文名称缩写 and 增发目的.\n\nBut wait: if a company has multiple rows in 2021 (multiple proposals), should we keep each row? The question is \"which companies announced A-share additional issuance proposals, and what were their stated purposes?\" — it's a listing of records (each proposal), not an entity-dedup question. Target columns are 中文名称缩写 (entity-ish) but paired with 增发目的 (measure/text). This is a \"list all records\" type question — each row is an independent proposal. Hmm, but \"which companies ... qualify\" could be entity list. However, with the purpose column, each row is a proposal record. If a company had two proposals in 2021 with different purposes, both would be listed. The instructions say: 目标列是【实体标识】→ dedupe; 目标列是【度量/观测值】→ no dedupe. Here target includes 增发目的 (observation value) paired per row. I think we keep all rows in the 2021 batch. Let me check whether there are duplicate companies within 2021.\n\nLet me explore the data.\n\nFirst, check df_a股增发: 51 rows, 预案公布日期 years, and 2021 rows.\n\nLet me run some queries.",
+      "calls": [
+        {
+          "tool": "explore_data",
+          "detail": "SQL: SELECT 序号, 公司代码, 中文名称缩写, 所属基金/股票代码, 预案公布日期, 增发目的, 发行日期起始日 FROM df_a股增发 ORDER BY 序号（limit=60）"
+        },
+        {
+          "tool": "explore_data",
+          "detail": "SQL: SELECT YEAR(TRY_CAST(预案公布日期 AS DATE)) AS y, COUNT(*) AS n FROM df_a股增发 GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "explore_data",
+          "content": "[sql error] Binder Error: Referenced column \"所属基金\" not found in FROM clause!"
+        },
+        {
+          "tool": "explore_data",
+          "content": "# explore_data  rows_returned=9/9  elapsed_ms=53\n  columns (2): y, n\n  row 1: {\"y\": 2001, \"n\": 2}\n  row 2: {\"y\": 2004, \"n\": 4}\n  row 3: {\"y\": 2005, \"n\": 1}\n  row 4: {\"y\": 2014, \"n\": 1}\n  row 5: {\"y\": 2015, \"n\": 4}\n  row 6: {\"y\": 2016, \"n\": 3}\n  row 7: {\"y\": 2020, \"n\": 4}\n  row 8: {\"y\": 2021, \"n\": 23}\n  row 9: {\"y\": 2022, \"n\": 9}"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "The 2021 batch has 23 records. Interesting — slide 5 showed \"该批次 4 条记录\" but that's probably just a decorative number; the actual data has 23 records for 2021. Video answer pre-judgment says video didn't directly show the final answer, so we compute from data.\n\nLet me query the 2021 rows. Need to quote \"所属基金/股票代码\".",
+      "calls": [
+        {
+          "tool": "explore_data",
+          "detail": "SQL: SELECT 序号, 公司代码, 中文名称缩写, \"所属基金/股票代码\" AS stock_code, 预案公布日期, 增发目的, 发行日期起始日 FROM df_a股增发 WHERE YEAR(TRY_CAST(预案公布日期 AS DATE)) = 2021 ORDER BY 预案公布日期, 序号（limit=50）"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "explore_data",
+          "content": "# explore_data  rows_returned=23/23  elapsed_ms=16\n  columns (7): 序号, 公司代码, 中文名称缩写, stock_code, 预案公布日期, 增发目的, 发行日期起始日\n  row 1: {\"序号\": 20, \"公司代码\": 156943, \"中文名称缩写\": \"金信诺\", \"stock_code\": \"300252\", \"预案公布日期\": \"2021-01-08 00:00:00\", \"增发目的\": \"用于信丰金信诺安泰诺高新技术有限公司年产168万平方米多层线路板(新增108万平米)智能工厂改扩建项目、补充流动资金\", \"发行日期起始日\": null}\n  row 2: {\"序号\": 17, \"公司代码\": 170672, \"中文名称缩写\": \"康跃科技\", \"stock_code\": \"300391\", \"预案公布日期\": \"2021-03-10 00:00:00\", \"增发目的\": \"用于总部运营中心及信息化建设等\", \"发行日期起始日\": null}\n  row 3: {\"序号\": 5, \"公司代码\": 1307, \"中文名称缩写\": \"亚星化学\", \"stock_code\": \"600319\", \"预案公布日期\": \"2021-04-29 00:00:00\", \"增发目的\": \"用于补充流动资金\", \"发行日期起始日\": null}\n  row 4: {\"序号\": 22, \"公司代码\": 1190, \"中文名称缩写\": \"锦州港\", \"stock_code\": \"600190\", \"预案公布日期\":…"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "23 records for 2021. Note there are two pairs of duplicate companies: 弘信电子 (序号 45, 46 — two different purposes, 2021-06-03) and 华联综超 (序号 37, 38 — two purposes, 2021-08-07). These are distinct proposal records (购买股权 + 募集配套资金), both valid rows.\n\nThe question: \"which companies announced A-share additional issuance proposals, and what were their stated purposes? Return each company's abbreviated name and corresponding issuance purpose in archive order.\"\n\nSince the question asks for the purpose per company and there are two distinct purposes for 弘信电子 and 华联综超, I should keep all 23 rows. If we deduped by company, we'd lose a purpose. The instruction says: 目标列是【实体标识】→ dedupe only when question asks \"which X qualify\" as entity list. Here, we have two output columns: company name AND purpose. Each row is a proposal. I'll keep all 23 rows.\n\nBut wait — could the expected answer dedupe by company? The question says \"which companies announced ... and what were their stated purposes? Return each company's abbreviated name and corresponding issuance purpose\". Each company's corresponding purpose — for companies with two proposals, each proposal has its purpose. The phrase \"in archive order\" suggests ordering by archive key (预案公布日期), i.e., chronological order within the batch. Row order is ignored in scoring anyway.\n\nNow, verify the boundary sample from the video: 意华股份 with purpose \"用于天津光伏支架核心部件生产基地建设项目等\" and date \"--/03-15\". Let me check 意华股份's record. It's probably 预案公布日期 2022-03-15 (the 2022 batch) — that's the \"相邻批次数据预览\" (adjacent batch preview), confirming that 2022-03-15 belongs to the 2022 batch, not 2021. That's a distractor to confirm the archive key year filter: 2021 batch excludes 意华股份.\n\nLet me check 意华股份 in the data.",
+      "calls": [
+        {
+          "tool": "explore_data",
+          "detail": "SQL: SELECT 序号, 中文名称缩写, 预案公布日期, 发行日期起始日, 增发目的 FROM df_a股增发 WHERE 中文名称缩写 = '意华股份' OR YEAR(TRY_CAST(预案公布日期 AS DATE)) = 2022 ORDER BY 预案公布日期（limit=30）"
+        },
+        {
+          "tool": "explore_data",
+          "detail": "SQL: SELECT COUNT(*) AS total, COUNT(DISTINCT 中文名称缩写) AS distinct_names, COUNT(增发目的) AS purpose_nonnull, COUNT(预案公布日期) AS date_nonnull FROM df_a股增发 WHERE YEAR(TRY_CAST(预案公布日期 AS DATE)) = 2021"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "explore_data",
+          "content": "# explore_data  rows_returned=9/9  elapsed_ms=10\n  columns (5): 序号, 中文名称缩写, 预案公布日期, 发行日期起始日, 增发目的\n  row 1: {\"序号\": 31, \"中文名称缩写\": \"意华股份\", \"预案公布日期\": \"2022-01-07 00:00:00\", \"发行日期起始日\": null, \"增发目的\": \"用于天津光伏支架核心部件生产基地建设项目等\"}\n  row 2: {\"序号\": 32, \"中文名称缩写\": \"丰元股份\", \"预案公布日期\": \"2022-01-13 00:00:00\", \"发行日期起始日\": null, \"增发目的\": \"用于补充流动资金等\"}\n  row 3: {\"序号\": 51, \"中文名称缩写\": \"飞荣达\", \"预案公布日期\": \"2022-01-25 00:00:00\", \"发行日期起始日\": null, \"增发目的\": \"用于补充流动资金项目等\"}\n  row 4: {\"序号\": 34, \"中文名称缩写\": \"华夏航空\", \"预案公布日期\": \"2022-01-25 00:00:00\", \"发行日期起始日\": null, \"增发目的\": \"用于引进4架A320系列飞机等\"}\n  row 5: {\"序号\": 36, \"中文名称缩写\": \"崇达技术\", \"预案公布日期\": \"2022-01-27 00:00:00\", \"发行日期起始日\": null, \"增发目的\": \"用于珠海崇达电路技术有限公司新建电路板项目(二期)\"}\n  row 6: {\"序号\": 35, \"…"
+        },
+        {
+          "tool": "explore_data",
+          "content": "# explore_data  rows_returned=1/1  elapsed_ms=13\n  columns (4): total, distinct_names, purpose_nonnull, date_nonnull\n  row 1: {\"total\": 23, \"distinct_names\": 21, \"purpose_nonnull\": 23, \"date_nonnull\": 23}"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "Interesting: 意华股份 has 预案公布日期 2022-01-07, not 2022-03-15. The slide 9 date was \"--/03-15\" — could be 发行日期起始日? It's null in the data. Hmm. Or it could be a different field. Anyway, slide 9 is \"相邻批次数据预览\" (adjacent batch preview) — a boundary sample, confirming that records from adjacent batches (2022) exist and shouldn't be included. The date \"--/03-15\" is partially rendered, \"批次归属待确认\" — it's deliberately ambiguous/distractor. Actually, wait — 意华股份's date is 2022-01-07. Hmm, but the video shows \"--/03-15\". Maybe it's a distractor with a wrong date, or maybe there is another 意华股份 record elsewhere. Let me check if there are multiple 意华股份 records. The query with OR found only one row for 意华股份 (2022-01-07). So the slide's \"--/03-15\" is not matching data — deliberately partial/obfuscated (\"日期列部分字段待渲染\"). The point: don't use the reference field 发行日期起始日, and don't try to include 意华股份 in the 2021 batch.\n\nActually, the key trap: Slide 3 shows 发行日期起始日（参考字段）2022-01-01 / 2022-12-31 — if someone filtered by 发行日期起始日 in 2022, they'd get the 2022 batch. But the archive key is 预案公布日期 → 2021 batch = 23 records.\n\nAlso note 发行日期起始日 is all NULL in the data (at least for 2021 and 2022 rows), which confirms it's a \"含空值\" field and not the archive key.\n\nNow what about the \"4 条记录\" on slide 5 — that's decorative for \"节点A\" preview; actual 2021 batch has 23 records. The video_answer pre-judgment says video doesn't directly show the answer.\n\nLet me double check: are there any other tables with 增发 proposal data? The question mentions \"A股增发\" — the table df_a股增发 is the right one. The video field list \"A股增发 — 可选字段列表\" matches columns of this table: 预案公布日期, 增发目的, 发行对象, 认购方式, 发行价上限, 发行价下限, 发行量上限, 预计募集资金总额, 实际募集资金总额, 发行日期起始日. Yes.\n\nOutput: 中文名称缩写 and 增发目的. Column names: since we're not transforming, inherit: 中文名称缩写, 增发目的. Order by 预案公布日期 (archive order). Row order ignored in scoring but sort anyway for \"archive order\".\n\nShould we include 序号 as tiebreaker? Row order doesn't matter. Fine.\n\nNow write the solver. Query:\n\nSELECT 中文名称缩写, 增发目的\nFROM df_a股增发\nWHERE YEAR(TRY_CAST(预案公布日期 AS DATE)) = 2021\nORDER BY 预案公布日期, 序号\n\nAll 23 rows, purposes non-null. \n\nLet me now edit solver.py. I need to replace lines 50-56 area: keep comments? I'll add comments and set result.\n\nRead the solver again for line hashes: lines 50-63. I have the content from read_solver above. Lines:\n50:QK|## 进行查询\n51:MK|### question...\n52:YX|### 可用表...\n53:JV|### TODO...\n54:XQ|### 在此处用注释写下...\n55:RZ|### 写法示例...\n56:XP|result = None ...\n57:KV|\n58:QX|## 数据字段转换...\n59:KV|\n60:KV|\n61:KV|\n62:XZ|## 保存预测结果\n63:JR|pred_df = result ...\n\nI'll replace lines 53-56 with my comments + query. Actually simpler: replace line 56 (`result = None  # TODO...`) with the query, and insert comments above. Let me do a range replace of lines 53-56.\n\nNew content (all lines start with # for comments):\n\n# 口径分析:\n# - 视频口径: 批次归档键 = 预案公布日期, 按该字段所属年度分批; 2021年度批次(FY2021)即 预案公布日期 年份 = 2021 的记录.\n# - 干扰项: 发行日期起始日 为\"参考字段, 非归档键\"(且本表该列大量为空), 不能用于筛选; 2022-01-01/2022-12-31 区间不是归档口径.\n# - 输出: 公司简称 中文名称缩写 + 增发目的 两列, 每条增发预案一行(同一公司多份预案/多个目的各保留, 不去重).\n# - 行集: df_a股增发 中 2021 年预案共 23 条, 增发目的 全部非空; 按归档键 预案公布日期 升序(archive order).\nresult = run_sql(\"\"\"\nSELECT 中文名称缩写, 增发目的\nFROM df_a股增发\nWHERE YEAR(TRY_CAST(预案公布日期 AS DATE)) = 2021\nORDER BY 预案公布日期, 序号\n\"\"\")\n\nWait — instructions say comments in new_content must each start with `#`. Yes I'll do that.\n\nOne consideration: Should the WHERE use `TRY_CAST(预案公布日期 AS DATE)`? The values are like '2021-01-08 00:00:00', castable to DATE. Yes.\n\nAlso consider: maybe some 预案公布日期 is NULL — 51 total rows, let me not worry; the filter excludes NULL automatically.\n\nLet me verify counts across all years: 2+4+1+1+4+3+4+23+9 = 51. Good, no NULLs.\n\nNow edit.",
+      "calls": [
+        {
+          "tool": "edit_solver",
+          "detail": "改写 第 53–56 行；新 SQL: SELECT 中文名称缩写, 增发目的 FROM df_a股增发 WHERE YEAR(TRY_CAST(预案公布日期 AS DATE)) = 2021 ORDER BY 预案公布日期, 序号"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "edit_solver",
+          "content": "Edited ./workdir/solver.py: Replaced 4 line(s) with 11 line(s) at line 53\n--- 编辑后该区域最新 行号:hash (可据此继续编辑, 无需 re-read) ---\n50:QK|## 进行查询\n51:MK|### question: For the 2021 batch shown in the video, which companies announced A-share additional issuance proposals, and what were their stated purposes? Return each company's abbreviated name and corresponding issuance purpose in archive order.\n52:YX|### 可用表 (run_sql 内直接用这些名字): 企业之间参股情况, df_企业之间参股情况, 公司报告期管理层持股, df_公司报告期管理层持股, 利润分配表附注_财务费用, df_利润分配表附注_财务费用, 发行与上市中介机构, df_发行与上市中介机构, 概念所属公司表, df_概念所属公司表, 股东股权冻结和质押, df_股东股权冻结和质押, 股份回购, df_股份回购, 公司主营业务构成, df_公司主营业务构成, 公司概况, df_公司概况, 公司研发投入与产出, df_公司研发投入与产出, 法人配售与战略投资者, df_法人配售与战略投资者, 股东户数, df_股东户数, 股东持股统…"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "Now run solver.",
+      "calls": [
+        {
+          "tool": "run_solver",
+          "detail": "运行 solver.py（head=10）"
+        }
+      ],
+      "returns": [
+        {
+          "tool": "run_solver",
+          "content": "# run_solver  exit_code=0  elapsed_ms=10716\n[run_solver] OK  prediction.csv: rows=23, cols=2\n  columns (2): 中文名称缩写, 增发目的\n  各列非空数 / 总行数:\n    - 中文名称缩写: 23/23\n    - 增发目的: 23/23\n  前 10 行:\n    row 0: {'中文名称缩写': '金信诺', '增发目的': '用于信丰金信诺安泰诺高新技术有限公司年产168万平方米多层线路板(新增108万平米)智能工厂改扩建项目、补充流动资金'}\n    row 1: {'中文名称缩写': '康跃科技', '增发目的': '用于总部运营中心及信息化建设等'}\n    row 2: {'中文名称缩写': '亚星化学', '增发目的': '用于补充流动资金'}\n    row 3: {'中文名称缩写': '锦州港', '增发目的': '用于锦州港第三港池东岸油品化工泊位工程项目等'}\n    row 4: {'中文名称缩写': '阿科力', '增发目的': '用于年产1万吨聚醚胺及年产1万吨光学材料(环烯烃单体及聚合物)项目等'}\n    row 5: {'中文名称缩写': '立昂技术', '增发目的': '用于立昂云数据(成都)一号基地一期建设项目等'}\n    row 6: {'中文名称缩写': '弘信电子', '增发目的': '购买华扬电子100%股权'}\n    row 7: {'中文名称缩写': '弘信电子', '增发目的': '募集配套资金用于支付现金对价…"
+        }
+      ],
+      "final_text": ""
+    },
+    {
+      "attempt": 1,
+      "thinking": "The solver ran successfully. prediction.csv has 23 rows, 2 columns: 中文名称缩写, 增发目的, all non-null.\n\nLet me double-check my interpretation once more against the video:\n\n- Slide 1: 预案公布日期是批次归档的主键口径 — system archives by year of 预案公布日期. ✓\n- Slide 3: 归档键 = 预案公布日期 (待填写); 参考字段 = 发行日期起始日 (2022-01-01/2022-12-31) — explicitly \"参考字段，非归档键\". ✓ (trap avoided)\n- Slide 6: 2021 预案公布年度, FY2021 batch. ✓\n- Slide 8: 字段提取配置: 当前批次年度 2021; checked fields: 公司简称, 增发目的 (selected); unchecked: 预计募集资金总额(元), 发行对象, 发行日期起始日. This confirms output = 公司简称 + 增发目的. ✓\n- Slide 11: 预案公布日期 (归档键), 增发目的 (输出列). ✓ So output columns = 公司简称(中文名称缩写) + 增发目的.\n\n\"Return each company's abbreviated name and corresponding issuance purpose in archive order.\" — 23 rows including two rows each for 弘信电子 and 华联综超 (two proposals with distinct purposes). Since the question asks for \"stated purposes\" per company and each proposal has its own purpose, keeping both rows seems right. The scoring matches per-column value multisets; deduping would drop one purpose value and mismatch. Good.\n\nAlso confirm the 2021 batch count = 23 matches. Done.\n\nOne more sanity check: Could \"archive order\" imply ordering by 序号 instead? Row order doesn't affect scoring. Fine.\n\nEverything checks out. The final answer is prediction.csv with 23 rows.",
+      "calls": [],
+      "returns": [],
+      "final_text": "任务已完成。脚本运行成功，`prediction.csv` 已输出。\n\n## 解题口径与过程\n\n**视频口径（归档规则）**：\n- 归档键（批次归档主键）= `预案公布日期`：系统按该字段所属**年度**分批存储，每年形成独立批次档案。\n- 视频中的 **2021 年度批次（FY2021）** 对应 `预案公布日期` 年份为 2021 的记录。\n- **干扰项排除**：幻灯片 3 中的 `发行日期起始日（2022-01-01 / 2022-12-31）` 被明确标注为“参考字段，非归档键”，因此不能用发行日期区间筛选；边界样本“意华股份”实际是 2022-01-07 的预案（属于相邻的 2022 批次），不应纳入。\n\n**字段选择（来自幻灯片 8 字段提取配置和幻灯片 11 可选字段列表）**：\n- 输出列 = 公司简称 `中文名称缩写` 和 `增发目的`（其余字段如预计募集资金总额、发行对象、发行日期起始日均未勾选）。\n\n**行集粒度**：\n- `A股增发` 表中 2021 年预案共 **23 条**，`增发目的` 全部非空；同一公司的多份预案（如弘信电子：购买股权和募集配套资金；华联综超：购买创新金属股权和募集配套资金）各有不同目的，作为独立预案记录全部保留，按归档键 `预案公布日期` 升序（archive order）排列。\n\n**最终输出**：`workdir/prediction.csv`，23 行 × 2 列（`中文名称缩写`, `增发目的`），两列均无空值。"
+    }
+  ]
+}
