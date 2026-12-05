@@ -111,7 +111,7 @@ python render_log.py logs -o reports                     # 转 Markdown
 
 ## 3. 运行结果
 
-模型 `deepseek-v4.1-flash`，**不设轮数上限**（只用 30 分钟/题的墙钟兜底）。成绩为 **12 / 15（80%）**。
+模型 `deepseek-v4.1-flash`，**不设轮数上限**（只用 30 分钟/题的墙钟兜底；`best_router` 复跑时单独放宽到 60 分钟）。成绩为 **12 / 15（80%）**。
 
 本仓库保留 15 份轨迹，覆盖全部 15 题：都在 `logs/` 下，可读版在 `reports/`。
 
