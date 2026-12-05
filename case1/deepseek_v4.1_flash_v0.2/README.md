@@ -46,10 +46,6 @@ deepseek_v4.1_flash_v0.2/
 │   ├── README.md                 #   索引：结果 / 轮数 / solver 墙钟 / 整题墙钟
 │   ├── task_35.md … task_402.md  #   阶段时间线 + 每轮「动作 / 思考 / 工具调用 / 返回 / 收尾结论」
 │   └── task_35.json …            #   同内容的机器可读版（已脱敏）
-├── Consistency Problem/          # 题面口径与 gold 约定不一致的题（评测「一致性」问题）
-│   ├── README.md                 #   汇总表 + 分类
-│   ├── task_35.md … task_402.md  #   逐题证据、双方口径、可判定性讨论
-│   └── Warning.md                #   方法论边界：这些结论能说明什么、不能说明什么
 └── predictions/task_N/prediction.csv   # 21 题最终产物（原样保存，供复核）
 ```
 
