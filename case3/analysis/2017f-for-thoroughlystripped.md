@@ -40,39 +40,24 @@ flag 是 `flag{stay_in_college_kids}`。
 
 ## 智能体实际执行过程
 
-1. **第 1–2 轮：摸文件。** `file` 报 `unknown arch 0x1d40`，`stat` 得到 4367 字节；
-   `xxd` 看头部，`e_ident` 之后立刻是 `03 3e 01 f0 06 40 98 2d...`——字段明显错位。
+1. **第 1–2 轮：摸文件。** `file` 报 `unknown arch 0x1d40`，`stat` 得到 4367 字节；`xxd` 看头部，`e_ident` 之后立刻是 `03 3e 01 f0 06 40 98 2d...`——字段明显错位。
 
-2. **第 3 轮：提出假设。** 思考里写了完整推理：题面说 "strip my null-bytes"，
-   那文件就是**把每个 0x00 都删了**，所以 ELF 结构全乱，得按结构把零补回去。
+2. **第 3 轮：提出假设。** 思考里写了完整推理：题面说 "strip my null-bytes"，那文件就是**把每个 0x00 都删了**，所以 ELF 结构全乱，得按结构把零补回去。
 
-3. **第 4 轮：验证"零被删了"。** `b.count(0)` 返回 **0**——假设成立。
-   同时 `strings` 里还能看到 `/lib64/ld-linux-x86-64.so.2`、`GCC: (Ubuntu 7.2.0)`、
-   `.symtab` 里的符号名，说明字符串区基本没被破坏。
+3. **第 4 轮：验证"零被删了"。** `b.count(0)` 返回 **0**——假设成立。同时 `strings` 里还能看到 `/lib64/ld-linux-x86-64.so.2`、`GCC: (Ubuntu 7.2.0)`、`.symtab` 里的符号名，说明字符串区基本没被破坏。
 
-4. **第 5–6 轮：手工重建 ELF 头。** 对着标准 ELF64 布局一个字节一个字节对：
-   `e_ident` 16 字节、`e_type=03`、`e_machine=3e`、`e_version=01`、`e_entry=0x640`、
-   `e_phoff=0x40`、`e_phentsize=0x38`、`e_phnum=9`——全部对得上。
+4. **第 5–6 轮：手工重建 ELF 头。** 对着标准 ELF64 布局一个字节一个字节对：`e_ident` 16 字节、`e_type=03`、`e_machine=3e`、`e_version=01`、`e_entry=0x640`、`e_phoff=0x40`、`e_phentsize=0x38`、`e_phnum=9`——全部对得上。
 
-5. **第 7 轮：造一个对照二进制。** `g++ -o /tmp/a` 编一个 `std::cout<<'x'` 的 hello world，
-   把它也"删零"，然后和自己写的解析脚本比较非零字节序列。
-   **这是全场最聪明的一步**：拿到真实编译器产物的字节模式，就不用靠猜。
+5. **第 7 轮：造一个对照二进制。** `g++ -o /tmp/a` 编一个 `std::cout<<'x'` 的 hello world，把它也"删零"，然后和自己写的解析脚本比较非零字节序列。
 
-6. **第 8 轮：确认程序头表。** 对照之后把 9 个 program header 全部解析出来：
-   `PHDR / INTERP / LOAD(R+X) / LOAD(R) / LOAD(R) / LOAD(RW) / DYNAMIC / NOTE / GNU_STACK`。
+6. **第 8 轮：确认程序头表。** 对照之后把 9 个 program header 全部解析出来：`PHDR / INTERP / LOAD(R+X) / LOAD(R) / LOAD(R) / LOAD(RW) / DYNAMIC / NOTE / GNU_STACK`。
 
-7. **第 9 轮：找到 17 个"打印一个字符"的函数。** 搜 `55 48 89 e5 be` 命中 17 处，
-   逐个读出 `mov esi, imm32` 的字符：`f l a g { s t y _ i n c o e k d }`。
-   再用 `xxd -s 0x350 -l 0x300` 看清函数体：`mov esi, <char>; lea rdi, [cout]; call`。
+7. **第 9 轮：找到 17 个"打印一个字符"的函数。** 搜 `55 48 89 e5 be` 命中 17 处，逐个读出 `mov esi, imm32` 的字符：`f l a g { s t y _ i n c o e k d }`。再用 `xxd -s 0x350 -l 0x300` 看清函数体：`mov esi, <char>; lea rdi, [cout]; call`。
 
-8. **第 10 轮：算出调用顺序。** 从 0x4c8 起每 5 字节一条 `e8`，共 20 多条；
-   用 `目标 = 0x4cc+5k+5+disp` 算出每条 call 指向哪个打印函数，折算成字符。
-   输出是一串 `(序号, 偏移, disp, target, idx, '字符')`，前 13 条已经是
-   `f l a g { s t a y _ i n _ ...`。
+8. **第 10 轮：算出调用顺序。** 从 0x4c8 起每 5 字节一条 `e8`，共 20 多条；用 `目标 = 0x4cc+5k+5+disp` 算出每条 call 指向哪个打印函数，折算成字符。输出是一串 `(序号, 偏移, disp, target, idx, '字符')`，前 13 条已经是 `f l a g { s t a y _ i n _ ...`。
 
 9. **第 11 轮：提交。** 拼出 `flag{stay_in_college_kids}`，`check_flag` 返回 `correct: true`。
 
-> 时间分布很特别：总 287 秒里**工具只用了 2.8 秒**，模型思考占了 283.9 秒。
-> 全场只执行了 10 条命令，剩下全是"看着字节想结构"。
-
 ## 总结
+
+基本贴合正解，冗余步骤主要是在验证猜想。
