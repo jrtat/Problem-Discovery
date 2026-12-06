@@ -25,7 +25,7 @@
 deepseek_v4.1_flash_v0.2/
 ├── README.md                     # 本文件：配置、结果、复现方式
 ├── REPORT.md                     # 官方 evaluator 的逐题判定（失败题含 gold/pred 形状与首个不一致单元格）
-├── ANALYSIS.md                   # 归因分析：5 道通过题做对了什么、16 道失败题错在哪、成本结构
+├── ANALYSIS.md                   # 21 题逐题分析：每题的正解在哪 + 智能体在哪绕了远路
 ├── per_task.csv                  # 机器可读明细（passed / error_code / 形状 / 用时 / 轮数 / token / 首差异）
 ├── evaluation_summary.json       # evaluator 原始输出
 ├── agent_traces/                 # ★ 每题一份逐轮轨迹（本版新增）
