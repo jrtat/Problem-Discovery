@@ -50,7 +50,7 @@
 
 > * 智能体应该不知道格式。
 
-**题目**：从「中国金融机构人民币信贷收支表」里，找出 2004 年**已披露**的「单位存款/企业存款」和「财政性存款」，按期末日期升序列出，金额单位是人民币元。
+**题目**：根据文档，中国金融机构人民币信贷收支表中 2004 年已披露的单位存款/企业存款和财政性存款记录分别是多少？请按期末日期升序列出，金额单位为人民币元。
 
 **正解怎么解**：
 
@@ -73,7 +73,7 @@
 
 ### task_58 · PASS：题面把三条硬约束都写死了，它逐条照做
 
-**题目**：按资料中的记录顺序，列出各地区、各报告期的地区生产总值和第一、二、三产业增加值，单位亿元；地区用完整行政区名称，报告期统一 YYYY-MM-DD。
+**题目**：请按资料中的记录顺序，列出各地区、各报告期披露的地区生产总值（GDP）及第一、第二、第三产业增加值，单位为亿元；直接采用各项披露值，缺失项留空。地区使用完整行政区名称，报告期统一为 YYYY-MM-DD。
 
 **正解怎么解**：
 
@@ -88,7 +88,7 @@
 
 ### task_103 · FAIL（relation）：23 条一条不差，排序键选错
 
-**题目**：视频里的 2021 批次，有哪些公司公告了 A 股增发预案、目的是什么？按归档顺序返回公司简称和增发目的。
+**题目**：For the 2021 batch shown in the video, which companies announced A-share additional issuance proposals, and what were their stated purposes? Return each company's abbreviated name and corresponding issuance purpose in archive order.
 
 **正解怎么解**：
 
@@ -111,7 +111,7 @@
 
 ### task_129 · FAIL（row_count）：两张表长得太像，它选错了那张
 
-**题目**：在已给出注册地信息的样本公司中，统计未流通 A 股股数超过 2 亿的股本结构变动记录数，按注册省份分组。
+**题目**：在已给出注册地信息的样本公司中，统计未流通A股股数超过2亿的股本结构变动记录数，并按注册省份分组
 
 **正解怎么解**：
 
@@ -134,7 +134,7 @@
 
 ### task_168 · PASS：多做了一步恒等式验算
 
-**题目**：按文档里的记录顺序，列出其他存款性公司资产负债表中「储备资产」的金额。
+**题目**：Please list the reserve assets amounts displayed for the available records in the balance sheet of other deposit-taking corporations, following the record order shown in the document.
 
 **正解怎么解**：
 
@@ -147,7 +147,7 @@
 
 ### task_182 · FAIL（column_count）：12 只基金算对了，多带一列
 
-**题目**：在有档案备注的基金里，哪些基金按月度基准增长率排在前 10？并列第 10 名的一起算，并给出档案里写的投资目标。
+**题目**：For the funds that have archive notes, which ones are in the top 10 positions by monthly benchmark growth rate? Include every fund tied at the tenth-position cutoff, and give the investment objective stated in the archive notes.
 
 **正解怎么解**：
 
@@ -170,7 +170,7 @@
 
 > * 题目也没说该不该是全称啊。
 
-**题目**：在有「最低认购金额」记录的基金里，哪些基金的最低认购金额最低？返回所有并列项。
+**题目**：Among funds with a recorded initial subscription minimum, which funds have the lowest required amount? Return all ties.
 
 **正解怎么解**：
 
@@ -191,7 +191,7 @@
 
 > * 题目也没说该不该是全称啊。
 
-**题目**：列出自由流通比例为 100% 的公司。
+**题目**：List the companies with a free float ratio of 100%.
 
 **正解怎么解**：
 
@@ -211,7 +211,7 @@
 
 ### task_208 · FAIL（column_count）：定位到了唯一记录，却只回了 ID
 
-**题目**：请列出同时给出「批发零售贸易业」和「餐饮业」数值的记录。
+**题目**：Please list the available records that provide values for China’s wholesale and retail trade industry and the catering industry. Thank you!
 
 **正解怎么解**：
 
@@ -231,7 +231,7 @@
 
 ### task_257 · FAIL（relation）：机构分布全对，名单来自错误的 PDF 抽取
 
-**题目**：展示哪些基金获得过奖项，并列出是谁颁发的。
+**题目**：嗨，能展示一下哪些基金获得过奖项吗，并列一下是谁颁发的
 
 **正解怎么解**：
 
@@ -270,7 +270,7 @@
 
 ### task_279 · PASS：区分了「持仓行数」和「债券种类数」
 
-**题目**：持仓债券种类最多的基金和经理是谁？
+**题目**：我想了解一下数据情况。持仓债券种类最多的基金和经理
 
 **正解怎么解**：
 
@@ -286,7 +286,7 @@
 
 ### task_300 · FAIL（row_count）：一只基金的值被抽成空，它按阈值过滤时丢掉了
 
-**题目**：根据视频里配置的「本日基准增长率准入线」，筛选满足条件的基金，按增长率从高到低列出基金简称。
+**题目**：根据视频中系统配置的本日基准增长率准入线，筛选满足条件的基金，并按本日基准增长率由高到低列出基金简称。
 
 **正解怎么解**：
 
@@ -307,7 +307,7 @@
 
 ### task_322 · FAIL（column_count）：331 行数值全对，少一列名称
 
-**题目**：看下 LOF 基金本周以来基金基准增长率情况。
+**题目**：哥，看下LOF基金本周以来基金基准增长率情况
 
 **正解怎么解**：
 
@@ -327,7 +327,7 @@
 
 ### task_328 · PASS：先框批次，再看空值
 
-**题目**：按视频里那个「纵向分析批次」的口径，找出其中「国外净资产」和「国内信贷」都给出明确数值的记录，按截止日期列出来。
+**题目**：按视频里那个纵向分析批次的口径，找出其中国外净资产和国内信贷都给出明确数值的记录，按记录截止日期列出来。
 
 **正解怎么解**：
 
@@ -341,7 +341,7 @@
 
 ### task_378 · FAIL（relation）：90 条申报记录只来自 1 家公司
 
-**题目**：按视频里定义的行业范围，该行业有多少家公司提交了 A 股 IPO 申报？
+**题目**：According to the industry sector scope defined in the video, how many companies in that sector have submitted A-share IPO declaration filings?
 
 **正解怎么解**：
 
@@ -361,7 +361,7 @@
 
 ### task_380 · FAIL（row_count）：它比 gold 读得更细
 
-**题目**：找出所有非中国籍的基金经理。
+**题目**：Find all non-Chinese fund managers.
 
 **正解怎么解**：
 
@@ -382,7 +382,7 @@
 
 ### task_382 · FAIL（column_count）：答案对，多带一列
 
-**题目**：哪种基金运作方式对应的日回报率均值最大？
+**题目**：嘿，计算出哪种基金运作方式对应的日回报率均值最大
 
 **正解怎么解**：
 
@@ -401,7 +401,7 @@
 
 ### task_389 · FAIL（type_normalization）：50 行数值全对，格式全错
 
-**题目**：在其他存款性公司资产负债表中，按视频定义的筛选中筛选出所有合格记录，列出期末日期、对政府债权、对中央银行债权；央行债权未披露的留空，按时间排序。
+**题目**：In the balance sheet data of other depository corporations, according to the screening threshold defined in the video, list the end dates along with the corresponding claims on government and claims on central bank amounts for all qualifying records, ordered by time. If the central-bank claim amount is not disclosed for a qualifying record, leave that amount blank.
 
 **正解怎么解**：
 
@@ -421,7 +421,7 @@
 
 ### task_391 · PASS：列集和 gold 对齐了
 
-**题目**：在其他存款性公司资产负债表中，找出总资产超过 5000 万的最新一条记录，列出总资产、总负债、国外净资产、国外负债的具体金额。
+**题目**：Show the latest record in the balance sheet of other deposit-taking companies where the total assets exceed 50 million, and list the specific amounts of total assets, total liabilities, net foreign assets, and foreign liabilities.
 
 **正解怎么解**：
 
@@ -435,7 +435,7 @@
 
 ### task_402 · FAIL（type_normalization）：口径全对，日期和百分号没洗
 
-**题目**：在 2021 年的持股记录中，哪些公司披露了信托公司持股比例？按比例从高到低列出公司简称、报告日期、比例。
+**题目**：Among the 2021 stockholding records, which companies have a disclosed trust-company holding proportion? List the company abbreviation, reporting date, and proportion value from highest to lowest.
 
 **正解怎么解**：
 
