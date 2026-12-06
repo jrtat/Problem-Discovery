@@ -58,6 +58,12 @@ https://github.com/microsoft/ACESEvals
 
 - DataClawBench 
 
+- OSINT Industries CTF
+
+- Bellingcat Challenge
+
+- Maltego Community CTF
+
 ## DataSpace
 
 ### 食用指南
