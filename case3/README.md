@@ -1,4 +1,4 @@
-# CSAW Agentic Automated CTF × NYU_CTF_Bench（forensics 15 题）
+# CSAW Agentic Automated CTF × NYU_CTF_Bench
 
 > 这个数据集整一个都像是给智能体出的脑筋急转弯，并不是 “查找数据 -> 分析数据 -> 得出结论” 这一套
 
