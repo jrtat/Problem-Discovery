@@ -57,6 +57,7 @@ case3/
 ```bash
 conda create -n nyuctf python=3.11 -y
 python -m pip install -r nyuctf_agents/requirements.txt jinja2 beautifulsoup4 ruamel.yaml gdown
+python -m pip install "ToolDefGenerator @ git+https://github.com/moyix/ToolDefGenerator@main"  # requirements 里注释着，缺了 modules.py 起不来
 
 cd nyuctf_agents/docker/baseline
 docker build -f Dockerfile.forensics --build-arg HOST_UID=1000 -t ctfenv .   # 8.9 GB

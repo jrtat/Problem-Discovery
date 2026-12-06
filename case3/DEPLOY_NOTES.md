@@ -12,9 +12,13 @@ Python **3.11**（3.14 跑不起来）：
 conda create -n nyuctf python=3.11 -y
 python -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple `
     -r nyuctf_agents\requirements.txt jinja2 beautifulsoup4 "ruamel.yaml" gdown
+python -m pip install "ToolDefGenerator @ git+https://github.com/moyix/ToolDefGenerator@main"
 ```
 
 后四个包官方 `requirements.txt` 里要么被注释掉、要么用到了没列。
+`ToolDefGenerator`（第三方小包，从函数签名生成 OpenAI tools 定义）也是注释着的，
+但 `nyuctf_baseline/tools/modules.py` 一 import 就要它，缺了直接崩——单独装。
+仓库里**不再放它的源码副本**（早期误入的一份带 `build/`、`*.egg-info/`，已删）。
 
 `nyuctf_agents/keys.cfg` 要自己建（官方仓库里没有，但 `backends/utils.py` 在 import 时就 open 它）：
 

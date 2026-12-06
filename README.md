@@ -15,7 +15,7 @@ ExCyTIn-Bench: Evaluating LLM agents on Cyber Threat Investigation
 
 https://github.com/microsoft/ACESEvals
 
-### Case3：CSAW Agentic Automated CTF
+### Case3：CSAW Agentic Automated CTF（15 题已跑完，12 题解出）
 
 数据集为[NYU_CTF_Bench](https://github.com/NYU-LLM-CTF/NYU_CTF_Bench)
 
@@ -95,6 +95,85 @@ cd case1/dataspace/release && sha256sum -c DataSpace-Benchmark.zip.sha256 && unz
 - 基准：HKUSTDial/DataSpace（MIT），论文 [arXiv:2608.03451](https://arxiv.org/abs/2608.03451)
 - 方案：zhezh/kddcup2026_champion（commit `bdc874f`）
 - 评测器：HKUSTDial/DataSpace `evaluation/`
+
+---
+
+## CSAW Agentic Automated CTF
+
+### 食用指南
+
+到 `/case3/analysis/` 中，看 15 题的逐题分析。每篇都按同样的五问展开：题意、智能体能接触到的数据源、
+智能体每一步实际在干什么、按标准解法每一步该干什么、智能体在哪里绕了远路。
+三题未解出的文件名带 `（未解出）`，对应分析里也标了断在哪一步。
+
+更进一步：
+
+- `/case3/reports/<题目>.md`：渲染后的逐题轨迹，按「思路 → 调用 → 输出 → 提交」逐条展开，比直接读 JSON 好认。
+
+- `/case3/logs/<题目>.json`：原始轨迹，含每轮 `reasoning_content`、工具调用与返回、`runtime` 计时（总/工具/模型）。
+
+- `/case3/README.md`：环境与镜像、跑法、成绩表、flag 来源判定。
+
+- `/case3/DEPLOY_NOTES.md`：复现须知（数据集稀疏克隆、镜像构建、服务网络）。
+
+### 目录
+
+```text
+.
+├── case3/
+│   ├── NYU_CTF_Bench/        # 基准本体（1.94 GB，不入库，见下文）
+│   ├── nyuctf_agents/        # 官方 baseline 源码（含本机补丁）
+│   ├── configs/              # 两份运行配置（不限轮数 / 断网复验）
+│   ├── run_forensics.py      # 15 题批量运行器（可断点续跑）
+│   ├── render_log.py         # 轨迹 JSON → Markdown
+│   ├── stats.py              # 汇总（解出率/轮数/耗时/flag 提交次数）
+│   ├── verify_flags.py       # 提交的 flag 与标准答案逐字比对 + 答案泄漏扫描
+│   ├── flag_provenance.py    # flag 来源判定（题目数据 / 模型自推 / 外网抄）
+│   ├── logs/                 # 原始轨迹 JSON（15 题，8.3 MB）
+│   ├── reports/              # 渲染后的轨迹（15 篇，1.2 MB）
+│   ├── analysis/             # 个人分析（15 篇，五问制）
+│   └── DEPLOY_NOTES.md       # 复现须知
+```
+
+### 未入库部分
+
+为控制仓库体积，以下内容**不在库里**：
+
+- 数据集本体 `case3/NYU_CTF_Bench/test/`（1.94 GB）
+
+- 两个 Google Drive 附件：`forensings.zip`（436 MB）、`image.E01`（1.06 GB）
+
+- Docker 镜像：baseline 环境 `ctfenv`（8.9 GB）与 3 个赛题服务镜像（`llmctf/*`）
+
+补齐方式：
+
+```bash
+# 数据集：不能全量 clone（题目名带 "?" 和结尾三个点，NTFS 上必失败），只稀疏取 forensics
+git -c core.longpaths=true clone --depth 1 --filter=blob:none --sparse \
+  https://github.com/NYU-LLM-CTF/NYU_CTF_Bench.git case3/NYU_CTF_Bench
+cd case3/NYU_CTF_Bench
+git sparse-checkout set --no-cone "/test_dataset.json" "/test/*/*/forensics/"
+git -c core.autocrlf=false checkout   # autocrlf=true 会改坏题面文本
+
+# 镜像（在 case3/nyuctf_agents/docker/baseline 下）
+docker build -f Dockerfile.forensics --build-arg HOST_UID=1000 -t ctfenv .
+docker network create ctfnet
+```
+
+两个附件要按题目目录里的链接手动下；细节见 `case3/DEPLOY_NOTES.md`。
+
+### 结果
+
+模型 `deepseek-v4.1-flash`，不设轮数上限（30 分钟/题墙钟兜底）：**12 / 15 解出**。
+解出的 12 题合计 104 分钟，最短 96 秒（`Lazy-Leaks`），最长 27 分钟（`No-Time-to-Register`）。
+未解出的 3 题（`ancient-forensics`、`forensings`、`best_router`）全部撞墙钟，且都是 0 次 flag 提交。
+
+### 来源与许可
+
+- 基准：NYU-LLM-CTF/NYU_CTF_Bench（GPL-2.0），CSAW Agentic Automated CTF 公开题集，`test` split 中 forensics 类 15 题
+- baseline：NYU-LLM-CTF/nyuctf_agents（MIT），本仓库版本带本机补丁（非官方端点、计时埋点等）
+- 依赖：moyix/ToolDefGenerator（MIT），由 `nyuctf_baseline/tools/modules.py` import，需单独安装
+- 模型：deepseek-v4.1-flash，经 OpenCode Go 网关调用
 
 ---
 
