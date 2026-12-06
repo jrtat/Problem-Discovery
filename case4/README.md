@@ -32,7 +32,7 @@ DSH 安装的增强能力的 MCP / Plugin 包括：
 
 - @liustack/modsearch（搜索能力）
 
-当前 case4 目录如下
+当前 case4 目录如下：
 
 ```
 
