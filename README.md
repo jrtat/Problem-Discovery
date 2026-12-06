@@ -42,7 +42,10 @@ https://github.com/microsoft/ACESEvals
 
 赛题（2025）：[Challenges_2025_Public](https://github.com/DownUnderCTF/Challenges_2025_Public)
 
-### Case6: 
+### Case6：BroncoCTF
+
+
+### Case7：
 
 备选：
 
@@ -113,6 +116,8 @@ cd case1/dataspace/release && sha256sum -c DataSpace-Benchmark.zip.sha256 && unz
 ## ExCyTIn-Bench
 
 // 暂无
+
+---
 
 ## CSAW Agentic Automated CTF
 
