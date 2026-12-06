@@ -1,4 +1,4 @@
-# v0.2 归因分析：把推理强度拉到 max 之后，DataSpace 的 21 道失败题变成了什么样
+# v0.2 归因分析
 
 > 数据来源：`per_task.csv`、`REPORT.md`、`agent_traces/task_N.md`（逐轮）、`runs/run22ds_v02b/temp/logs/task_N/timing.json`（分阶段耗时）。
 > 评测口径：官方 `task_accuracy`（二进制，题面/gold/评测器三者任一不一致即 0 分）。
