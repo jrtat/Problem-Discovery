@@ -183,8 +183,7 @@ docker network create ctfnet
 ### 结果
 
 模型 `deepseek-v4.1-flash`，不设轮数上限（30 分钟/题墙钟兜底）：**12 / 15 解出**。
-解出的 12 题合计 104 分钟，最短 96 秒（`Lazy-Leaks`），最长 27 分钟（`No-Time-to-Register`）。
-未解出的 3 题（`ancient-forensics`、`forensings`、`best_router`）全部撞墙钟，且都是 0 次 flag 提交。
+解出 12 / 15 题，未解出的 3 题（`ancient-forensics`、`forensings`、`best_router`）全部撞墙钟，且都是 0 次 flag 提交。
 
 ### 来源与许可
 
