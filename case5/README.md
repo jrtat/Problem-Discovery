@@ -4,6 +4,8 @@
 
 选择的题目（随机选的）：[history/accident](https://github.com/DownUnderCTF/Challenges_2023_Public/tree/main/osint/faraday)
 
+模型：Deepseek v4.1 flash 1017 (Max)
+
 Prompt如下：
 
 ```
