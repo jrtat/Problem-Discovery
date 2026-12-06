@@ -406,7 +406,7 @@
 **正解怎么解**：
 
 - 答案在 `context/doc/ed_otherdepositorycorpbs.md`（英文叙述型文档，594 段，**没有表格**）：抽成表后列名是 `enddate`、`claims_on_government`、`claims_on_central_bank`、`totalassets`。注意 `enddate` 抽出来就是英文短语（`close of the second quarter of 2005`），不是日期。
-- 视频里配了一条「总资产严格大于某阈值」的规则，筛出 50 条。
+- 视频里配了一条「总资产严格大于某阈值」的规则；抽取出来的 50 行**全部满足**（总资产在 3,453 万～34,706 万之间），所以这一步没有筛掉任何行。
 - 输出 3 列：`EndDate`（标准日期时间）、`ClaimsOnGovernment`、`ClaimsOnCentralBank`，按时间升序，缺失留空。
 
 **智能体实际怎么走**（11 轮、290 秒）：
