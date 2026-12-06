@@ -30,7 +30,19 @@ https://github.com/microsoft/ACESEvals
 - 磁盘/RAID/固件镜像（2）
 - 流量分析（3）
 
-### Case4
+### Case4：DIVER OSINT CTF
+
+> **DIVER OSINT CTF** 是日本志愿者团队办的真实世界取向 OSINT 竞赛：Jeopardy 形式、线上、每队最多 6 人、题面日英双语。
+
+题目：[diver2026](https://github.com/diver-osint-ctf/writeups/tree/main/diver2026)
+
+### Case5：DownUnderCTF
+
+> 是澳大利亚、新西兰地区最大的线上 CTF，2020 年创办，非营利，免费、全球可玩，奖金只限澳新中学生和大学生。类别是 misc、osint、web、pwn、rev、crypto、ai、cloud、beginner 这一套，OSINT 只是其中一栏。[CTFtime 权重 91.66](https://ctftime.org/ctf/481)（2024 年 68.04，2023 年 46.63，声望三年连涨）。
+
+赛题（2025）：[Challenges_2025_Public](https://github.com/DownUnderCTF/Challenges_2025_Public)
+
+### Case6: 
 
 备选：
 
