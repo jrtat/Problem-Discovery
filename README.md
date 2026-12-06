@@ -15,7 +15,7 @@ ExCyTIn-Bench: Evaluating LLM agents on Cyber Threat Investigation
 
 https://github.com/microsoft/ACESEvals
 
-### Case3：CSAW Agentic Automated CTF（15 题已跑完，12 题解出）
+### Case3：CSAW Agentic Automated CTF
 
 数据集为[NYU_CTF_Bench](https://github.com/NYU-LLM-CTF/NYU_CTF_Bench)
 
@@ -98,23 +98,21 @@ cd case1/dataspace/release && sha256sum -c DataSpace-Benchmark.zip.sha256 && unz
 
 ---
 
+## ExCyTIn-Bench
+
+// 暂无
+
 ## CSAW Agentic Automated CTF
 
 ### 食用指南
 
-到 `/case3/analysis/` 中，看 15 题的逐题分析。每篇都按同样的五问展开：题意、智能体能接触到的数据源、
-智能体每一步实际在干什么、按标准解法每一步该干什么、智能体在哪里绕了远路。
-三题未解出的文件名带 `（未解出）`，对应分析里也标了断在哪一步。
+到 `/case3/analysis/` 中，看 15 题的逐题分析。
 
 更进一步：
 
-- `/case3/reports/<题目>.md`：渲染后的逐题轨迹，按「思路 → 调用 → 输出 → 提交」逐条展开，比直接读 JSON 好认。
+- `/case3/reports/<题目>.md`：渲染后的逐题轨迹，按「思路 → 调用 → 输出 → 提交」逐条展开。
 
 - `/case3/logs/<题目>.json`：原始轨迹，含每轮 `reasoning_content`、工具调用与返回、`runtime` 计时（总/工具/模型）。
-
-- `/case3/README.md`：环境与镜像、跑法、成绩表、flag 来源判定。
-
-- `/case3/DEPLOY_NOTES.md`：复现须知（数据集稀疏克隆、镜像构建、服务网络）。
 
 ### 目录
 
@@ -173,10 +171,6 @@ docker network create ctfnet
 - 基准：NYU-LLM-CTF/NYU_CTF_Bench（GPL-2.0），CSAW Agentic Automated CTF 公开题集，`test` split 中 forensics 类 15 题
 - baseline：NYU-LLM-CTF/nyuctf_agents（MIT），本仓库版本带本机补丁（非官方端点、计时埋点等）
 - 依赖：moyix/ToolDefGenerator（MIT），由 `nyuctf_baseline/tools/modules.py` import，需单独安装
-- 模型：deepseek-v4.1-flash，经 OpenCode Go 网关调用
 
 ---
 
-## ExCyTIn-Bench
-
-// 暂无
