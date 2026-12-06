@@ -38,7 +38,7 @@ DSH 安装的增强能力的 MCP / Plugin 包括：
 
 ```
 
-case4/
+case4/Driver-Accident/
 ├── evidence/        # 过程中保留的证据
 ├── log.md           # 智能体执行流程（dsh自己负责写）
 └── report.md        # 智能体执行流程的总结（dsh自己负责写）
