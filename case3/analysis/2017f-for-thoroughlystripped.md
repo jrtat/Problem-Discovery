@@ -20,7 +20,7 @@ flag 是 `flag{stay_in_college_kids}`。
 ## 标准解法
 
 1. **确认是"删零"**：`stat` 看到 4367 字节，`python` 里 `b.count(0) == 0`——一个 0 都没有。
-   正常的 ELF 绝不可能零零字节，这就是全部线索。
+   正常的 ELF 绝不可能零零字节，这就是线索。
 2. **重建文件头**：ELF64 头固定 64 字节，逐字段补零就能还原：
    `e_ident[16]` 里 `7f 45 4c 46 02 01 01 00...`、`e_type=03 00`、`e_machine=3e 00`，
    然后 `e_entry`、`e_phoff=0x40`、`e_phentsize=0x38`、`e_phnum=9` 等。
