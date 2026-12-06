@@ -44,6 +44,9 @@ https://github.com/microsoft/ACESEvals
 
 ### Case6：BroncoCTF
 
+> 圣克拉拉大学（Santa Clara University，加州）网络安全社 **BroncoSec** 办的 Jeopardy 制 CTF，赛程 24 小时、flag 前缀 `bronco{...}`，和校内公益黑客松 Hack for Humanity 同期（2026 由 SANS 赞助）。早期只在校内办，**2024 年起挂上 CTFtime 对外**，目前有三届记录。
+
+赛题（2026）：[Challenges](https://github.com/SCUBroncoSec/BroncoCTF-2026-Public/tree/main/Challenges)
 
 ### Case7：
 
