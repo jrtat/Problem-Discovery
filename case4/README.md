@@ -4,6 +4,8 @@
 
 选择的题目（随机选的）：[history/accident](https://github.com/diver-osint-ctf/writeups/tree/main/diver2026/history/accident)。
 
+模型：Deepseek v4.1 flash 1017 (Max)
+
 Prompt如下：
 
 ```
