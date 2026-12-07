@@ -2,7 +2,7 @@
 
 本benchmark是为人类参赛者准备的，因此并没有提供baseline。我选择了其中一个题目，在本地的deepseek harness上跑测试，以验证使用智能体解决此类 OSINT（指需要智能体在开放互联网上检索内容）问题的可能性。
 
-选择的题目（随机选的）：[history/accident](https://github.com/DownUnderCTF/Challenges_2023_Public/tree/main/osint/faraday)
+选择的题目（随机选的）：[faraday](https://github.com/DownUnderCTF/Challenges_2023_Public/tree/main/osint/faraday)
 
 模型：Deepseek v4.1 flash 1017 (Max)
 
