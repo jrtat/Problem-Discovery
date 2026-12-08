@@ -2,14 +2,14 @@
 
 ## 总览
 
-### Case1：DataSpace（未完成）
+### Case1：DataSpace
 
 包含[DataSpace](https://huggingface.co/datasets/HKUSTDial/DataSpace) 基准（KDD Cup 2026 Data Agent Track 官方评测集）
 和冠军方案 [zhezh/kddcup2026_champion](https://github.com/zhezh/kddcup2026_champion) 。
 
 并记录两个开源模型在 60 道公开参考题上的实跑结果与逐题失败分析。
 
-### Case2：ExCyTIn-Bench（未完成）
+### Case2：ExCyTIn-Bench
 
 ExCyTIn-Bench: Evaluating LLM agents on Cyber Threat Investigation
 
@@ -51,6 +51,16 @@ https://github.com/microsoft/ACESEvals
 赛题（2026）：[Challenges](https://github.com/SCUBroncoSec/BroncoCTF-2026-Public/tree/main/Challenges)
 
 ### Case7：
+
+首选：
+
+- DataClawBench
+
+### Case8：
+
+首选：
+
+- FDABench
 
 备选：
 
