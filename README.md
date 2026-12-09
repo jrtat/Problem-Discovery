@@ -62,6 +62,14 @@ https://github.com/microsoft/ACESEvals
 
 - OntologyBench（HKUST KnowComp）：不成熟，但对口。
 
+### Case9：
+
+首选：
+
+- KC-Bench
+
+### Case10：
+
 备选：
 
 - Argo-Bench
@@ -71,8 +79,6 @@ https://github.com/microsoft/ACESEvals
 - AgenticDataBench 
 
 - DAComp
-
-### Case9：
 
 - microsoft/OpenRCA
 
