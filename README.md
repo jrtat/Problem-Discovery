@@ -70,6 +70,12 @@ https://github.com/microsoft/ACESEvals
 
 ### Case10：
 
+首选：
+
+- SMMBench
+
+### Case11：
+
 备选：
 
 - Argo-Bench
