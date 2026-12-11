@@ -50,11 +50,13 @@ https://github.com/microsoft/ACESEvals
 
 赛题（2026）：[Challenges](https://github.com/SCUBroncoSec/BroncoCTF-2026-Public/tree/main/Challenges)
 
-### Case7：
+### Case7：DataClawBench
 
-首选：
+> 中山大学 GTML-LAB × 南方周末 2026-05 发布（MIT），492 道企业/产业/政策分析题，约 206 万条真实记录。数据是**故意不干净**的：同一实体多种名字、同一列混五种货币单位、统计范围与舍入不一致，考的是「能不能在脏数据里把口径认对」。
 
-- DataClawBench
+仓库：[GTML-LAB-sysu/DataClaw](https://github.com/GTML-LAB-sysu/DataClaw)
+
+本轮跑 hard 且不需要联网的 61 道，DSH baseline 判对 30 道（Acc 49.2%）。逐题轨迹在 `case7/logs/` 与 `case7/reports/`，详见 [case7/README.md](case7/README.md)。
 
 ### Case8：
 
