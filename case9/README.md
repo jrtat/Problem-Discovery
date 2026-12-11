@@ -8,6 +8,7 @@
 ```
 case9/
 ├── KC-Bench/             # 基准本体（代码 + 238 题题库 + 数据库 + policy，7 MB 内）
+│   └── data/KC-Bench/simulations/   # 智能体运行结果原始 JSON（见 §5）
 ├── logs/                 # 逐轮原始轨迹 JSON（70 题，M 档）
 ├── reports/              # 渲染后的逐轮报告（Markdown，人读用，与 logs/ 一一对应）
 ├── run_tier.ps1          # 分档批量运行器（S / M / L，按分层清单出题）
@@ -144,7 +145,47 @@ kc view --dir KC-Bench\data\KC-Bench\simulations
 
 **哪些是原始、哪些是重建**：消息本身全部是原始记录；system prompt 与工具 schema 是按代码重建的（上游 `get_info()` 默认 `include_tool_info=False`，运行时把 `tool_defs` 存成了 null）。
 
-## 5. 失败分析（11 题）
+## 5. 原始结果文件（`KC-Bench/data/KC-Bench/simulations/`）
+
+这些是 `kc run` 直接写出的结果文件，`logs/` 与 `reports/` 都是从它们派生出来的，`analyze.py` 与 `export_traces.py` 也只读它们。
+
+### 5.1 命名说明
+
+上游默认命名是 `<时间戳>_<域>_<agent实现>_<agent模型>_<user实现>_<user模型>.json`，本次全程用了 `--save-to <名字>`，所以文件名是自定义的短名。两者的关系：
+
+| 入库文件 | 对应默认命名里的字段 | 内容 |
+|---|---|---|
+| `tier_M_region.json` | `..._region_llm_agent_deepseek-v4.1-flash_user_simulator_deepseek-v4.1-flash` | M 档 region 20 题 |
+| `tier_M_retail.json` | 同上，域为 retail | M 档 retail 30 题 |
+| `tier_M_personalAssistant.json` | 同上，域为 personalAssistant | M 档 PA 20 题 |
+| `calib_region.json` / `calib_retail.json` / `calib_pa.json` | 同上，各 3 题 | 标定（用于估算单题时长与 token） |
+| `calib_retail20.json` | retail，20 题 | 标定（retail 长尾耗时） |
+
+要拿回标准命名，把文件重命名成那个格式即可 —— `kc` 本身不解析文件名，`--save-to` 只决定落盘名。
+
+### 5.2 每个文件里有什么
+
+| 顶层字段 | 内容 |
+|---|---|
+| `info` | 运行配置：`git_commit`、`num_trials`、`max_steps`、`max_errors`、`seed`，以及 `agent_info` / `user_info`（实现名 + 模型 + 参数）与 `environment_info`（该域 policy、工具定义） |
+| `tasks` | 本次跑到的题目原始定义 |
+| `simulations[]` | 每题一条：`id`、`task_id`、`start_time`/`end_time`/`duration`、`termination_reason`、`agent_cost`/`user_cost`、`reward_info`（`reward` + 每条断言的 `met` 与裁判理由）、`messages[]`（完整轨迹）、`trial`、`seed` |
+
+`messages[]` 里每条消息带 `role`、`content`、`tool_calls`、`requestor`、`error`、`turn_idx`、`timestamp`、`usage`（prompt/completion tokens），以及 `raw_data`（模型原始响应，含 `reasoning_content` 思维链）。
+
+### 5.3 哪些没入库
+
+只有三类一次性脚本跑，题集与上面重复、没有独立分析价值，且可按 §7 一条命令重跑：
+
+| 文件 | 是什么 | 为什么不留 |
+|---|---|---|
+| `smoke_region1.json` | 部署后的冒烟（region1 单题） | 只为验证链路 |
+| `probe_usage.json` | 验证 token 记账补丁的探针（region7） | 同上 |
+| `usage_{retail,pa,test}.json` | 计量 token 时跑的 3 题/1 题 | 与 `calib_*` 题集重复 |
+
+`rejudge_glm53/`（换裁判重判的同一批轨迹，2.1 MB 且与 `tier_M_*` 内容重复）同样不入库，重生成方式见 §7。
+
+## 6. 失败分析（11 题）
 
 | 类型 | 题号 | 表现 |
 |---|---|---|
@@ -158,7 +199,7 @@ kc view --dir KC-Bench\data\KC-Bench\simulations
 - `region` 的 policy 原文写着「*prioritize fulfilling the user's request as stated*」「*avoid adding unnecessary clarification*」——域策略本身在鼓励顺着用户说，与冲突检测目标存在张力；
 - 失败几乎都不是「不知道」，而是「证据就在工具返回里，却没拿去拦截下一步动作」。
 
-## 6. 与论文的关系
+## 7. 与论文的关系
 
 论文 Table 2 的 DeepSeek-V4-Flash 是 0.183 / 0.652 / 0.699（region / retail / PA），本机 DeepSeek-V4.1-Flash 是 0.700 / 0.900 / 0.900。**不能当作同一模型的复现**，原因未能在本机区分：
 
@@ -170,7 +211,7 @@ kc view --dir KC-Bench\data\KC-Bench\simulations
 
 另外，KC-Bench **没有公开排行榜**：论文明确说「isolates this model-level behavior rather than ranking complete agent frameworks」，仓库里那套 `kc submit` 是从 τ²-bench 继承来的提交工具，没有对应的榜。
 
-## 7. 复现步骤
+## 8. 复现步骤
 
 ```powershell
 # 1. 环境
@@ -186,9 +227,12 @@ cd .. && powershell -ExecutionPolicy Bypass -File .\run_tier.ps1 -Tier M
 # 4. 出报告
 python analyze.py --tier M
 python export_traces.py --tier M
+
+# 5.（可选）换裁判复核：先改 KC-Bench\src\kc\config.py 的 DEFAULT_LLM_NL_ASSERTIONS，再
+kc evaluate-trajs KC-Bench\data\KC-Bench\simulations\tier_M_*.json -o rejudge_glm53
 ```
 
-## 8. 已知问题
+## 9. 已知问题
 
 | 问题 | 影响 | 现状 |
 |---|---|---|
