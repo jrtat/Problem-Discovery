@@ -46,7 +46,7 @@ case7/
 
 剔掉的 14 道 `international_comparison` 要联网找海外年报（UMC、理想、台积电等本地库没有）。61 题的题面都写着 `Only use files under ./database/`。
 
-`assets/database/` 已随仓库上传（288 MB），不需要另外下载。但要注意：**其中 9 个企业 CSV 是 Git LFS 实体**，官方 tarball 里只有 133 字节的指针；本仓库里放的是拉全后的实体。校验办法：该目录下不该有 <400 字节的文件。
+`assets/database/` 已随仓库上传（288 MB），不需要另外下载。但要注意：**其中 9 个企业 CSV 由 Git LFS 跟踪**（上游仓库的 `.gitattributes` 就是这么定的），clone 前先装 `git-lfs` 并 `git lfs pull`，否则拿到的是指针文件。校验办法：该目录下不该有 <400 字节的文件。
 
 ### 1.1 评测口径
 
