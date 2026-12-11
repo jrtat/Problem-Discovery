@@ -1,4 +1,4 @@
-# DataSpace 基准 × KDD Cup 2026 冠军方案
+# DataSpace 基准（KDD Cup 2026 冠军方案）
 
 目录：
 
