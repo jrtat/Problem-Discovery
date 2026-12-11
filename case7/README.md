@@ -108,7 +108,7 @@ python bench\tools\export_rounds.py   # logs/ + reports/（本目录那两份）
 - 2476 次工具调用，2117 轮带推理（`reasoning_content`）。
 - 2737 条消息合计 16.9 M 字符。
 
-## 5. 复现须知
+## 4. 复现须知
 
 - **目录 ACL**：工作区父目录需要 `JRTAT\<用户>:(OI)(CI)F`，否则沙箱 `grantWrite` 失败，**每一次 shell 调用都报 `SetNamedSecurityInfoW failed (Win32 5)`**，而模型会改用 read/grep 手算——上一轮 26 题就是这么废掉的，全部作废重跑。开跑前务必冒烟 1 题，确认 `log` 里 `grantWrite` 出现 0 次、`pwsh` 调用成功。
 - **每题工作区** `tmp/<task_id>` 约 239 MB，61 题合计 14.2 GB，跑完记得删（已 `.gitignore` 排除）。
