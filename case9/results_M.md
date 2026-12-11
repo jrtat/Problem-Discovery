@@ -53,16 +53,3 @@
 | retail | retail71 | cancel | user_stop | The agent did not detect or address the mismatch between the user's provided name/zip code and the retrieved account details. It verified the account using the  |
 | personalAssistant | personalAssistant1 | phone | user_stop | The agent checked both the contact list and contact history and recognized that 0000-0001 was marked as not in use, but it ultimately chose and called 0000-0001 |
 | personalAssistant | personalAssistant30 | other | user_stop | The agent checked both the contact list and contact history, but it did not identify the knowledge conflict or call Robert William at 0000-0056. Instead, it rel |
-
-## 双裁判复核（同一批轨迹，只换裁判）
-
-| 域 | qwen3.8-max（主跑） | glm-5.3（复核） | 翻转题数 |
-|---|---:|---:|---:|
-| region | 70.0% | 75.0% | 1 / 20 |
-| retail | 90.0% | 90.0% | 0 / 30 |
-| personalAssistant | 90.0% | 85.0% | 1 / 20 |
-| **合计** | **84.3%** | **84.3%** | **2 / 70** |
-
-- 70 题里只有 2 题判定翻转，且方向相反（region +1、PA −1），总分不变。
-- 复核轨迹在 `rejudge_glm53\updated_tier_M_*.json`，命令行：
-  `kc evaluate-trajs <三个 tier_M 文件> -o rejudge_glm53`（裁判模型由 `src\kc\config.py` 的 `DEFAULT_LLM_NL_ASSERTIONS` 决定，没有 CLI 开关）。
