@@ -24,7 +24,7 @@ def main() -> int:
 
     root = Path(a.traj)
     out = [f"# 轨迹索引（{a.title}）", ""]
-    out.append("每份 `reports/<组>/<key>.md` 是逐轮轨迹，`logs/<组>/<key>.json` 是同名完整记录"
+    out.append("每份 `<组>/<key>.md` 是逐轮轨迹（本文件所在目录），`logs/<组>/<key>.json` 是同名完整记录"
                "（`messages` 里保留每轮的 system / user / assistant（含 reasoning 与工具参数）/ tool 返回）。")
     out.append("")
     if a.note:
@@ -51,14 +51,16 @@ def main() -> int:
             if graded:
                 gs = rec.get("graded") or {}
                 ok = sum(1 for r in gs.values() if r.get("passed"))
-                out.append(f"| {unit} | [md](reports/{group}/{f.name}) | {rec['rounds']} | {calls} | {ok}/{len(gs)} | {wall:.1f} |")
+                out.append(f"| {unit} | [md]({group}/{f.name}) | {rec['rounds']} | {calls} | {ok}/{len(gs)} | {wall:.1f} |")
             else:
-                out.append(f"| {unit} | [md](reports/{group}/{f.name}) | {rec['rounds']} | {calls} | {wall:.1f} |")
+                out.append(f"| {unit} | [md]({group}/{f.name}) | {rec['rounds']} | {calls} | {wall:.1f} |")
         out.append("")
 
     out.append(f"共 {total} 份轨迹。")
-    (root / "INDEX.md").write_text("\n".join(out) + "\n", encoding="utf-8")
-    print(f"{root}/INDEX.md: {total} entries")
+    index = root / "reports" / "INDEX.md"
+    index.parent.mkdir(parents=True, exist_ok=True)
+    index.write_text("\n".join(out) + "\n", encoding="utf-8")
+    print(f"{index}: {total} entries")
     return 0
 
 

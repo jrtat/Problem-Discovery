@@ -11,7 +11,7 @@
 | agent 适配 | `harness/eob_t1/methods/agent_cli.py` | `agents/run_t1_dsh.py`、`agents/run_t2_dsh.py`（复用官方的 work dir 构造与评分） |
 | 轨迹来源 | CLI 的 `--json` 流 + rollout | DSH 会话存储（zstd）→ `agents/dsh_traj/` 渲染 |
 | 评分 | 官方脚本 | **不改**，直接吃 `results/` |
-| 模型 | 12 个配置（claude/codex × 3 模型 + OGDA + auto-ontology） | 单配置：`deepseek-v4.1-flash`（reasoning max） |
+| 模型 | 12 个配置（claude/codex × 3 模型 + OGDA + auto-ontology） | 单配置：`deepseek-v4.1-flash`（reasoning max，千问 Token Plan） |
 
 `agents/run_*_dsh.py` 只做三件事：调官方函数摆好 work dir、用 `dsh` 跑一次、按官方布局收产物。
 所以 `score_t1.py` / `score_t2_official.py` 不需要任何修改。
@@ -62,7 +62,19 @@ Windows 非开发者模式报 `WinError 1314`，导致 parse 指标全为 0（Ob
   `403 upgrade_required`（要求客户端版本头）。必须装 `@mars-sea/dsh-commandcode-provider` 插件，
   它在 `cordis.patch.yml` 里注册 `commandcode` 路由并带正确的头。
 
-headless profile 的补丁（`~/.dsh/profiles/headless/cordis.patch.yml`）：
+本仓库这批结果走的是**千问 Token Plan**，headless profile 的补丁
+（`~/.dsh/profiles/headless/cordis.patch.yml`）：
+
+```yaml
+- id: agent-default-model
+  name: '@deepseek-ai/dsh-agent-default-model'
+  config:
+    provider: qianwen-token-plan-personal
+    model: deepseek-v4.1-flash
+    reasoningEffort: max
+```
+
+换成 Command Code 时改成：
 
 ```yaml
 - id: agent-default-model
@@ -73,31 +85,32 @@ headless profile 的补丁（`~/.dsh/profiles/headless/cordis.patch.yml`）：
     reasoningEffort: max
 ```
 
-`package.json` 的 bundles 里要有 `@mars-sea/dsh-commandcode-provider`，并 `pnpm install`。
+此时 `package.json` 的 bundles 里要有 `@mars-sea/dsh-commandcode-provider`，并 `pnpm install`。
 
 ## 5. 中断恢复
 
 `run.json` 是每个 run 的**最后一步**写入，因此：
 
 - **有 `run.json` = 该 run 完整**，可直接保留，不必重跑；
-- 没有 `run.json` 的 work 目录一律删掉重跑（`run_tier_L_t2_resume.ps1` 就按这个判断）。
+- 没有 `run.json` 的 work 目录一律删掉重跑。
 
-L 档实际发生过两次中断（模型额度耗尽、外部原因），靠这条规则只损失了正在跑的单元。
+这批结果是在两次中断（模型额度耗尽、外部原因）之后补完的，靠这条规则只损失了正在跑的单元。
 
 ## 6. 时间与成本参考
 
 | 阶段 | 单单元/单题 | 说明 |
 |---|---|---|
-| T1 构造 | 15.8 min/单元（6.2–70 min） | 大文件单元（biomedical 90 MB、wdi 28 MB）最慢 |
-| T2 none/gold | 0.9–1.8 min/题 | 与单元规模和题数正相关 |
-| T2 pred | 2.8 min/题 | 本体质量差时 agent 会反复回数据对账，约 3 倍于 none |
+| T1 构造 | 20.2 min/单元（6.9–46.1） | 大文件单元（biomedical 90 MB、legal 132 文件）最慢 |
+| T2 none | 1.0 min/题 | 与单元规模和题数正相关 |
+| T2 gold | 1.5 min/题 | — |
+| T2 pred | 2.1 min/题 | 本体质量差时 agent 会反复回数据对账 |
 
-三档合计约 14.5 小时墙钟（S 2h17 + M 2h13 + L 7h55，含中断续跑），jobs=3~4。
-token：L 档 T1 约 1.0M in / 0.6M out / 80M cache read；T2 每条件 0.5–0.6M in / 0.3M out / 20–25M cache read。
+10 个单元、156 题、3 个条件，总墙钟约 4.5 小时（jobs=3~4，含两次中断后的续跑）。
+token 合计约 6.1 M input / 3.4 M output / 300 M cache read。
 
 ## 7. 已知限制
 
-- `runs/` 与会话存储在 `.gitignore` 里；想重跑请从 `DATA.md` 重建湖。
+- `runs/`、数据湖、数据包、会话存储都在 `.gitignore` 里；想重跑请从 `DATA.md` 重建湖，再跑 `configs\run.ps1`。
 - 轨迹的 `logs/*.json` 是会话存储渲染而来，含完整工具返回；`transcript.jsonl` 那个流每字符串截断 8 KiB，
   本仓库不保存后者。
 - T3（反馈驱动修复）未跑。
