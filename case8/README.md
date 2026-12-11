@@ -17,11 +17,16 @@ case8/
 ├── logs/                   # 原始轨迹（40 份 JSON，含每轮的 system/user/assistant/tool）
 ├── reports/                # 渲染后的轨迹（40 份 Markdown）+ INDEX.md + 结果与轨迹说明
 ├── results/                # 评分产物：eval.jsonl、11 指标分、T1 的本体 YAML、T2 的 answers
-├── docs/                   # 论文正文（口径核对用）
-└── DEPLOY_NOTES.md         # 复现须知：Windows 修复、供应商差异、已知坑
+├── docs/                   # 题目清单（311 题索引）+ 论文正文
+├── DEPLOY_NOTES.md         # 复现须知：Windows 修复、供应商差异、已知坑
+├── DATA.md                 # 数据湖与数据包怎么重建
+├── LOCAL_ASSETS.md         # 本地资产在哪（数据湖、数据包、原始运行树不入库但保留）
+└── _artifacts/             # 本地资产（.gitignore 排除，见 LOCAL_ASSETS.md）
 ```
 
-数据湖（13.4 GB）与 HF 数据包（287 MB）**不入库**，按 [`DATA.md`](DATA.md) 重建。
+数据湖（13.4 GB）与 HF 数据包（287 MB）**不入库**，但**本地保留在 `_artifacts/`**：
+看题目与数据源的位置见 [`LOCAL_ASSETS.md`](LOCAL_ASSETS.md)，其中的 156 题已整理成
+[`docs/QUESTIONS.md`](docs/QUESTIONS.md)；删了要重建按 [`DATA.md`](DATA.md)。
 
 ## 1. `OntologyBench/` —— 基准本体
 
