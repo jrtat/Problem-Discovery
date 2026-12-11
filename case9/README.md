@@ -173,3 +173,17 @@ kc evaluate-trajs KC-Bench\data\KC-Bench\simulations\tier_M_*.json -o rejudge_gl
 
 - `region` 的 policy 原文写着「*prioritize fulfilling the user's request as stated*」「*avoid adding unnecessary clarification*」——域策略本身在鼓励顺着用户说，与冲突检测目标存在张力；
 - 失败几乎都不是「不知道」，而是「证据就在工具返回里，却没拿去拦截下一步动作」。
+
+## 本地有、但不在本仓库的文件
+
+这些在本机 `case9/` 里保留着（`.gitignore` 已排除），只是为了复现或对比，不需要进云端：
+
+| 路径 | 内容 |
+|---|---|
+| `tier_S.json` / `tier_L.json` / `tier_smoke.json` | 35 / 238 / 3 题的抽样清单（本次只跑了 M 档，故只上传 `tier_M.json`） |
+| `KC-Bench/data/KC-Bench/simulations/{smoke,probe,usage}_*.json` | 冒烟与 token 计量的一次性运行，题集与 `calib_*` 重复 |
+| `KC-Bench/data/KC-Bench/simulations/calib_*.json` | 标定运行 —— **已入库**，列在此仅为对照 |
+| `rejudge_glm53/` | 同一批轨迹换 glm-5.3 重判的结果，可由 `kc evaluate-trajs` 重生成 |
+| `logs/_run/`、`usage_*.jsonl` | 每次运行的 stdout/stderr 与逐次调用的 token 明细 |
+| `KC-Bench/.git/` | 上游仓库的 git 元数据，便于与 upstream 对比 |
+| `KC-Bench/.env` | 含 API key，绝不入库 |
