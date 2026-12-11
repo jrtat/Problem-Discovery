@@ -1,0 +1,34 @@
+--- a/ogda/llm.py
++++ b/ogda/llm.py
+@@ -222,6 +222,10 @@
+         ):
+             kwargs.pop(key, None)
+         model = settings["model"]
++        # eob-t1: through /v1/responses (openai/responses/<model>) the system text becomes `instructions`, and JSON
++        # mode needs the word in the input messages, so the user message gets the same line
++        if "responses/" in model and "json" not in prompt.lower():
++            prompt += "\n\nReturn a valid JSON object."
+         return {
+             **kwargs,
+             "model": model if model.startswith("openai/") else "openai/" + model,
+@@ -299,7 +303,8 @@
+             kwargs.pop("tool_choice", None)
+             if tools:
+                 kwargs.update(tools=tools, tool_choice=tool_choice or "auto")
+-            if stop:
++            # send_stop false (eob-t1): the endpoint rejects `stop` (gpt-6.1-sol); cut the text locally instead
++            if stop and settings.get("send_stop", True):
+                 kwargs["stop"] = stop
+             else:
+                 kwargs.pop("stop", None)
+@@ -356,6 +361,10 @@
+             for call in message.tool_calls or []
+         ], truncated=response.choices[0].finish_reason == "length",
+             reasoning=getattr(message, "reasoning_content", None) or "")
++        if stop and not settings.get("send_stop", True):
++            cut = min((i for i in (generation.text.find(t) for t in stop) if i >= 0), default=-1)
++            if cut >= 0:
++                generation.text = generation.text[:cut]
+         self._record(
+             request,
+             started,

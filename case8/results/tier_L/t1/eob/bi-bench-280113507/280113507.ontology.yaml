@@ -1,0 +1,775 @@
+# Ontology layer for the university lake: entity and value concepts, identifiers, and conceptual relationships.
+# No table or column names appear here; physical bindings are in the mapping layer.
+version: 0.2.0.dev0
+name: UniversityOntology
+description: Concepts for university departments, campuses, people, courses, teaching, registrations, and grades.
+ai_context:
+  instructions: Entity identifiers are the numeric IDs used across the lake. Denormalized dataset columns refer to the same concepts as their canonical sources. Result is Pass when CGPA is at least 2.50; letter grade is a separate attribute and is inconsistent with Result for nine rows.
+  synonyms: [academic ontology, student records ontology, university domain model]
+  examples: ['Which professor teaches a course at which campus?', 'Which advisor''s students failed a course?', 'How many course registrations are waitlisted?']
+ontology:
+- {concept: Event, type: EntityType, description: 'Root concept for event-like records (grades, registrations, and change-log entries).'}
+- concept: DepartmentID
+  type: ValueType
+  description: Numeric identifier of a department.
+  extends: [Integer]
+- concept: CampusID
+  type: ValueType
+  description: Numeric identifier of a campus.
+  extends: [Integer]
+- concept: BuildingID
+  type: ValueType
+  description: Numeric identifier of a building.
+  extends: [Integer]
+- concept: SectionID
+  type: ValueType
+  description: Numeric identifier of a student section.
+  extends: [Integer]
+- concept: AdvisorID
+  type: ValueType
+  description: Numeric identifier of an advisor.
+  extends: [Integer]
+- concept: StudentID
+  type: ValueType
+  description: Numeric identifier of a student.
+  extends: [Integer]
+- concept: ProfessorID
+  type: ValueType
+  description: Numeric identifier of a professor.
+  extends: [Integer]
+- concept: StaffID
+  type: ValueType
+  description: Numeric identifier of a staff member.
+  extends: [Integer]
+- concept: CourseID
+  type: ValueType
+  description: Numeric identifier of a catalog course.
+  extends: [Integer]
+- concept: RegistrationID
+  type: ValueType
+  description: Numeric identifier of a course registration.
+  extends: [Integer]
+- concept: DepartmentName
+  type: ValueType
+  description: Official name of a department.
+  extends: [String]
+- concept: CampusName
+  type: ValueType
+  description: Official name of a campus.
+  extends: [String]
+- concept: CampusLocation
+  type: ValueType
+  description: City where a campus is located.
+  extends: [String]
+- concept: BuildingName
+  type: ValueType
+  description: Name of a building.
+  extends: [String]
+- concept: BuildingLocation
+  type: ValueType
+  description: Street, neighborhood, or district of a building.
+  extends: [String]
+- concept: SectionLocation
+  type: ValueType
+  description: Hall or location associated with a section.
+  extends: [String]
+- concept: AdvisorName
+  type: ValueType
+  description: Full name of an advisor.
+  extends: [String]
+- concept: StudentName
+  type: ValueType
+  description: Full name of a student.
+  extends: [String]
+- concept: Username
+  type: ValueType
+  description: Login name of a student.
+  extends: [String]
+- concept: ProfessorName
+  type: ValueType
+  description: Full name of a professor.
+  extends: [String]
+- concept: StaffName
+  type: ValueType
+  description: Full name of a staff member.
+  extends: [String]
+- concept: OfficeLocation
+  type: ValueType
+  description: Office location of a professor in building-and-room form.
+  extends: [String]
+- concept: CourseName
+  type: ValueType
+  description: Official title of a course.
+  extends: [String]
+- concept: CourseDescription
+  type: ValueType
+  description: Catalog description of a course.
+  extends: [String]
+- concept: CourseType
+  type: ValueType
+  description: Delivery mode of a course.
+  extends: [String]
+  requires: ['CourseType IN (''InPerson'', ''Online'')']
+- concept: CreditHours
+  type: ValueType
+  description: Credit hours carried by a course.
+  extends: [Integer]
+  requires: [CreditHours >= 0]
+- concept: EmploymentType
+  type: ValueType
+  description: 'Employment type code: P permanent or C contract.'
+  extends: [String]
+  requires: ['EmploymentType IN (''P'', ''C'')']
+- concept: RegistrationStatus
+  type: ValueType
+  description: Status of a course registration.
+  extends: [String]
+  requires: ['RegistrationStatus IN (''Web Registered'', ''Waitlisted'', ''Dropped'')']
+- concept: RegistrationStatusFlag
+  type: ValueType
+  description: 'Binary waitlist flag: 1 waitlisted, 0 otherwise.'
+  extends: [Integer]
+  requires: ['RegistrationStatusFlag IN (0, 1)']
+- concept: AssessmentResult
+  type: ValueType
+  description: Pass or fail outcome of a course assessment.
+  extends: [String]
+  requires: ['AssessmentResult IN (''Pass'', ''Fail'')']
+- concept: LetterGrade
+  type: ValueType
+  description: Letter grade awarded for a course.
+  extends: [String]
+  requires: ['LetterGrade IN (''A'', ''A-'', ''B'', ''C'', ''D'', ''F'')']
+- concept: CGPA
+  type: ValueType
+  description: Cumulative grade point average on a 0.00 to 4.00 scale.
+  extends: [Decimal]
+  requires: [CGPA >= 0.0, CGPA <= 4.0]
+- concept: StudentSemester
+  type: ValueType
+  description: Student progress level from 1 to 4.
+  extends: [Integer]
+  requires: [StudentSemester >= 1, StudentSemester <= 4]
+- concept: TeachingSemester
+  type: ValueType
+  description: Semester index of a teaching assignment, 1 to 4.
+  extends: [Integer]
+  requires: [TeachingSemester >= 1, TeachingSemester <= 4]
+- concept: AcademicTerm
+  type: ValueType
+  description: 'Academic term: Fall, Spring, or Summer.'
+  extends: [String]
+  requires: ['AcademicTerm IN (''Fall'', ''Spring'', ''Summer'')']
+- concept: ActionCode
+  type: ValueType
+  description: 'Change-log action code: I insert or U update.'
+  extends: [String]
+  requires: ['ActionCode IN (''I'', ''U'')']
+- concept: RegistrationDate
+  type: ValueType
+  description: Date associated with a course registration.
+  extends: [DateTime]
+- concept: RevisionDate
+  type: ValueType
+  description: Date on which a catalog entry was revised.
+  extends: [DateTime]
+- concept: ChangeTimestamp
+  type: ValueType
+  description: Timestamp of a logged change event.
+  extends: [DateTime]
+- concept: SalaryUSD
+  type: ValueType
+  description: Annual salary in US dollars.
+  extends: [Decimal]
+  requires: [SalaryUSD >= 0]
+- concept: HourlyRateUSD
+  type: ValueType
+  description: Hourly pay rate in US dollars.
+  extends: [Decimal]
+  requires: [HourlyRateUSD >= 0]
+- concept: StudentCount
+  type: ValueType
+  description: Count of students.
+  extends: [Integer]
+  requires: [StudentCount >= 0]
+- concept: CourseCount
+  type: ValueType
+  description: Count of courses.
+  extends: [Integer]
+  requires: [CourseCount >= 0]
+- concept: Department
+  type: EntityType
+  description: Academic department that owns faculty, advisors, and buildings.
+  identify_by: [department_id]
+  relationships:
+  - name: department_id
+    roles:
+    - {concept: DepartmentID}
+    multiplicity: OneToOne
+    verbalizes: ['{Department} is identified by {DepartmentID}']
+  - name: name
+    roles:
+    - {concept: DepartmentName}
+    multiplicity: ManyToOne
+    verbalizes: ['{Department} is named {DepartmentName}']
+- concept: Campus
+  type: EntityType
+  description: A university campus at a distinct city location.
+  identify_by: [campus_id]
+  relationships:
+  - name: campus_id
+    roles:
+    - {concept: CampusID}
+    multiplicity: OneToOne
+    verbalizes: ['{Campus} is identified by {CampusID}']
+  - name: name
+    roles:
+    - {concept: CampusName}
+    multiplicity: ManyToOne
+    verbalizes: ['{Campus} is named {CampusName}']
+  - name: location
+    roles:
+    - {concept: CampusLocation}
+    multiplicity: ManyToOne
+    verbalizes: ['{Campus} is located in {CampusLocation}']
+- concept: Building
+  type: EntityType
+  description: A building on a campus, assigned to a department.
+  identify_by: [building_id]
+  relationships:
+  - name: building_id
+    roles:
+    - {concept: BuildingID}
+    multiplicity: OneToOne
+    verbalizes: ['{Building} is identified by {BuildingID}']
+  - name: name
+    roles:
+    - {concept: BuildingName}
+    multiplicity: ManyToOne
+    verbalizes: ['{Building} is named {BuildingName}']
+  - name: location
+    roles:
+    - {concept: BuildingLocation}
+    multiplicity: ManyToOne
+    verbalizes: ['{Building} is at {BuildingLocation}']
+  - name: campus
+    roles:
+    - {concept: Campus}
+    multiplicity: ManyToOne
+    verbalizes: ['{Building} is located on {Campus}']
+  - name: department
+    roles:
+    - {concept: Department}
+    multiplicity: ManyToOne
+    verbalizes: ['{Building} houses {Department}']
+- concept: Section
+  type: EntityType
+  description: A student section (cohort) associated with a meeting location.
+  identify_by: [section_id]
+  relationships:
+  - name: section_id
+    roles:
+    - {concept: SectionID}
+    multiplicity: OneToOne
+    verbalizes: ['{Section} is identified by {SectionID}']
+  - name: location
+    roles:
+    - {concept: SectionLocation}
+    multiplicity: ManyToOne
+    verbalizes: ['{Section} meets at {SectionLocation}']
+- concept: Advisor
+  type: EntityType
+  description: A person who advises students and belongs to a department.
+  identify_by: [advisor_id]
+  relationships:
+  - name: advisor_id
+    roles:
+    - {concept: AdvisorID}
+    multiplicity: OneToOne
+    verbalizes: ['{Advisor} is identified by {AdvisorID}']
+  - name: name
+    roles:
+    - {concept: AdvisorName}
+    multiplicity: ManyToOne
+    verbalizes: ['{Advisor} is named {AdvisorName}']
+  - name: department
+    roles:
+    - {concept: Department}
+    multiplicity: ManyToOne
+    verbalizes: ['{Advisor} belongs to {Department}']
+  - name: advisee_count
+    roles:
+    - {concept: StudentCount}
+    multiplicity: ManyToOne
+    verbalizes: ['{Advisor} advises {StudentCount} students']
+- concept: Student
+  type: EntityType
+  description: A student with a section, an advisor, and a progress level.
+  identify_by: [student_id]
+  relationships:
+  - name: student_id
+    roles:
+    - {concept: StudentID}
+    multiplicity: OneToOne
+    verbalizes: ['{Student} is identified by {StudentID}']
+  - name: name
+    roles:
+    - {concept: StudentName}
+    multiplicity: ManyToOne
+    verbalizes: ['{Student} is named {StudentName}']
+  - name: username
+    roles:
+    - {concept: Username}
+    multiplicity: ManyToOne
+    verbalizes: ['{Student} has username {Username}']
+  - name: section
+    roles:
+    - {concept: Section}
+    multiplicity: ManyToOne
+    verbalizes: ['{Student} belongs to {Section}']
+  - name: advisor
+    roles:
+    - {concept: Advisor}
+    multiplicity: ManyToOne
+    verbalizes: ['{Student} is advised by {Advisor}']
+  - name: semester
+    roles:
+    - {concept: StudentSemester}
+    multiplicity: ManyToOne
+    verbalizes: ['{Student} is at progress level {StudentSemester}']
+- concept: Professor
+  type: EntityType
+  description: A faculty member with a department, office, and employment type.
+  identify_by: [professor_id]
+  relationships:
+  - name: professor_id
+    roles:
+    - {concept: ProfessorID}
+    multiplicity: OneToOne
+    verbalizes: ['{Professor} is identified by {ProfessorID}']
+  - name: name
+    roles:
+    - {concept: ProfessorName}
+    multiplicity: ManyToOne
+    verbalizes: ['{Professor} is named {ProfessorName}']
+  - name: department
+    roles:
+    - {concept: Department}
+    multiplicity: ManyToOne
+    verbalizes: ['{Professor} belongs to {Department}']
+  - name: office_location
+    roles:
+    - {concept: OfficeLocation}
+    multiplicity: ManyToOne
+    verbalizes: ['{Professor} has office {OfficeLocation}']
+  - name: employment_type
+    roles:
+    - {concept: EmploymentType}
+    multiplicity: ManyToOne
+    verbalizes: ['{Professor} has employment type {EmploymentType}']
+  - name: course_count
+    roles:
+    - {concept: CourseCount}
+    multiplicity: ManyToOne
+    verbalizes: ['{Professor} teaches {CourseCount} courses']
+- concept: Staff
+  type: EntityType
+  description: A non-faculty employee with an employment type.
+  identify_by: [staff_id]
+  relationships:
+  - name: staff_id
+    roles:
+    - {concept: StaffID}
+    multiplicity: OneToOne
+    verbalizes: ['{Staff} is identified by {StaffID}']
+  - name: name
+    roles:
+    - {concept: StaffName}
+    multiplicity: ManyToOne
+    verbalizes: ['{Staff} is named {StaffName}']
+  - name: employment_type
+    roles:
+    - {concept: EmploymentType}
+    multiplicity: ManyToOne
+    verbalizes: ['{Staff} has employment type {EmploymentType}']
+- concept: Course
+  type: EntityType
+  description: A catalog course with description, credit hours, and delivery type.
+  identify_by: [course_id]
+  relationships:
+  - name: course_id
+    roles:
+    - {concept: CourseID}
+    multiplicity: OneToOne
+    verbalizes: ['{Course} is identified by {CourseID}']
+  - name: name
+    roles:
+    - {concept: CourseName}
+    multiplicity: ManyToOne
+    verbalizes: ['{Course} is named {CourseName}']
+  - name: description
+    roles:
+    - {concept: CourseDescription}
+    multiplicity: ManyToOne
+    verbalizes: ['{Course} is described as {CourseDescription}']
+  - name: credits
+    roles:
+    - {concept: CreditHours}
+    multiplicity: ManyToOne
+    verbalizes: ['{Course} carries {CreditHours} credit hours']
+  - name: course_type
+    roles:
+    - {concept: CourseType}
+    multiplicity: ManyToOne
+    verbalizes: ['{Course} is delivered as {CourseType}']
+  - name: enrollment_count
+    roles:
+    - {concept: StudentCount}
+    multiplicity: ManyToOne
+    verbalizes: ['{Course} has {StudentCount} registrations']
+- concept: Grade
+  type: EntityType
+  extends: [Event]
+  description: A student's final result in one course, identified by the student-course pair.
+  identify_by: [student, course]
+  requires: [(result = 'Pass' AND cgpa >= 2.50) OR (result = 'Fail' AND cgpa < 2.50)]
+  relationships:
+  - name: student
+    roles:
+    - {concept: Student}
+    multiplicity: ManyToOne
+    verbalizes: ['{Grade} is earned by {Student}']
+  - name: course
+    roles:
+    - {concept: Course}
+    multiplicity: ManyToOne
+    verbalizes: ['{Grade} is for {Course}']
+  - name: cgpa
+    roles:
+    - {concept: CGPA}
+    multiplicity: ManyToOne
+    verbalizes: ['{Grade} has CGPA {CGPA}']
+  - name: result
+    roles:
+    - {concept: AssessmentResult}
+    multiplicity: ManyToOne
+    verbalizes: ['{Grade} has result {AssessmentResult}']
+  - name: letter_grade
+    roles:
+    - {concept: LetterGrade}
+    multiplicity: ManyToOne
+    verbalizes: ['{Grade} is letter grade {LetterGrade}']
+- concept: Registration
+  type: EntityType
+  extends: [Event]
+  description: A student's course registration with status and date.
+  identify_by: [registration_id]
+  relationships:
+  - name: registration_id
+    roles:
+    - {concept: RegistrationID}
+    multiplicity: OneToOne
+    verbalizes: ['{Registration} is identified by {RegistrationID}']
+  - name: student
+    roles:
+    - {concept: Student}
+    multiplicity: ManyToOne
+    verbalizes: ['{Registration} belongs to {Student}']
+  - name: course
+    roles:
+    - {concept: Course}
+    multiplicity: ManyToOne
+    verbalizes: ['{Registration} is for {Course}']
+  - name: status
+    roles:
+    - {concept: RegistrationStatus}
+    multiplicity: ManyToOne
+    verbalizes: ['{Registration} has status {RegistrationStatus}']
+  - name: status_flag
+    roles:
+    - {concept: RegistrationStatusFlag}
+    multiplicity: ManyToOne
+    verbalizes: ['{Registration} has status flag {RegistrationStatusFlag}']
+  - name: registration_date
+    roles:
+    - {concept: RegistrationDate}
+    multiplicity: ManyToOne
+    verbalizes: ['{Registration} was recorded on {RegistrationDate}']
+- concept: TeachingAssignment
+  type: EntityType
+  description: An assignment of a professor to teach a course in a semester and term.
+  identify_by: [course, professor, semester]
+  relationships:
+  - name: course
+    roles:
+    - {concept: Course}
+    multiplicity: ManyToOne
+    verbalizes: ['{TeachingAssignment} is for {Course}']
+  - name: professor
+    roles:
+    - {concept: Professor}
+    multiplicity: ManyToOne
+    verbalizes: ['{TeachingAssignment} is taught by {Professor}']
+  - name: semester
+    roles:
+    - {concept: TeachingSemester}
+    multiplicity: ManyToOne
+    verbalizes: ['{TeachingAssignment} occurs in semester {TeachingSemester}']
+  - name: term
+    roles:
+    - {concept: AcademicTerm}
+    multiplicity: ManyToOne
+    verbalizes: ['{TeachingAssignment} occurs in {AcademicTerm}']
+- concept: ProfessorCourseAssignment
+  type: EntityType
+  description: A professor's teaching assignment at a campus, derived from teaching and campus offerings.
+  identify_by: [professor, course, campus]
+  relationships:
+  - name: professor
+    roles:
+    - {concept: Professor}
+    multiplicity: ManyToOne
+    verbalizes: ['{ProfessorCourseAssignment} is taught by {Professor}']
+  - name: course
+    roles:
+    - {concept: Course}
+    multiplicity: ManyToOne
+    verbalizes: ['{ProfessorCourseAssignment} is for {Course}']
+  - name: campus
+    roles:
+    - {concept: Campus}
+    multiplicity: ManyToOne
+    verbalizes: ['{ProfessorCourseAssignment} is offered at {Campus}']
+  - name: department
+    roles:
+    - {concept: Department}
+    multiplicity: ManyToOne
+    verbalizes: ['{ProfessorCourseAssignment} is owned by {Department}']
+- concept: CourseCatalogEntry
+  type: EntityType
+  description: One student's grade in a course at a campus for an academic term, replicated per campus-term offering.
+  identify_by: [course, campus, academic_term, student]
+  relationships:
+  - name: course
+    roles:
+    - {concept: Course}
+    multiplicity: ManyToOne
+    verbalizes: ['{CourseCatalogEntry} lists {Course}']
+  - name: campus
+    roles:
+    - {concept: Campus}
+    multiplicity: ManyToOne
+    verbalizes: ['{CourseCatalogEntry} is offered at {Campus}']
+  - name: academic_term
+    roles:
+    - {concept: AcademicTerm}
+    multiplicity: ManyToOne
+    verbalizes: ['{CourseCatalogEntry} is offered in {AcademicTerm}']
+  - name: student
+    roles:
+    - {concept: Student}
+    multiplicity: ManyToOne
+    verbalizes: ['{CourseCatalogEntry} is for {Student}']
+  - name: revision_date
+    roles:
+    - {concept: RevisionDate}
+    multiplicity: ManyToOne
+    verbalizes: ['{CourseCatalogEntry} was revised on {RevisionDate}']
+  - name: cgpa
+    roles:
+    - {concept: CGPA}
+    multiplicity: ManyToOne
+    verbalizes: ['{CourseCatalogEntry} has CGPA {CGPA}']
+  - name: result
+    roles:
+    - {concept: AssessmentResult}
+    multiplicity: ManyToOne
+    verbalizes: ['{CourseCatalogEntry} has result {AssessmentResult}']
+  - name: letter_grade
+    roles:
+    - {concept: LetterGrade}
+    multiplicity: ManyToOne
+    verbalizes: ['{CourseCatalogEntry} has letter grade {LetterGrade}']
+- concept: LowGradeRecord
+  type: EntityType
+  description: A failing grade enriched with its teaching professor and department.
+  identify_by: [student, course, professor]
+  requires: [result = 'Fail']
+  relationships:
+  - name: student
+    roles:
+    - {concept: Student}
+    multiplicity: ManyToOne
+    verbalizes: ['{LowGradeRecord} belongs to {Student}']
+  - name: course
+    roles:
+    - {concept: Course}
+    multiplicity: ManyToOne
+    verbalizes: ['{LowGradeRecord} is for {Course}']
+  - name: professor
+    roles:
+    - {concept: Professor}
+    multiplicity: ManyToOne
+    verbalizes: ['{LowGradeRecord} is taught by {Professor}']
+  - name: department
+    roles:
+    - {concept: Department}
+    multiplicity: ManyToOne
+    verbalizes: ['{LowGradeRecord} is owned by {Department}']
+  - name: section
+    roles:
+    - {concept: Section}
+    multiplicity: ManyToOne
+    verbalizes: ['{LowGradeRecord} belongs to {Section}']
+  - name: cgpa
+    roles:
+    - {concept: CGPA}
+    multiplicity: ManyToOne
+    verbalizes: ['{LowGradeRecord} has CGPA {CGPA}']
+  - name: result
+    roles:
+    - {concept: AssessmentResult}
+    multiplicity: ManyToOne
+    verbalizes: ['{LowGradeRecord} has result {AssessmentResult}']
+  - name: teaching_semester
+    roles:
+    - {concept: TeachingSemester}
+    multiplicity: ManyToOne
+    verbalizes: ['{LowGradeRecord} was taught in semester {TeachingSemester}']
+- concept: ProfessorContract
+  type: EntityType
+  description: Hourly-rate contract details for a contract professor.
+  identify_by: [professor]
+  relationships:
+  - name: professor
+    roles:
+    - {concept: Professor}
+    multiplicity: OneToOne
+    verbalizes: ['{ProfessorContract} is held by {Professor}']
+  - name: hourly_rate
+    roles:
+    - {concept: HourlyRateUSD}
+    multiplicity: ManyToOne
+    verbalizes: ['{ProfessorContract} has hourly rate {HourlyRateUSD}']
+- concept: ProfessorPermanent
+  type: EntityType
+  description: Annual salary details for a permanent professor.
+  identify_by: [professor]
+  relationships:
+  - name: professor
+    roles:
+    - {concept: Professor}
+    multiplicity: OneToOne
+    verbalizes: ['{ProfessorPermanent} is held by {Professor}']
+  - name: salary
+    roles:
+    - {concept: SalaryUSD}
+    multiplicity: ManyToOne
+    verbalizes: ['{ProfessorPermanent} has salary {SalaryUSD}']
+- concept: StaffContract
+  type: EntityType
+  description: Hourly-rate contract details for contract staff.
+  identify_by: [staff]
+  relationships:
+  - name: staff
+    roles:
+    - {concept: Staff}
+    multiplicity: OneToOne
+    verbalizes: ['{StaffContract} is held by {Staff}']
+  - name: hourly_rate
+    roles:
+    - {concept: HourlyRateUSD}
+    multiplicity: ManyToOne
+    verbalizes: ['{StaffContract} has hourly rate {HourlyRateUSD}']
+- concept: StaffPermanent
+  type: EntityType
+  description: Annual salary details for permanent staff.
+  identify_by: [staff]
+  relationships:
+  - name: staff
+    roles:
+    - {concept: Staff}
+    multiplicity: OneToOne
+    verbalizes: ['{StaffPermanent} is held by {Staff}']
+  - name: salary
+    roles:
+    - {concept: SalaryUSD}
+    multiplicity: ManyToOne
+    verbalizes: ['{StaffPermanent} has salary {SalaryUSD}']
+- concept: RegistrationChange
+  type: EntityType
+  extends: [Event]
+  description: A logged insert or update event for a course registration.
+  identify_by: [registration, action_date]
+  relationships:
+  - name: registration
+    roles:
+    - {concept: Registration}
+    multiplicity: ManyToOne
+    verbalizes: ['{RegistrationChange} changes {Registration}']
+  - name: course
+    roles:
+    - {concept: Course}
+    multiplicity: ManyToOne
+    verbalizes: ['{RegistrationChange} concerns {Course}']
+  - name: student
+    roles:
+    - {concept: Student}
+    multiplicity: ManyToOne
+    verbalizes: ['{RegistrationChange} concerns {Student}']
+  - name: status
+    roles:
+    - {concept: RegistrationStatus}
+    multiplicity: ManyToOne
+    verbalizes: ['{RegistrationChange} carries status {RegistrationStatus}']
+  - name: registration_date
+    roles:
+    - {concept: RegistrationDate}
+    multiplicity: ManyToOne
+    verbalizes: ['{RegistrationChange} carries date {RegistrationDate}']
+  - name: action
+    roles:
+    - {concept: ActionCode}
+    multiplicity: ManyToOne
+    verbalizes: ['{RegistrationChange} has action {ActionCode}']
+  - name: action_date
+    roles:
+    - {concept: ChangeTimestamp}
+    multiplicity: ManyToOne
+    verbalizes: ['{RegistrationChange} occurred at {ChangeTimestamp}']
+- concept: GradeChange
+  type: EntityType
+  extends: [Event]
+  description: A logged change event for a grade.
+  identify_by: [grade, action_date]
+  relationships:
+  - name: grade
+    roles:
+    - {concept: Grade}
+    multiplicity: ManyToOne
+    verbalizes: ['{GradeChange} changes {Grade}']
+  - name: cgpa
+    roles:
+    - {concept: CGPA}
+    multiplicity: ManyToOne
+    verbalizes: ['{GradeChange} carries CGPA {CGPA}']
+  - name: result
+    roles:
+    - {concept: AssessmentResult}
+    multiplicity: ManyToOne
+    verbalizes: ['{GradeChange} carries result {AssessmentResult}']
+  - name: letter_grade
+    roles:
+    - {concept: LetterGrade}
+    multiplicity: ManyToOne
+    verbalizes: ['{GradeChange} carries letter grade {LetterGrade}']
+  - name: action
+    roles:
+    - {concept: ActionCode}
+    multiplicity: ManyToOne
+    verbalizes: ['{GradeChange} has action {ActionCode}']
+  - name: action_date
+    roles:
+    - {concept: ChangeTimestamp}
+    multiplicity: ManyToOne
+    verbalizes: ['{GradeChange} occurred at {ChangeTimestamp}']

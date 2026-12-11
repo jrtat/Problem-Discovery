@@ -1,0 +1,24 @@
+--- a/ogda/llm.py
++++ b/ogda/llm.py
+@@ -231,7 +231,7 @@
+                 {"role": "system", "content": system},
+                 {"role": "user", "content": prompt},
+             ],
+-            "max_tokens": cap,
++            **({} if cap is None else {"max_tokens": cap}),
+             "response_format": {"type": "json_object"},
+             "timeout": float(settings.get("timeout_seconds", self.timeout)),
+             "stream": False,
+@@ -286,7 +286,11 @@
+             or self.usage["cost_usd"] >= self.max_cost_usd
+         ):
+             raise BudgetExceeded("Overall LLM budget exhausted")
+-        cap = int(min(int(settings.get("max_output_tokens", self.max_output_tokens)), self.max_output_tokens, remaining))
++        # max_output_tokens 0 (eob-t1): no per-call output cap, max_tokens is not sent (the provider default applies)
++        if int(settings.get("max_output_tokens", self.max_output_tokens)) <= 0 and self.max_output_tokens <= 0:
++            cap = None
++        else:
++            cap = int(min(int(settings.get("max_output_tokens", self.max_output_tokens)), self.max_output_tokens, remaining))
+         kwargs = self._request_kwargs(settings, system, prompt, cap)
+         if messages is not None:
+             kwargs["messages"] = messages

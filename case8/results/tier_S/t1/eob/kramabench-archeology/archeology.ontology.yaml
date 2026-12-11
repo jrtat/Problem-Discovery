@@ -1,0 +1,716 @@
+# Ontology layer: domain concepts, identifiers, attributes, and relationships.
+# No physical table or column names appear in this document.
+version: 0.2.0.dev0
+name: Archeology
+description: >-
+  Concepts for Roman-period settlements, modern cities, historical conflicts,
+  radiocarbon determinations, and ODP Site 967 paleoclimate samples.
+ontology:
+  # ---------------------------------------------------------------------------
+  # Value types: names, codes, and labels
+  # ---------------------------------------------------------------------------
+  - concept: ConflictName
+    type: ValueType
+    extends: [String]
+    description: Name of a historical conflict episode.
+
+  - concept: RomanCityKey
+    type: ValueType
+    extends: [String]
+    description: Catalogue identifier for a Roman-period city.
+
+  - concept: AncientToponym
+    type: ValueType
+    extends: [String]
+    description: Ancient place name of a settlement.
+
+  - concept: ModernToponym
+    type: ValueType
+    extends: [String]
+    description: Modern place name associated with an ancient settlement.
+
+  - concept: ProvinceName
+    type: ValueType
+    extends: [String]
+    description: Name of a Roman province or Italian region.
+
+  - concept: CountryName
+    type: ValueType
+    extends: [String]
+    description: Name of a modern country.
+
+  - concept: BarringtonRank
+    type: ValueType
+    extends: [String]
+    description: Importance rank assigned by the Barrington Atlas.
+    requires:
+      - "BarringtonRank IN ('1', '2', '3', '4 or 5', '-')"
+
+  - concept: AtlasReference
+    type: ValueType
+    extends: [String]
+    description: Barrington Atlas map sheet and grid reference.
+
+  - concept: Bibliography
+    type: ValueType
+    extends: [String]
+    description: Bibliographic reference list for a site.
+
+  - concept: CityId
+    type: ValueType
+    extends: [Integer]
+    description: Stable identifier for a modern city in the world gazetteer.
+
+  - concept: CityName
+    type: ValueType
+    extends: [String]
+    description: Name of a modern city, including diacritics.
+
+  - concept: CityNameAscii
+    type: ValueType
+    extends: [String]
+    description: ASCII transliteration of a modern city name.
+
+  - concept: Iso2Code
+    type: ValueType
+    extends: [String]
+    description: ISO 3166-1 alpha-2 country code.
+
+  - concept: Iso3Code
+    type: ValueType
+    extends: [String]
+    description: ISO 3166-1 alpha-3 country code.
+
+  - concept: AdminRegionName
+    type: ValueType
+    extends: [String]
+    description: Name of a first-level administrative region.
+
+  - concept: CapitalStatus
+    type: ValueType
+    extends: [String]
+    description: Capital status code for a modern city.
+    requires:
+      - "CapitalStatus IN ('primary', 'admin', 'minor')"
+
+  - concept: RegionName
+    type: ValueType
+    extends: [String]
+    description: Broad geographic region of an archaeological site.
+
+  - concept: SiteName
+    type: ValueType
+    extends: [String]
+    description: Name of an archaeological or marine site.
+
+  - concept: ContextLabel
+    type: ValueType
+    extends: [String]
+    description: Archaeological layer, assemblage, or context label.
+
+  - concept: CultureName
+    type: ValueType
+    extends: [String]
+    description: Cultural period attributed to a dated sample.
+    requires:
+      - "CultureName IN ('Mesolithic', 'Neolithic')"
+
+  - concept: LabCode
+    type: ValueType
+    extends: [String]
+    description: Radiocarbon laboratory code for a determination.
+
+  - concept: MaterialName
+    type: ValueType
+    extends: [String]
+    description: Material of a dated sample.
+
+  - concept: SpeciesName
+    type: ValueType
+    extends: [String]
+    description: Species of a dated sample when identified.
+
+  - concept: MarineStatus
+    type: ValueType
+    extends: [String]
+    description: Marine reservoir status of a radiocarbon sample.
+    requires:
+      - "MarineStatus IN ('yes', 'partly')"
+
+  - concept: CalibratedRange
+    type: ValueType
+    extends: [String]
+    description: >-
+      Calibrated calendar range expressed as a lower-upper pair in years BC;
+      text because a calibration can produce disjoint intervals.
+
+  - concept: ReferenceCitation
+    type: ValueType
+    extends: [String]
+    description: Bibliographic citation for a determination.
+
+  - concept: NoteText
+    type: ValueType
+    extends: [String]
+    description: Free-text note attached to a record.
+
+  - concept: HoleCode
+    type: ValueType
+    extends: [String]
+    description: Letter identifying a drill hole at a marine site.
+
+  # ---------------------------------------------------------------------------
+  # Value types: quantities, units, and time
+  # ---------------------------------------------------------------------------
+  - concept: CalendarYear
+    type: ValueType
+    extends: [Integer]
+    description: >-
+      Calendar year in the proleptic CE/BCE scale; negative values denote BCE
+      and there is no year zero.
+
+  - concept: CenturyStart
+    type: ValueType
+    extends: [Integer]
+    description: >-
+      Start year of a century, so 900 denotes the years 900-999 CE.
+
+  - concept: DecadeStart
+    type: ValueType
+    extends: [Integer]
+    description: Start year of a decade, so 900 denotes the years 900-909 CE.
+
+  - concept: FatalitiesCount
+    type: ValueType
+    extends: [Integer]
+    description: Number of fatalities in a conflict, in persons.
+    requires:
+      - "FatalitiesCount >= 0"
+
+  - concept: PopulationCount
+    type: ValueType
+    extends: [Integer]
+    description: Population of a city, in persons.
+    requires:
+      - "PopulationCount >= 0"
+
+  - concept: ProjectCode
+    type: ValueType
+    extends: [Integer]
+    description: Sequential project row identifier for a radiocarbon determination.
+
+  - concept: RadiocarbonAgeBP
+    type: ValueType
+    extends: [Integer]
+    description: >-
+      Uncalibrated radiocarbon age in years before present (BP, AD 1950).
+    requires:
+      - "RadiocarbonAgeBP > 0"
+
+  - concept: RadiocarbonErrorYears
+    type: ValueType
+    extends: [Integer]
+    description: One-sigma laboratory error of a radiocarbon age, in years.
+    requires:
+      - "RadiocarbonErrorYears > 0"
+
+  - concept: DeltaRYears
+    type: ValueType
+    extends: [Float]
+    description: Marine reservoir correction ΔR, in years.
+
+  - concept: DeltaRErrorYears
+    type: ValueType
+    extends: [Float]
+    description: One-sigma error of the marine reservoir correction ΔR, in years.
+
+  - concept: PercentMarine
+    type: ValueType
+    extends: [Float]
+    description: Estimated percentage of marine carbon in a sample.
+    requires:
+      - "PercentMarine >= 0"
+      - "PercentMarine <= 100"
+
+  - concept: LatitudeDegrees
+    type: ValueType
+    extends: [Decimal]
+    description: Latitude in decimal degrees, north positive.
+    requires:
+      - "LatitudeDegrees >= -90"
+      - "LatitudeDegrees <= 90"
+
+  - concept: LongitudeDegrees
+    type: ValueType
+    extends: [Decimal]
+    description: Longitude in decimal degrees, east positive.
+    requires:
+      - "LongitudeDegrees >= -180"
+      - "LongitudeDegrees <= 180"
+
+  - concept: AgeKaBP
+    type: ValueType
+    extends: [Float]
+    description: Age in thousands of years before present (ka BP).
+    requires:
+      - "AgeKaBP >= 0"
+
+  - concept: DepthMeters
+    type: ValueType
+    extends: [Float]
+    description: Depth below seafloor, in metres.
+    requires:
+      - "DepthMeters >= 0"
+
+  - concept: SpliceDepthMeters
+    type: ValueType
+    extends: [Float]
+    description: Splice-adjusted depth below seafloor, in metres.
+    requires:
+      - "SpliceDepthMeters >= 0"
+
+  - concept: IntervalCentimeters
+    type: ValueType
+    extends: [Float]
+    description: Sample interval within a core section, in centimetres.
+    requires:
+      - "IntervalCentimeters >= 0"
+
+  - concept: CoreNumber
+    type: ValueType
+    extends: [Float]
+    description: Core number within a drill hole.
+
+  - concept: SectionNumber
+    type: ValueType
+    extends: [Float]
+    description: Section number within a core.
+
+  - concept: ElementConcentrationPPM
+    type: ValueType
+    extends: [Float]
+    description: Element concentration from XRF scanning, in parts per million.
+    requires:
+      - "ElementConcentrationPPM >= 0"
+
+  - concept: PrincipalComponentScore
+    type: ValueType
+    extends: [Float]
+    description: Dimensionless principal-component score of an element composition.
+
+  - concept: DustProxyIndex
+    type: ValueType
+    extends: [Float]
+    description: Normalized dust proxy value on the interval 0-1.
+    requires:
+      - "DustProxyIndex >= 0"
+      - "DustProxyIndex <= 1"
+
+  - concept: WetDryIndex
+    type: ValueType
+    extends: [Float]
+    description: Dimensionless wet-dry index for ODP Site 967.
+
+  # ---------------------------------------------------------------------------
+  # Entity types
+  # ---------------------------------------------------------------------------
+  - concept: Event
+    type: EntityType
+    description: Base concept for discrete historical events.
+
+  - concept: Conflict
+    type: EntityType
+    extends: [Event]
+    description: >-
+      A historical conflict episode with a start year, an end year, and an
+      optional fatality estimate.
+    identify_by: [name, start_year, end_year]
+    relationships:
+      - name: name
+        roles: [{concept: ConflictName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Conflict} is named {ConflictName}']
+      - name: start_year
+        roles: [{concept: CalendarYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Conflict} began in {CalendarYear}']
+      - name: end_year
+        roles: [{concept: CalendarYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Conflict} ended in {CalendarYear}']
+      - name: fatalities
+        roles: [{concept: FatalitiesCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Conflict} caused {FatalitiesCount} fatalities']
+      - name: century
+        roles: [{concept: CenturyStart}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Conflict} is assigned to the century starting in {CenturyStart}']
+      - name: decade
+        roles: [{concept: DecadeStart}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Conflict} is assigned to the decade starting in {DecadeStart}']
+
+  - concept: RomanCity
+    type: EntityType
+    description: >-
+      An ancient city or town documented in the Roman-period settlement
+      catalogue, with ancient and modern names and approximate floruit dates.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: RomanCityKey}]
+        multiplicity: OneToOne
+        verbalizes: ['{RomanCity} is identified by {RomanCityKey}']
+      - name: ancient_name
+        roles: [{concept: AncientToponym}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RomanCity} was called {AncientToponym}']
+      - name: modern_name
+        roles: [{concept: ModernToponym}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RomanCity} is associated with the modern name {ModernToponym}']
+      - name: province
+        roles: [{concept: ProvinceName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RomanCity} is located in {ProvinceName}']
+      - name: country
+        roles: [{concept: CountryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RomanCity} is in {CountryName}']
+      - name: barrington_rank
+        roles: [{concept: BarringtonRank}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RomanCity} has Barrington Atlas rank {BarringtonRank}']
+      - name: atlas_reference
+        roles: [{concept: AtlasReference}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RomanCity} is located at atlas reference {AtlasReference}']
+      - name: start_year
+        roles: [{concept: CalendarYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RomanCity} starts in {CalendarYear}']
+      - name: end_year
+        roles: [{concept: CalendarYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RomanCity} ends in {CalendarYear}']
+      - name: latitude
+        roles: [{concept: LatitudeDegrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RomanCity} is at latitude {LatitudeDegrees}']
+      - name: longitude
+        roles: [{concept: LongitudeDegrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RomanCity} is at longitude {LongitudeDegrees}']
+      - name: bibliography
+        roles: [{concept: Bibliography}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RomanCity} is documented by {Bibliography}']
+      - name: modern_city
+        roles: [{concept: City}]
+        verbalizes: ['{RomanCity} is associated with the modern {City}']
+
+  - concept: City
+    type: EntityType
+    description: >-
+      A modern city or town in the global gazetteer, with population,
+      administrative region, country codes, coordinates, and capital status.
+    identify_by: [city_id]
+    relationships:
+      - name: city_id
+        roles: [{concept: CityId}]
+        multiplicity: OneToOne
+        verbalizes: ['{City} is identified by {CityId}']
+      - name: name
+        roles: [{concept: CityName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{City} is named {CityName}']
+      - name: ascii_name
+        roles: [{concept: CityNameAscii}]
+        multiplicity: ManyToOne
+        verbalizes: ['{City} has ASCII name {CityNameAscii}']
+      - name: latitude
+        roles: [{concept: LatitudeDegrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{City} is at latitude {LatitudeDegrees}']
+      - name: longitude
+        roles: [{concept: LongitudeDegrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{City} is at longitude {LongitudeDegrees}']
+      - name: country
+        roles: [{concept: CountryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{City} is in {CountryName}']
+      - name: iso2
+        roles: [{concept: Iso2Code}]
+        multiplicity: ManyToOne
+        verbalizes: ['{City} has ISO alpha-2 country code {Iso2Code}']
+      - name: iso3
+        roles: [{concept: Iso3Code}]
+        multiplicity: ManyToOne
+        verbalizes: ['{City} has ISO alpha-3 country code {Iso3Code}']
+      - name: admin_name
+        roles: [{concept: AdminRegionName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{City} is in administrative region {AdminRegionName}']
+      - name: capital_status
+        roles: [{concept: CapitalStatus}]
+        multiplicity: ManyToOne
+        verbalizes: ['{City} has capital status {CapitalStatus}']
+      - name: population
+        roles: [{concept: PopulationCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{City} has population {PopulationCount}']
+
+  - concept: RadiocarbonSite
+    type: EntityType
+    description: >-
+      An archaeological site from which one or more radiocarbon samples were
+      taken.
+    identify_by: [name]
+    relationships:
+      - name: name
+        roles: [{concept: SiteName}]
+        multiplicity: OneToOne
+        verbalizes: ['{RadiocarbonSite} is named {SiteName}']
+      - name: region
+        roles: [{concept: RegionName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonSite} is in {RegionName}']
+      - name: latitude
+        roles: [{concept: LatitudeDegrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonSite} is at latitude {LatitudeDegrees}']
+      - name: longitude
+        roles: [{concept: LongitudeDegrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonSite} is at longitude {LongitudeDegrees}']
+      - name: near_roman_city
+        roles: [{concept: RomanCity}]
+        verbalizes: ['{RadiocarbonSite} is spatially near {RomanCity}']
+
+  - concept: RadiocarbonDate
+    type: EntityType
+    description: >-
+      A radiocarbon determination on a sample from an archaeological site,
+      including its uncalibrated age, laboratory error, and calibrated ranges.
+    identify_by: [project_code]
+    relationships:
+      - name: project_code
+        roles: [{concept: ProjectCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{RadiocarbonDate} is identified by {ProjectCode}']
+      - name: lab_code
+        roles: [{concept: LabCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} has laboratory code {LabCode}']
+      - name: at_site
+        roles: [{concept: RadiocarbonSite}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} is from {RadiocarbonSite}']
+      - name: layer
+        roles: [{concept: ContextLabel}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} comes from context {ContextLabel}']
+      - name: culture
+        roles: [{concept: CultureName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} is attributed to {CultureName}']
+      - name: age_bp
+        roles: [{concept: RadiocarbonAgeBP}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} has uncalibrated age {RadiocarbonAgeBP}']
+      - name: error_years
+        roles: [{concept: RadiocarbonErrorYears}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} has laboratory error {RadiocarbonErrorYears}']
+      - name: material
+        roles: [{concept: MaterialName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} is measured on {MaterialName}']
+      - name: species
+        roles: [{concept: SpeciesName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} is measured on {SpeciesName}']
+      - name: marine_status
+        roles: [{concept: MarineStatus}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} has marine status {MarineStatus}']
+      - name: delta_r
+        roles: [{concept: DeltaRYears}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} has reservoir correction {DeltaRYears}']
+      - name: delta_r_error
+        roles: [{concept: DeltaRErrorYears}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} has reservoir correction error {DeltaRErrorYears}']
+      - name: percent_marine
+        roles: [{concept: PercentMarine}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} has {PercentMarine} marine carbon']
+      - name: cal_1sigma
+        roles: [{concept: CalibratedRange}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} has 1-sigma calibrated range {CalibratedRange}']
+      - name: cal_1sigma_second
+        roles: [{concept: CalibratedRange}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} has a second 1-sigma calibrated range {CalibratedRange}']
+      - name: cal_2sigma
+        roles: [{concept: CalibratedRange}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} has 2-sigma calibrated range {CalibratedRange}']
+      - name: cal_2sigma_second
+        roles: [{concept: CalibratedRange}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} has a second 2-sigma calibrated range {CalibratedRange}']
+      - name: reference
+        roles: [{concept: ReferenceCitation}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} is documented by {ReferenceCitation}']
+      - name: notes
+        roles: [{concept: NoteText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RadiocarbonDate} has note {NoteText}']
+
+  - concept: MarineSite
+    type: EntityType
+    description: A marine sediment drill site.
+    identify_by: [name]
+    relationships:
+      - name: name
+        roles: [{concept: SiteName}]
+        multiplicity: OneToOne
+        verbalizes: ['{MarineSite} is named {SiteName}']
+
+  - concept: SedimentSample
+    type: EntityType
+    description: >-
+      A downcore sediment sample with XRF element concentrations,
+      principal-component scores, depth, and age.
+    identify_by: [hole, core, section, interval_cm]
+    relationships:
+      - name: hole
+        roles: [{concept: HoleCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} comes from hole {HoleCode}']
+      - name: core
+        roles: [{concept: CoreNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} comes from core {CoreNumber}']
+      - name: section
+        roles: [{concept: SectionNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} comes from section {SectionNumber}']
+      - name: interval_cm
+        roles: [{concept: IntervalCentimeters}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} covers interval {IntervalCentimeters}']
+      - name: depth_m
+        roles: [{concept: DepthMeters}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} is at depth {DepthMeters}']
+      - name: splice_depth_m
+        roles: [{concept: SpliceDepthMeters}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has splice depth {SpliceDepthMeters}']
+      - name: age_ka
+        roles: [{concept: AgeKaBP}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has age {AgeKaBP}']
+      - name: at_site
+        roles: [{concept: MarineSite}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} is from {MarineSite}']
+      - name: al
+        roles: [{concept: ElementConcentrationPPM}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has aluminium concentration {ElementConcentrationPPM}']
+      - name: si
+        roles: [{concept: ElementConcentrationPPM}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has silicon concentration {ElementConcentrationPPM}']
+      - name: s
+        roles: [{concept: ElementConcentrationPPM}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has sulfur concentration {ElementConcentrationPPM}']
+      - name: k
+        roles: [{concept: ElementConcentrationPPM}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has potassium concentration {ElementConcentrationPPM}']
+      - name: ca
+        roles: [{concept: ElementConcentrationPPM}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has calcium concentration {ElementConcentrationPPM}']
+      - name: ti
+        roles: [{concept: ElementConcentrationPPM}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has titanium concentration {ElementConcentrationPPM}']
+      - name: mn
+        roles: [{concept: ElementConcentrationPPM}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has manganese concentration {ElementConcentrationPPM}']
+      - name: fe
+        roles: [{concept: ElementConcentrationPPM}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has iron concentration {ElementConcentrationPPM}']
+      - name: rb
+        roles: [{concept: ElementConcentrationPPM}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has rubidium concentration {ElementConcentrationPPM}']
+      - name: sr
+        roles: [{concept: ElementConcentrationPPM}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has strontium concentration {ElementConcentrationPPM}']
+      - name: zr
+        roles: [{concept: ElementConcentrationPPM}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has zirconium concentration {ElementConcentrationPPM}']
+      - name: ba
+        roles: [{concept: ElementConcentrationPPM}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has barium concentration {ElementConcentrationPPM}']
+      - name: pc1
+        roles: [{concept: PrincipalComponentScore}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has first principal component {PrincipalComponentScore}']
+      - name: pc2
+        roles: [{concept: PrincipalComponentScore}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SedimentSample} has second principal component {PrincipalComponentScore}']
+
+  - concept: DustProxySample
+    type: EntityType
+    description: A dust-proxy value on the ODP Site 967 age grid.
+    identify_by: [age_ka]
+    relationships:
+      - name: age_ka
+        roles: [{concept: AgeKaBP}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DustProxySample} has age {AgeKaBP}']
+      - name: dust_proxy
+        roles: [{concept: DustProxyIndex}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DustProxySample} has dust proxy {DustProxyIndex}']
+      - name: sediment_sample
+        roles: [{concept: SedimentSample}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DustProxySample} shares an age with {SedimentSample}']
+
+  - concept: WetDrySample
+    type: EntityType
+    description: A wet-dry index value on the ODP Site 967 age grid.
+    identify_by: [age_ka]
+    relationships:
+      - name: age_ka
+        roles: [{concept: AgeKaBP}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WetDrySample} has age {AgeKaBP}']
+      - name: wetdry_index
+        roles: [{concept: WetDryIndex}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WetDrySample} has value {WetDryIndex}']
+      - name: nearest_dust_sample
+        roles: [{concept: DustProxySample}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WetDrySample} is matched to the nearest {DustProxySample} by age']

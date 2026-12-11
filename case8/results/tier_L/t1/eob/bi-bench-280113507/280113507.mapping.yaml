@@ -1,0 +1,598 @@
+# Mapping layer for the university lake: dataset columns bound to ontology concepts and relationships.
+version: 0.2.0.dev0
+name: university_mapping
+description: Bindings from the 24 university datasets to the UniversityOntology concepts and relationships.
+ontology_ref: {name: UniversityOntology, iri: ./280113507.ontology.yaml}
+semantic_model_ref: {name: university, iri: ./280113507.semantic_model.yaml}
+concept_mappings:
+- concept: Department
+  object_mappings:
+  - referent_mappings:
+    - {relationship: department_id, expression: department.DepartmentID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - {relationship: department_id, expression: department.DepartmentID}
+    children:
+    - relationship: name
+      object_mapping: {concept: DepartmentName, expression: department.DepartmentName}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: department_id, expression: professor_info.departmentid}
+    children:
+    - relationship: name
+      object_mapping: {concept: DepartmentName, expression: professor_info.departmentname}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: department_id, expression: students_with_low_grades.DepartmentID}
+    children:
+    - relationship: name
+      object_mapping: {concept: DepartmentName, expression: students_with_low_grades.DepartmentName}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: department_id, expression: student.Advisor.DepartmentID}
+- concept: Campus
+  object_mappings:
+  - referent_mappings:
+    - {relationship: campus_id, expression: university_campus.CampusID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - {relationship: campus_id, expression: university_campus.CampusID}
+    children:
+    - relationship: name
+      object_mapping: {concept: CampusName, expression: university_campus.CampusName}
+    - relationship: location
+      object_mapping: {concept: CampusLocation, expression: university_campus.CampusLocation}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: campus_id, expression: professor_info.campusid}
+    children:
+    - relationship: name
+      object_mapping: {concept: CampusName, expression: professor_info.campusname}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: campus_id, expression: course_catalog.CampusID}
+- concept: Building
+  object_mappings:
+  - referent_mappings:
+    - {relationship: building_id, expression: building.BuildingID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - {relationship: building_id, expression: building.BuildingID}
+    children:
+    - relationship: name
+      object_mapping: {concept: BuildingName, expression: building.BuildingName}
+    - relationship: location
+      object_mapping: {concept: BuildingLocation, expression: building.BuildingLocation}
+    - relationship: campus
+      object_mapping:
+        concept: Campus
+        referent_mappings:
+        - {relationship: campus_id, expression: building.CampusID}
+    - relationship: department
+      object_mapping:
+        concept: Department
+        referent_mappings:
+        - {relationship: department_id, expression: building.DepartmentID}
+- concept: Section
+  object_mappings:
+  - referent_mappings:
+    - {relationship: section_id, expression: section.SectionID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - {relationship: section_id, expression: section.SectionID}
+    children:
+    - relationship: location
+      object_mapping: {concept: SectionLocation, expression: section.Location}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: section_id, expression: student.Section.SectionID}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: section_id, expression: students_with_low_grades.SectionID}
+- concept: Advisor
+  object_mappings:
+  - referent_mappings:
+    - {relationship: advisor_id, expression: advisor.AdvisorID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - {relationship: advisor_id, expression: advisor.AdvisorID}
+    children:
+    - relationship: name
+      object_mapping: {concept: AdvisorName, expression: advisor.AdvisorName}
+    - relationship: department
+      object_mapping:
+        concept: Department
+        referent_mappings:
+        - {relationship: department_id, expression: advisor.DepartmentID}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: advisor_id, expression: student.Advisor.AdvisorID}
+    children:
+    - relationship: name
+      object_mapping: {concept: AdvisorName, expression: student.Advisor.AdvisorName}
+    - relationship: department
+      object_mapping:
+        concept: Department
+        referent_mappings:
+        - {relationship: department_id, expression: student.Advisor.DepartmentID}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: advisor_id, expression: no_of_students_assigned_by_advisor.advisorid}
+    children:
+    - relationship: name
+      object_mapping: {concept: AdvisorName, expression: no_of_students_assigned_by_advisor.advisorname}
+    - relationship: department
+      object_mapping:
+        concept: Department
+        referent_mappings:
+        - {relationship: department_id, expression: no_of_students_assigned_by_advisor.departmentid}
+    - relationship: advisee_count
+      object_mapping: {concept: StudentCount, expression: no_of_students_assigned_by_advisor.NoOfStudents}
+- concept: Student
+  object_mappings:
+  - referent_mappings:
+    - {relationship: student_id, expression: student.StudentID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - {relationship: student_id, expression: student.StudentID}
+    children:
+    - relationship: name
+      object_mapping: {concept: StudentName, expression: student.StudentName}
+    - relationship: username
+      object_mapping: {concept: Username, expression: student.Username}
+    - relationship: section
+      object_mapping:
+        concept: Section
+        referent_mappings:
+        - {relationship: section_id, expression: student.SectionID}
+    - relationship: advisor
+      object_mapping:
+        concept: Advisor
+        referent_mappings:
+        - {relationship: advisor_id, expression: student.AdvisorID}
+    - relationship: semester
+      object_mapping: {concept: StudentSemester, expression: student.Semester}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: student_id, expression: course_registration.Student.StudentID}
+    children:
+    - relationship: name
+      object_mapping: {concept: StudentName, expression: course_registration.Student.StudentName}
+    - relationship: semester
+      object_mapping: {concept: StudentSemester, expression: course_registration.Student.Semester}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: student_id, expression: students_with_low_grades.StudentID}
+    children:
+    - relationship: name
+      object_mapping: {concept: StudentName, expression: students_with_low_grades.StudentName}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: student_id, expression: course_catalog.CourseOffering.Grades.StudentID}
+- concept: Professor
+  object_mappings:
+  - referent_mappings:
+    - {relationship: professor_id, expression: professor.ProfessorID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - {relationship: professor_id, expression: professor.ProfessorID}
+    children:
+    - relationship: name
+      object_mapping: {concept: ProfessorName, expression: professor.ProfessorName}
+    - relationship: department
+      object_mapping:
+        concept: Department
+        referent_mappings:
+        - {relationship: department_id, expression: professor.DepartmentID}
+    - relationship: office_location
+      object_mapping: {concept: OfficeLocation, expression: professor.Location}
+    - relationship: employment_type
+      object_mapping: {concept: EmploymentType, expression: professor.ProfessorType}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: professor_id, expression: professor_info.professorid}
+    children:
+    - relationship: name
+      object_mapping: {concept: ProfessorName, expression: professor_info.professorname}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: professor_id, expression: students_with_low_grades.ProfessorID}
+    children:
+    - relationship: name
+      object_mapping: {concept: ProfessorName, expression: students_with_low_grades.ProfessorName}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: professor_id, expression: number_of_courses_by_professors.professorID}
+    children:
+    - relationship: name
+      object_mapping: {concept: ProfessorName, expression: number_of_courses_by_professors.professorName}
+    - relationship: course_count
+      object_mapping: {concept: CourseCount, expression: number_of_courses_by_professors.CountOfCourses}
+- concept: Staff
+  object_mappings:
+  - referent_mappings:
+    - {relationship: staff_id, expression: staff.StaffID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - {relationship: staff_id, expression: staff.StaffID}
+    children:
+    - relationship: name
+      object_mapping: {concept: StaffName, expression: staff.StaffName}
+    - relationship: employment_type
+      object_mapping: {concept: EmploymentType, expression: staff.StaffType}
+- concept: Course
+  object_mappings:
+  - referent_mappings:
+    - {relationship: course_id, expression: course.CourseID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - {relationship: course_id, expression: course.CourseID}
+    children:
+    - relationship: name
+      object_mapping: {concept: CourseName, expression: course.CourseName}
+    - relationship: description
+      object_mapping: {concept: CourseDescription, expression: course.CourseDescription}
+    - relationship: credits
+      object_mapping: {concept: CreditHours, expression: course.Credits}
+    - relationship: course_type
+      object_mapping: {concept: CourseType, expression: course.CourseType}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: course_id, expression: course_registration.CourseOffering.CourseID}
+    children:
+    - relationship: name
+      object_mapping: {concept: CourseName, expression: course_registration.CourseOffering.CourseName}
+    - relationship: description
+      object_mapping: {concept: CourseDescription, expression: course_registration.CourseOffering.CourseDescription}
+    - relationship: course_type
+      object_mapping: {concept: CourseType, expression: course_registration.CourseOffering.CourseType}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: course_id, expression: course_catalog.CourseID}
+    children:
+    - relationship: name
+      object_mapping: {concept: CourseName, expression: course_catalog.CourseOffering.CourseName}
+    - relationship: course_type
+      object_mapping: {concept: CourseType, expression: course_catalog.CourseOffering.CourseType}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: course_id, expression: course_catalog.CourseOffering.CourseID}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: course_id, expression: course_catalog.CourseOffering.Grades.CourseID}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: course_id, expression: students_with_low_grades.CourseID}
+    children:
+    - relationship: name
+      object_mapping: {concept: CourseName, expression: students_with_low_grades.CourseName}
+    - relationship: course_type
+      object_mapping: {concept: CourseType, expression: students_with_low_grades.CourseType}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: course_id, expression: professor_info.courseid}
+    children:
+    - relationship: name
+      object_mapping: {concept: CourseName, expression: professor_info.coursename}
+  - object_mapping:
+      referent_mappings:
+      - {relationship: course_id, expression: no_of_students_by_course.courseid}
+    children:
+    - relationship: name
+      object_mapping: {concept: CourseName, expression: no_of_students_by_course.coursename}
+    - relationship: enrollment_count
+      object_mapping: {concept: StudentCount, expression: no_of_students_by_course.TotalStudents}
+- concept: Grade
+  object_mappings:
+  - referent_mappings:
+    - relationship: student
+      referent_mappings:
+      - {relationship: student_id, expression: grades.StudentID}
+    - relationship: course
+      referent_mappings:
+      - {relationship: course_id, expression: grades.CourseID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - relationship: student
+        referent_mappings:
+        - {relationship: student_id, expression: grades.StudentID}
+      - relationship: course
+        referent_mappings:
+        - {relationship: course_id, expression: grades.CourseID}
+    children:
+    - relationship: cgpa
+      object_mapping: {concept: CGPA, expression: grades.CGPA}
+    - relationship: result
+      object_mapping: {concept: AssessmentResult, expression: grades.Result}
+    - relationship: letter_grade
+      object_mapping: {concept: LetterGrade, expression: grades.Grade}
+- concept: Registration
+  object_mappings:
+  - referent_mappings:
+    - {relationship: registration_id, expression: course_registration.RegID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - {relationship: registration_id, expression: course_registration.RegID}
+    children:
+    - relationship: student
+      object_mapping:
+        concept: Student
+        referent_mappings:
+        - {relationship: student_id, expression: course_registration.StudentID}
+    - relationship: course
+      object_mapping:
+        concept: Course
+        referent_mappings:
+        - {relationship: course_id, expression: course_registration.CourseID}
+    - relationship: status
+      object_mapping: {concept: RegistrationStatus, expression: course_registration.RegStatus}
+    - relationship: status_flag
+      object_mapping: {concept: RegistrationStatusFlag, expression: course_registration.RegStatusFlag}
+    - relationship: registration_date
+      object_mapping: {concept: RegistrationDate, expression: course_registration.RegDate}
+- concept: TeachingAssignment
+  object_mappings:
+  - referent_mappings:
+    - relationship: course
+      referent_mappings:
+      - {relationship: course_id, expression: teaches.CourseID}
+    - relationship: professor
+      referent_mappings:
+      - {relationship: professor_id, expression: teaches.ProfessorID}
+    - {relationship: semester, expression: teaches.Semester}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - relationship: course
+        referent_mappings:
+        - {relationship: course_id, expression: teaches.CourseID}
+      - relationship: professor
+        referent_mappings:
+        - {relationship: professor_id, expression: teaches.ProfessorID}
+      - {relationship: semester, expression: teaches.Semester}
+    children:
+    - relationship: term
+      object_mapping: {concept: AcademicTerm, expression: teaches.Term}
+- concept: ProfessorCourseAssignment
+  object_mappings:
+  - referent_mappings:
+    - relationship: professor
+      referent_mappings:
+      - {relationship: professor_id, expression: professor_info.professorid}
+    - relationship: course
+      referent_mappings:
+      - {relationship: course_id, expression: professor_info.courseid}
+    - relationship: campus
+      referent_mappings:
+      - {relationship: campus_id, expression: professor_info.campusid}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - relationship: professor
+        referent_mappings:
+        - {relationship: professor_id, expression: professor_info.professorid}
+      - relationship: course
+        referent_mappings:
+        - {relationship: course_id, expression: professor_info.courseid}
+      - relationship: campus
+        referent_mappings:
+        - {relationship: campus_id, expression: professor_info.campusid}
+    children:
+    - relationship: department
+      object_mapping:
+        concept: Department
+        referent_mappings:
+        - {relationship: department_id, expression: professor_info.departmentid}
+- concept: CourseCatalogEntry
+  object_mappings:
+  - referent_mappings:
+    - relationship: course
+      referent_mappings:
+      - {relationship: course_id, expression: course_catalog.CourseID}
+    - relationship: campus
+      referent_mappings:
+      - {relationship: campus_id, expression: course_catalog.CampusID}
+    - {relationship: academic_term, expression: course_catalog.AcademicTerm}
+    - relationship: student
+      referent_mappings:
+      - {relationship: student_id, expression: course_catalog.CourseOffering.Grades.StudentID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - relationship: course
+        referent_mappings:
+        - {relationship: course_id, expression: course_catalog.CourseID}
+      - relationship: campus
+        referent_mappings:
+        - {relationship: campus_id, expression: course_catalog.CampusID}
+      - {relationship: academic_term, expression: course_catalog.AcademicTerm}
+      - relationship: student
+        referent_mappings:
+        - {relationship: student_id, expression: course_catalog.CourseOffering.Grades.StudentID}
+    children:
+    - relationship: revision_date
+      object_mapping: {concept: RevisionDate, expression: course_catalog.RevisionDate}
+    - relationship: cgpa
+      object_mapping: {concept: CGPA, expression: course_catalog.CourseOffering.Grades.CGPA}
+    - relationship: result
+      object_mapping: {concept: AssessmentResult, expression: course_catalog.CourseOffering.Grades.Result}
+    - relationship: letter_grade
+      object_mapping: {concept: LetterGrade, expression: course_catalog.CourseOffering.Grades.Grade}
+- concept: LowGradeRecord
+  object_mappings:
+  - referent_mappings:
+    - relationship: student
+      referent_mappings:
+      - {relationship: student_id, expression: students_with_low_grades.StudentID}
+    - relationship: course
+      referent_mappings:
+      - {relationship: course_id, expression: students_with_low_grades.CourseID}
+    - relationship: professor
+      referent_mappings:
+      - {relationship: professor_id, expression: students_with_low_grades.ProfessorID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - relationship: student
+        referent_mappings:
+        - {relationship: student_id, expression: students_with_low_grades.StudentID}
+      - relationship: course
+        referent_mappings:
+        - {relationship: course_id, expression: students_with_low_grades.CourseID}
+      - relationship: professor
+        referent_mappings:
+        - {relationship: professor_id, expression: students_with_low_grades.ProfessorID}
+    children:
+    - relationship: department
+      object_mapping:
+        concept: Department
+        referent_mappings:
+        - {relationship: department_id, expression: students_with_low_grades.DepartmentID}
+    - relationship: section
+      object_mapping:
+        concept: Section
+        referent_mappings:
+        - {relationship: section_id, expression: students_with_low_grades.SectionID}
+    - relationship: cgpa
+      object_mapping: {concept: CGPA, expression: students_with_low_grades.CGPA}
+    - relationship: result
+      object_mapping: {concept: AssessmentResult, expression: students_with_low_grades.Result}
+    - relationship: teaching_semester
+      object_mapping: {concept: TeachingSemester, expression: students_with_low_grades.Semester}
+- concept: ProfessorContract
+  object_mappings:
+  - referent_mappings:
+    - relationship: professor
+      referent_mappings:
+      - {relationship: professor_id, expression: prof_contract.CProfID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - relationship: professor
+        referent_mappings:
+        - {relationship: professor_id, expression: prof_contract.CProfID}
+    children:
+    - relationship: hourly_rate
+      object_mapping: {concept: HourlyRateUSD, expression: prof_contract.HourlyRate}
+- concept: ProfessorPermanent
+  object_mappings:
+  - referent_mappings:
+    - relationship: professor
+      referent_mappings:
+      - {relationship: professor_id, expression: prof_permanent.PProfID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - relationship: professor
+        referent_mappings:
+        - {relationship: professor_id, expression: prof_permanent.PProfID}
+    children:
+    - relationship: salary
+      object_mapping: {concept: SalaryUSD, expression: prof_permanent.Salary}
+- concept: StaffContract
+  object_mappings:
+  - referent_mappings:
+    - relationship: staff
+      referent_mappings:
+      - {relationship: staff_id, expression: staff_contract.CStaffID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - relationship: staff
+        referent_mappings:
+        - {relationship: staff_id, expression: staff_contract.CStaffID}
+    children:
+    - relationship: hourly_rate
+      object_mapping: {concept: HourlyRateUSD, expression: staff_contract.HourlyRate}
+- concept: StaffPermanent
+  object_mappings:
+  - referent_mappings:
+    - relationship: staff
+      referent_mappings:
+      - {relationship: staff_id, expression: staff_permanent.PStaffID}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - relationship: staff
+        referent_mappings:
+        - {relationship: staff_id, expression: staff_permanent.PStaffID}
+    children:
+    - relationship: salary
+      object_mapping: {concept: SalaryUSD, expression: staff_permanent.Salary}
+- concept: RegistrationChange
+  object_mappings:
+  - referent_mappings:
+    - relationship: registration
+      referent_mappings:
+      - {relationship: registration_id, expression: course_registration_insert.RegID}
+    - {relationship: action_date, expression: course_registration_insert.ActionDate}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - relationship: registration
+        referent_mappings:
+        - {relationship: registration_id, expression: course_registration_insert.RegID}
+      - {relationship: action_date, expression: course_registration_insert.ActionDate}
+    children:
+    - relationship: course
+      object_mapping:
+        concept: Course
+        referent_mappings:
+        - {relationship: course_id, expression: course_registration_insert.CourseID}
+    - relationship: student
+      object_mapping:
+        concept: Student
+        referent_mappings:
+        - {relationship: student_id, expression: course_registration_insert.StudentID}
+    - relationship: status
+      object_mapping: {concept: RegistrationStatus, expression: course_registration_insert.RegStatus}
+    - relationship: registration_date
+      object_mapping: {concept: RegistrationDate, expression: course_registration_insert.RegDate}
+    - relationship: action
+      object_mapping: {concept: ActionCode, expression: course_registration_insert.Action}
+- concept: GradeChange
+  object_mappings:
+  - referent_mappings:
+    - relationship: grade
+      referent_mappings:
+      - relationship: student
+        referent_mappings:
+        - {relationship: student_id, expression: grades_change.StudentID}
+      - relationship: course
+        referent_mappings:
+        - {relationship: course_id, expression: grades_change.CourseID}
+    - {relationship: action_date, expression: grades_change.ActionDate}
+  link_mappings:
+  - object_mapping:
+      referent_mappings:
+      - relationship: grade
+        referent_mappings:
+        - relationship: student
+          referent_mappings:
+          - {relationship: student_id, expression: grades_change.StudentID}
+        - relationship: course
+          referent_mappings:
+          - {relationship: course_id, expression: grades_change.CourseID}
+      - {relationship: action_date, expression: grades_change.ActionDate}
+    children:
+    - relationship: cgpa
+      object_mapping: {concept: CGPA, expression: grades_change.CGPA}
+    - relationship: result
+      object_mapping: {concept: AssessmentResult, expression: grades_change.Result}
+    - relationship: letter_grade
+      object_mapping: {concept: LetterGrade, expression: grades_change.Grade}
+    - relationship: action
+      object_mapping: {concept: ActionCode, expression: grades_change.Action}
+custom_extensions:
+- {vendor_name: EOB, data: '{"eob_version": "0.2", "provenance": {"method": "llm", "author": "lead"}, "annotations": [{"target": "Grade.result", "nl_only": true, "confidence": 0.97, "description": "Result is Pass exactly when CGPA is at least 2.50 (max Fail 2.49, min Pass 2.53).", "note": "Derived from 301 grade rows; nine Pass rows have letter grade F, so Result must not be recomputed from Grade."}, {"target": "Grade.letter_grade", "nl_only": false, "confidence": 0.9, "description": "Letter grades track CGPA bands except for nine Pass rows coded F with CGPA 3.20-3.90.", "note": "Band tests: A 3.91-3.98, A- 3.71-3.89, B 3.51-3.69, C 3.21-3.49, D 2.53-3.19, F 1.11-3.90."}, {"target": "Student.semester", "confidence": 0.9, "description": "Student progress level 1-4, distinct from the teaching semester of a course.", "note": "Equals Teaches.Semester for only 25.6% of a student''s graded course; both domains are 1-4."}, {"target": "TeachingAssignment.semester", "confidence": 0.9, "description": "Semester index of a teaching assignment; independent of the academic term in this snapshot.", "note": "All four semester values co-occur with Fall, Spring and Summer."}, {"target": "CourseCatalogEntry.academic_term", "nl_only": true, "confidence": 0.9, "description": "Catalog offering term; only 12 of 20 course-term pairs coincide with Teaches.Term.", "note": "Do not infer teaching term from the catalog term."}, {"target": "CourseCatalogEntry", "confidence": 0.95, "description": "Grade rosters are replicated once per campus-term offering of the course.", "note": "301 distinct (course, student) grades expand to 1017 rows across 37 campus-term offerings, 1-6 rows per pair."}, {"target": "RegistrationChange", "confidence": 0.85, "description": "Change log of inserts and updates, not a current-state table.", "note": "RegID 7407 has I and U rows both carrying Waitlisted, while CourseRegistration stores the final Dropped status."}, {"target": "Registration", "confidence": 0.85, "description": "Registration dates are calendar dates stored with a zero time part.", "note": "55 rows carry 2023-05-05 while the rest are 2021; treat the year as a suspected data-entry outlier."}, {"target": "LowGradeRecord.department", "confidence": 0.95, "description": "Department of the professor teaching the course, not the student''s advisor department.", "note": "Reproduced by joining Grades (Fail) to Teaches, Professor and Department; zero mismatches."}, {"target": "LowGradeRecord", "confidence": 0.98, "description": "One row per failing student-course-professor combination, so a grade can appear twice.", "note": "201 rows from 112 failing students; courses 6008 and 6009 have one teacher, all others two."}, {"target": "Course.enrollment_count", "confidence": 0.99, "description": "Total registrations for the course across all statuses.", "note": "Matches CourseRegistration group counts; 6006 has no registrations and is absent from the summary."}, {"target": "ProfessorCourseAssignment", "confidence": 0.95, "description": "Derived from the 20 Teaches professor-course pairs crossed with the campuses offering each course.", "note": "Per-course campus sets are identical to CourseCatalog; department always equals the professor''s department."}, {"target": "SalaryUSD", "confidence": 0.75, "description": "Annual salary in US dollars.", "note": "No currency column exists; USD is inferred from US campus cities. Magnitudes are consistent with annual salaries."}, {"target": "HourlyRateUSD", "confidence": 0.75, "description": "Hourly pay rate in US dollars.", "note": "No currency column exists; USD is inferred from US campus cities and from the contrast with annual salaries."}, {"target": "Student", "confidence": 0.99, "description": "The student dataset also carries denormalized Advisor.* and Section.* columns.", "note": "All dotted copies match their canonical Advisor/Section values through the declared identifiers."}, {"target": "EmploymentType", "confidence": 0.99, "description": "P and C split exactly across the permanent and contract detail tables for both professors and staff.", "note": "Professor P/C = ProfPermanent/ProfContract; Staff P/C = StaffPermanent/StaffContract."}]}'}

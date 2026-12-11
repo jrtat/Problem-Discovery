@@ -1,0 +1,474 @@
+# Semantic layer - Atliq Hardwares sales lake (six logical tables read from six read-only CSV files).
+version: 0.2.0.dev0
+name: atliq_hardware_sales
+description: >-
+  Retail sales of Atliq Hardwares in India from October 2017 to June 2020. A 148,395-row sales-line fact
+  table is joined to product, customer, market and daily-calendar dimensions, and a separate profit-target
+  what-if parameter table holds the selectable margin targets.
+ai_context:
+  instructions: >-
+    sales_transactions.sales_amount is denominated in the row's own currency (sales_transactions.currency).
+    Use norm_sales_amount, profit_margin and cost_price for money analysis because those are already in INR.
+    profit_margin_percentage and the profit-target values are fractions, not percentages. 36.8% of fact rows
+    carry a product_code with no row in products, so product attributes are NULL there and revenue totals
+    must not silently drop those rows. profit_target is a disconnected what-if parameter table, not a
+    dimension. Calendar rows are stored in three non-chronological blocks.
+  synonyms: [sales, revenue, gross margin, Atliq Hardwares, hardware retail]
+  examples:
+    - "What was gross profit in INR by market zone in 2019?"
+    - "Which product type sold the most units per month?"
+    - "How many sales lines met a 10% profit target?"
+custom_extensions:
+  - vendor_name: EOB
+    data: |
+      {"eob_version": "0.2",
+       "source": {"dataset": "bi-bench", "item": "atliq-hardware-sales-profit-target"},
+       "provenance": {"method": "llm", "author": "ontology-agent"},
+       "note": "Derived only from lake/*.csv. Row counts, key uniqueness, join coverage, units and code sets were profiled with pandas; per-dataset note and confidence fields carry the evidence.",
+       "confidence": 0.9}
+datasets:
+  - name: sales_transactions
+    source: |-
+      SELECT product_code, customer_code, market_code, CAST(order_date AS DATE) AS order_date, sales_qty,
+             sales_amount, currency, profit_margin_percentage, profit_margin, cost_price, norm_sales_amount
+      FROM read_csv('lake/sales transactions.csv', header = true)
+    unique_keys: [[product_code, customer_code, market_code, order_date, sales_amount]]
+    description: >-
+      Fact table with one row per sales line, i.e. one product sold to one customer in one market on one
+      order date. Amounts are partly in local currency and partly normalised to INR.
+    fields:
+      - name: product_code
+        expression: {dialects: [{dialect: ANSI_SQL, expression: product_code}]}
+        datatype: String
+        description: Code of the product that was sold; joins products.product_code.
+        ai_context: {synonyms: [product, item, sku]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "338 distinct codes (Prod001-Prod339 minus Prod299). 279 of them exist in products and 59 do not (Prod280-Prod339 except Prod299), which is 54,599 of 148,395 rows (36.8%).",
+               "confidence": 0.97}
+      - name: customer_code
+        expression: {dialects: [{dialect: ANSI_SQL, expression: customer_code}]}
+        datatype: String
+        description: Code of the customer who bought; joins customers.customer_code.
+        ai_context: {synonyms: [customer, buyer, account]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "38 distinct codes; all 38 resolve to customers (100% coverage).",
+               "confidence": 0.97}
+      - name: market_code
+        expression: {dialects: [{dialect: ANSI_SQL, expression: market_code}]}
+        datatype: String
+        description: Code of the market where the sale was booked; joins markets.markets_code.
+        ai_context: {synonyms: [market, city, location]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "15 distinct codes; all 15 resolve to markets (100% coverage).",
+               "confidence": 0.97}
+      - name: order_date
+        expression: {dialects: [{dialect: ANSI_SQL, expression: order_date}]}
+        datatype: Date
+        description: Date on which the order was placed; joins calendar.date.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Source text is 'YYYY-MM-DD 00:00:00.000' with no time-of-day component on any of the 148,395 rows, so it is cast to DATE. Range 2017-10-04 to 2020-06-26; all 148,395 rows match a calendar.date row.",
+               "confidence": 0.97}
+      - name: sales_qty
+        expression: {dialects: [{dialect: ANSI_SQL, expression: sales_qty}]}
+        datatype: Integer
+        description: Number of product units on the sales line.
+        ai_context: {synonyms: [quantity, units, volume]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "unit"},
+               "note": "Min 1, max 14,049, median 1; no zero or negative values, so no return/cancellation sentinel is encoded here.",
+               "confidence": 0.97}
+      - name: sales_amount
+        expression: {dialects: [{dialect: ANSI_SQL, expression: sales_amount}]}
+        datatype: Decimal
+        description: >-
+          Line revenue expressed in the currency of the row; comparable across rows only after normalisation
+          to INR (see norm_sales_amount and currency).
+        ai_context: {synonyms: [revenue, sales, turnover, amount]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"from_column": "sales_transactions.currency"},
+               "note": "Whole currency units (all values are integers; min 5, max 1,510,944). INR on 148,393 rows and USD on 2 rows, so mixing this column without normalisation inflates totals.",
+               "confidence": 0.95}
+      - name: currency
+        expression: {dialects: [{dialect: ANSI_SQL, expression: currency}]}
+        datatype: String
+        description: Currency in which sales_amount of this row is denominated.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"INR": "Indian rupee (local currency)", "USD": "US dollar (export line)"},
+               "note": "Only 2 USD rows (2017-11-20 and 2017-11-22, Prod003 / Cus005 / Mark004); every other row is INR.",
+               "confidence": 0.97}
+      - name: profit_margin_percentage
+        expression: {dialects: [{dialect: ANSI_SQL, expression: profit_margin_percentage}]}
+        datatype: Decimal
+        description: >-
+          Gross margin of the line as a fraction of normalised revenue (0.39 means +39%, -0.35 means sold at
+          a 35% loss); it is not a 0-100 percentage.
+        ai_context: {synonyms: [margin, margin rate, profit percentage, markup]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "ratio"},
+               "note": "76 distinct values on a 1% grid from -0.35 to 0.40. Negative values are loss-making lines, not missing-value sentinels. Compare with the profit_target values, which are fractions on the same scale.",
+               "confidence": 0.97}
+      - name: profit_margin
+        expression: {dialects: [{dialect: ANSI_SQL, expression: profit_margin}]}
+        datatype: Decimal
+        description: Gross profit of the line in INR, equal to normalised revenue times the margin rate.
+        ai_context: {synonyms: [gross profit, margin amount, profit]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "INR"},
+               "note": "Profile check: profit_margin = norm_sales_amount * profit_margin_percentage on all 148,395 rows (max abs error 6e-11), which proves it is computed on the INR-normalised amount even for the 2 USD rows. Can be negative.",
+               "confidence": 0.95}
+      - name: cost_price
+        expression: {dialects: [{dialect: ANSI_SQL, expression: cost_price}]}
+        datatype: Decimal
+        description: Cost of goods of the line in INR, i.e. normalised revenue minus gross profit.
+        ai_context: {synonyms: [cost, cogs, cost of goods sold]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "INR"},
+               "note": "Profile check: cost_price = norm_sales_amount - profit_margin on all 148,395 rows (max abs error 1e-10). Min 3.05, max 1,846,742.",
+               "confidence": 0.95}
+      - name: norm_sales_amount
+        expression: {dialects: [{dialect: ANSI_SQL, expression: norm_sales_amount}]}
+        datatype: Decimal
+        description: >-
+          Revenue normalised to INR; this is the currency-consistent revenue column and the base of the
+          profit and cost columns.
+        ai_context: {synonyms: [normalised revenue, revenue inr, normalized sales]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "INR"},
+               "note": "Equals sales_amount on all 148,393 INR rows and equals sales_amount * 75 on both USD rows, i.e. a fixed 75 INR per USD was applied.",
+               "confidence": 0.95}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/sales transactions.csv"},
+           "parse": {"header": true, "delimiter": ",", "quote": "\"", "encoding": "utf-8",
+                     "date_format": "YYYY-MM-DD HH:MM:SS.mmm"},
+           "transforms": [{"op": "cast", "description": "order_date from midnight timestamp text to DATE"}],
+           "grain": ["product_code", "customer_code", "market_code", "order_date"],
+           "note": "148,395 rows, 11 columns, no missing values. No surrogate key exists: (product_code, customer_code, market_code, order_date) is unique for 148,183 rows while 212 rows (0.14%) are extra lines of the same product/customer/market/day distinguished only by sales_amount, which is why the declared unique key adds sales_amount. Monetary columns split into a local-currency column (sales_amount) and INR columns (profit_margin, cost_price, norm_sales_amount).",
+           "confidence": 0.85}
+  - name: products
+    source: |-
+      SELECT * FROM read_csv('lake/sales products.csv', header = true)
+    primary_key: [product_code]
+    description: Product dimension with one row per product and its ownership/brand type.
+    fields:
+      - name: product_code
+        expression: {dialects: [{dialect: ANSI_SQL, expression: product_code}]}
+        datatype: String
+        description: Product identifier of the form Prod###.
+        ai_context: {synonyms: [product, item, sku]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "279 rows, unique, non-null. Covers exactly Prod001-Prod279 although the rows are not stored in code order. It is a partial extract of the product master: the fact table also uses Prod280-Prod339.",
+               "confidence": 0.95}
+      - name: product_type
+        expression: {dialects: [{dialect: ANSI_SQL, expression: product_type}]}
+        datatype: String
+        description: Ownership type of the product, own brand versus distributed third-party brand.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"Own Brand": "sold under Atliq's own brand", "Distribution": "third-party brand distributed by Atliq"},
+               "note": "191 Own Brand, 88 Distribution; only these two values occur.",
+               "confidence": 0.95}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/sales products.csv"},
+           "parse": {"header": true, "delimiter": ",", "quote": "\"", "encoding": "utf-8"},
+           "grain": ["product_code"],
+           "note": "279 rows, 2 columns, no nulls, product_code unique. No product name, category or price column exists in the lake.",
+           "confidence": 0.95}
+  - name: customers
+    source: |-
+      SELECT * FROM read_csv('lake/sales customers.csv', header = true)
+    primary_key: [customer_code]
+    description: Customer dimension with one row per customer and its sales channel.
+    fields:
+      - name: customer_code
+        expression: {dialects: [{dialect: ANSI_SQL, expression: customer_code}]}
+        datatype: String
+        description: Customer identifier of the form Cus###.
+        ai_context: {synonyms: [customer, client, account]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "38 rows, unique, non-null; all 38 are used by the fact table.",
+               "confidence": 0.97}
+      - name: custmer_name
+        expression: {dialects: [{dialect: ANSI_SQL, expression: custmer_name}]}
+        datatype: String
+        description: Trading name of the customer; the source column name is misspelled but holds the customer name.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Column is spelled 'custmer_name' in the CSV header (missing 'o'); keep the physical spelling. 38 distinct values, so the name is also a unique key.",
+               "confidence": 0.97}
+      - name: customer_type
+        expression: {dialects: [{dialect: ANSI_SQL, expression: customer_type}]}
+        datatype: String
+        description: Sales channel through which the customer buys.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"Brick & Mortar": "physical retail stores", "E-Commerce": "online channel"},
+               "note": "19 Brick & Mortar and 19 E-Commerce customers; no other values.",
+               "confidence": 0.97}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/sales customers.csv"},
+           "parse": {"header": true, "delimiter": ",", "quote": "\"", "encoding": "utf-8"},
+           "grain": ["customer_code"],
+           "note": "38 rows, 3 columns, no nulls. header typo custmer_name preserved from the source.",
+           "confidence": 0.97}
+  - name: markets
+    source: |-
+      SELECT * FROM read_csv('lake/sales markets.csv', header = true)
+    primary_key: [markets_code]
+    description: Market dimension with one row per market code and the geographic zone it belongs to.
+    fields:
+      - name: markets_code
+        expression: {dialects: [{dialect: ANSI_SQL, expression: markets_code}]}
+        datatype: String
+        description: Market identifier of the form Mark###.
+        ai_context: {synonyms: [market, city]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "15 rows, unique, non-null; all 15 are used by the fact table.",
+               "confidence": 0.97}
+      - name: markets_name
+        expression: {dialects: [{dialect: ANSI_SQL, expression: markets_name}]}
+        datatype: String
+        description: City name of the market. Not a unique key, because Bhopal is recorded under two market codes.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "14 distinct names for 15 codes; 'Bhopal' appears for both Mark007 and Mark013, so join on markets_code, never on the name.",
+               "confidence": 0.97}
+      - name: zone
+        expression: {dialects: [{dialect: ANSI_SQL, expression: zone}]}
+        datatype: String
+        description: Geographic zone grouping the markets, used for regional roll-ups.
+        ai_context: {synonyms: [region, territory]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"North": "northern zone", "South": "southern zone", "Central": "central zone"},
+               "note": "North 6, South 5, Central 4 markets; only these three values occur.",
+               "confidence": 0.97}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/sales markets.csv"},
+           "parse": {"header": true, "delimiter": ",", "quote": "\"", "encoding": "utf-8"},
+           "grain": ["markets_code"],
+           "note": "15 rows, 3 columns, no nulls. markets_name is not unique (duplicate Bhopal), zone is a 3-value category.",
+           "confidence": 0.97}
+  - name: calendar
+    source: |-
+      SELECT CAST(date AS DATE) AS date, CAST(cy_date AS DATE) AS cy_date, year, month_name, date_yy_mmm
+      FROM read_csv('lake/sales date.csv', header = true)
+    primary_key: [date]
+    description: >-
+      Daily calendar from 2017-06-01 to 2020-06-30 (1,126 days) with the month start, year, month name and
+      month label of each day.
+    fields:
+      - name: date
+        expression: {dialects: [{dialect: ANSI_SQL, expression: date}]}
+        datatype: Date
+        description: Calendar day, one row per day; joins sales_transactions.order_date.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "1,126 rows, unique, no gaps inside each month block. Source text is a midnight timestamp and is cast to DATE.",
+               "confidence": 0.97}
+      - name: cy_date
+        expression: {dialects: [{dialect: ANSI_SQL, expression: cy_date}]}
+        datatype: Date
+        description: First day of the month that contains date, i.e. the month key of the row.
+        ai_context: {synonyms: [month start, month, cy date]}
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "37 distinct month starts, each equal to the first day of a month and each also present as a calendar.date row (37 rows are their own month start), so it is a valid self-reference from the day to its month.",
+               "confidence": 0.97}
+      - name: year
+        expression: {dialects: [{dialect: ANSI_SQL, expression: year}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Calendar year of date, as an integer.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "2017-2020, matches EXTRACT(YEAR FROM date) on all 1,126 rows; it is a calendar year, not a fiscal year.",
+               "confidence": 0.97}
+      - name: month_name
+        expression: {dialects: [{dialect: ANSI_SQL, expression: month_name}]}
+        datatype: String
+        dimension: {is_time: true}
+        description: English name of the calendar month of date.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "12 values (January-December), matches the month of date on all 1,126 rows. A label without a year, so it must be combined with year for ordering.",
+               "confidence": 0.97}
+      - name: date_yy_mmm
+        expression: {dialects: [{dialect: ANSI_SQL, expression: date_yy_mmm}]}
+        datatype: String
+        dimension: {is_time: true}
+        description: Display label of the month of date in YY-Mon form, for example 18-Jan.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "37 distinct labels, each exactly TO_CHAR(date, 'YY-Mon'); sortable only after mapping the two-digit year, and calendar-based rather than fiscal.",
+               "confidence": 0.97}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/sales date.csv"},
+           "parse": {"header": true, "delimiter": ",", "quote": "\"", "encoding": "utf-8",
+                     "date_format": "YYYY-MM-DD HH:MM:SS.mmm"},
+           "transforms": [{"op": "cast", "description": "date and cy_date from midnight timestamp text to DATE"}],
+           "grain": ["date"],
+           "note": "1,126 rows covering 2017-06-01..2020-06-30. The file is ordered in three blocks (2018-2019, then 2017, then 2020-01..2020-06), so raw row order is not chronological and a month is split across blocks when read sequentially.",
+           "confidence": 0.95}
+  - name: profit_target
+    source: |-
+      SELECT "Profit Target" FROM read_csv('lake/Profit Target.csv', header = true)
+    primary_key: ["Profit Target"]
+    description: >-
+      Profit-target parameter holding the 21 selectable gross-margin targets used as a what-if slicer; it is
+      not related to the fact table by any key.
+    fields:
+      - name: "Profit Target"
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Profit Target"'
+        datatype: Decimal
+        description: >-
+          One selectable target gross-margin rate, as a fraction of revenue (-0.05 means -5%, 0.15 means
+          +15%).
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "ratio"},
+               "note": "21 values on a 1% grid from -0.05 to 0.15, all distinct after rounding to 2 dp. Stored with float representation noise (0.0 appears as 3.469446951953615e-18 and -0.02 as -0.0199999999999999), so round before comparing with profit_margin_percentage.",
+               "confidence": 0.95}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/Profit Target.csv"},
+           "parse": {"header": true, "delimiter": ",", "encoding": "utf-8",
+                     "na_values": []},
+           "transforms": [{"op": "other", "description": "single-column file with a header row; rounded to 2 decimal places on read"}],
+           "grain": ["Profit Target"],
+           "note": "21 rows, one column plus header, no nulls, values unique. It carries no key that references the fact table, which makes it a disconnected parameter table rather than a dimension (see the mapping-level annotation for the implied margin >= target comparison).",
+           "confidence": 0.9}
+relationships:
+  - name: sales_transactions_to_products
+    from: sales_transactions
+    to: products
+    from_columns: [product_code]
+    to_columns: [product_code]
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"join_type": "equi", "cardinality": "many_to_one", "cross_filter": "single", "active": true,
+           "note": "93,796 of 148,395 fact rows (63.2%) find a product; the other 54,599 rows use 59 codes with no dimension row. The to side is unique (279 product codes), so the join cannot fan out. Use a left join and keep an unmapped-product bucket.",
+           "confidence": 0.95}
+  - name: sales_transactions_to_customers
+    from: sales_transactions
+    to: customers
+    from_columns: [customer_code]
+    to_columns: [customer_code]
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"join_type": "equi", "cardinality": "many_to_one", "cross_filter": "single", "active": true,
+           "note": "148,395 of 148,395 fact rows resolve (100%); 38 distinct customer codes against 38 unique dimension rows.",
+           "confidence": 0.97}
+  - name: sales_transactions_to_markets
+    from: sales_transactions
+    to: markets
+    from_columns: [market_code]
+    to_columns: [markets_code]
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"join_type": "equi", "cardinality": "many_to_one", "cross_filter": "single", "active": true,
+           "note": "148,395 of 148,395 fact rows resolve (100%); 15 distinct market codes against 15 unique dimension rows.",
+           "confidence": 0.97}
+  - name: sales_transactions_to_calendar
+    from: sales_transactions
+    to: calendar
+    from_columns: [order_date]
+    to_columns: [date]
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"join_type": "equi", "cardinality": "many_to_one", "cross_filter": "single", "active": true,
+           "note": "148,395 of 148,395 order dates are calendar rows (100%); the fact spans 2017-10-04..2020-06-26 inside the calendar range 2017-06-01..2020-06-30, and the to side is unique on date.",
+           "confidence": 0.97}
+  - name: calendar_to_calendar_month
+    from: calendar
+    to: calendar
+    from_columns: [cy_date]
+    to_columns: [date]
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"join_type": "equi", "cardinality": "many_to_one", "cross_filter": "single", "active": true,
+           "note": "Self-referencing day-to-month hierarchy: every cy_date value is the first day of the month and is itself a calendar row, so each day resolves to exactly one month row (37 month rows, 1,126 days, 37 days are their own month start).",
+           "confidence": 0.95}
+metrics:
+  - name: units_sold
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(sales_transactions.sales_qty)"}]}
+    datatype: Integer
+    description: Total number of product units sold across the selected sales lines.
+  - name: revenue_inr
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(sales_transactions.norm_sales_amount)"}]}
+    datatype: Decimal
+    description: Revenue in INR, summed from the currency-normalised amount so the two USD lines are comparable.
+  - name: gross_profit_inr
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(sales_transactions.profit_margin)"}]}
+    datatype: Decimal
+    description: Gross profit in INR, the sum of line-level revenue minus cost of goods.
+  - name: gross_margin_rate
+    expression:
+      dialects:
+        - dialect: ANSI_SQL
+          expression: "SUM(sales_transactions.profit_margin) / NULLIF(SUM(sales_transactions.norm_sales_amount), 0)"
+    datatype: Decimal
+    description: Gross profit as a fraction of normalised revenue; compare directly with a profit-target rate.

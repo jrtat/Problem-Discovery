@@ -1,0 +1,939 @@
+# Semantic layer: physical/logical layout of the retail_dw_test lake extract.
+# All eight sources are header-row CSV files. Each dataset records the exact read
+# recipe, parsing parameters, grain and the evidence behind key/join decisions in
+# EOB custom_extensions (statistics and uncertainty live there, not in descriptions).
+version: 0.2.0.dev0
+name: retail_dw
+description: "Retail sales warehouse star schema with online sales at order-line grain and customer, product, store, promotion, geography and sales-territory dimensions."
+ai_context:
+  instructions: Sales fact rows are one order line each (SalesOrderNumber + SalesOrderLineNumber). Revenues use SalesAmount, product cost uses TotalCost; ReturnAmount, DiscountAmount, ReturnQuantity are always zero in this extract, so net revenue equals SalesAmount. GeographySK on the fact is the selling store's city, not the customer's city; use dim_customer.CustomerGeographySK for customer geography.
+  synonyms: [retail, contoso retail, online sales, sales warehouse, star schema]
+  examples: [Total sales amount by product category and year, Which cities generate the most online revenue, Customer income profile by education level]
+custom_extensions:
+  - vendor_name: EOB
+    data: |
+      {"eob_version": "0.2",
+       "source": {"dataset": "bi-bench", "item": "retail_dw_test"},
+       "provenance": {"method": "llm", "author": "ontology-bench agent"},
+       "note": "Built only from the eight CSVs under lake/. All keys, code maps and join coverage rates were checked with pandas/duckdb against the files.",
+       "confidence": 0.95}
+datasets:
+  # ------------------------------------------------------------------ customer
+  - name: dim_customer
+    source: "SELECT * FROM read_csv('lake/retail_dw_test vbi_dimcustomer.csv', header = true)"
+    primary_key: [CustomerSK]
+    description: Customer master with one row per customer; CustomerType separates individual persons from business accounts.
+    ai_context:
+      instructions: CustomerType decides how to read YearlyIncome (personal income for Person, company annual revenue for Company). The demographic attributes (birth date, marital status, gender, children, education, occupation, house ownership, cars, first purchase) are only populated for Person customers.
+      synonyms: [customer, client, buyer, account, person, company]
+    fields:
+      - name: CustomerSK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CustomerSK}]}
+        datatype: Integer
+        description: Surrogate key of the customer.
+      - name: CustomerType
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CustomerType}]}
+        datatype: String
+        description: Kind of customer, either an individual person or a business account.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"Person": "individual person", "Company": "business account"}}'
+      - name: CustomerGeographySK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CustomerGeographySK}]}
+        datatype: Integer
+        description: Foreign key to the customer's home city in dim_geography_customer.
+      - name: CustomerName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CustomerName}]}
+        datatype: String
+        description: Customer display name; persons are stored as "Last, First Middle", companies usually as "<City>Company".
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "9,543 distinct names for 9,545 rows, so the name is not a key."}'
+      - name: YearlyIncome
+        expression: {dialects: [{dialect: ANSI_SQL, expression: YearlyIncome}]}
+        datatype: Decimal
+        description: Annual income of a person customer, or annual revenue of a company customer; the meaning is set by CustomerType.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "USD", "period": "year"},
+               "polysemous": {"discriminator": "dim_customer.CustomerType",
+                              "description": "Person rows hold personal yearly income (10,000-170,000); Company rows hold company annual revenue (10,000,000-2,449,999,870). Both in USD per year, but different measures, see conditional_mappings."},
+               "note": "Clean separation by CustomerType: no Person above 170,000 and no Company below 10,000,000.",
+               "confidence": 0.95}
+      - name: BirthDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: BirthDate}]}
+        datatype: Date
+        description: Date of birth of a person customer.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Null for all 101 Company customers.", "confidence": 0.99}'
+      - name: MaritalStatus
+        expression: {dialects: [{dialect: ANSI_SQL, expression: MaritalStatus}]}
+        datatype: String
+        description: Marital status of a person customer.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"M": "married", "S": "single"}, "note": "Null for Company customers."}'
+      - name: Gender
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Gender}]}
+        datatype: String
+        description: Gender of a person customer.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"M": "male", "F": "female"}, "note": "Null for Company customers."}'
+      - name: TotalChildren
+        expression: {dialects: [{dialect: ANSI_SQL, expression: TotalChildren}]}
+        datatype: Integer
+        description: Total number of children of a person customer.
+      - name: NumberChildrenAtHome
+        expression: {dialects: [{dialect: ANSI_SQL, expression: NumberChildrenAtHome}]}
+        datatype: Integer
+        description: Number of children living at home.
+      - name: Education
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Education}]}
+        datatype: String
+        description: Highest education level reached by a person customer.
+      - name: Occupation
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Occupation}]}
+        datatype: String
+        description: Occupation category of a person customer.
+      - name: HouseOwnerFlag
+        expression: {dialects: [{dialect: ANSI_SQL, expression: HouseOwnerFlag}]}
+        datatype: Boolean
+        description: Whether the customer owns a house.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"0": "does not own a house", "1": "owns a house"}}'
+      - name: NumberCarsOwned
+        expression: {dialects: [{dialect: ANSI_SQL, expression: NumberCarsOwned}]}
+        datatype: Integer
+        description: Number of cars owned by the customer.
+      - name: DateFirstPurchase
+        expression: {dialects: [{dialect: ANSI_SQL, expression: DateFirstPurchase}]}
+        datatype: Date
+        description: Date of the customer's first purchase.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Never later than the first fact SalesDate per customer; null for Company customers."}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/retail_dw_test vbi_dimcustomer.csv"},
+           "parse": {"header_rows": 1, "skiprows": 0, "delimiter": ",", "quote_char": "\"", "encoding": "UTF-8", "na_values": [""]},
+           "grain": ["CustomerSK"],
+           "note": "9,545 rows, CustomerSK unique. 9,444 Person + 101 Company; the 101 Company rows are exactly the rows null in the nine demographic columns. 94% of company names end with 'Company'.",
+           "confidence": 0.99}
+  # --------------------------------------------------------- geography (customer)
+  - name: dim_geography_customer
+    source: "SELECT * FROM read_csv('lake/retail_dw_test vbi_dimgeography_customer.csv', header = true)"
+    primary_key: [CustomerGeographySK]
+    description: City-level geography dimension used for customer locations (continent, country, region, city and coordinates).
+    fields:
+      - name: CustomerGeographySK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CustomerGeographySK}]}
+        datatype: Integer
+        description: Surrogate key of the city geography row.
+      - name: Cust_ContinentName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Cust_ContinentName}]}
+        datatype: String
+        description: Continent name.
+      - name: Cust_ContinentCode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Cust_ContinentCode}]}
+        datatype: String
+        description: Continent code (EU, AS, NA).
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"EU": "Europe", "AS": "Asia", "NA": "North America"}, "note": "Empty for all North America rows (45); the code should be NA but is missing in the file."}'
+      - name: Cust_Country
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Cust_Country}]}
+        datatype: String
+        description: Country name.
+      - name: Cust_Country_Formal
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Cust_Country_Formal}]}
+        datatype: String
+        description: Formal country name; identical to Cust_Country in every row.
+      - name: Cust_Country_A2
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Cust_Country_A2}]}
+        datatype: String
+        description: ISO 3166-1 alpha-2 country code.
+      - name: Cust_Country_A3
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Cust_Country_A3}]}
+        datatype: String
+        description: ISO 3166-1 alpha-3 country code.
+      - name: Cust_RegionStateProvince
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Cust_RegionStateProvince}]}
+        datatype: String
+        description: State, province or region name.
+      - name: Cust_Region_A2
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Cust_Region_A2}]}
+        datatype: String
+        description: ISO 3166-2 region code, e.g. US-WA.
+      - name: Cust_Region_A4
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Cust_Region_A4}]}
+        datatype: String
+        description: Short region code or local subdivision code, e.g. WA.
+      - name: Cust_City
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Cust_City}]}
+        datatype: String
+        description: City name; empty when only the alternate city name is known.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "11 of 173 rows have an empty Cust_City; all 11 carry a value in Cust_City_AltName."}'
+      - name: Cust_City_AltName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Cust_City_AltName}]}
+        datatype: String
+        description: Alternative or localized city name.
+      - name: Cust_Latitude
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Cust_Latitude}]}
+        datatype: Float
+        description: Latitude of the city in decimal degrees.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "degrees"}}'
+      - name: Cust_Longitude
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Cust_Longitude}]}
+        datatype: Float
+        description: Longitude of the city in decimal degrees.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "degrees"}}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/retail_dw_test vbi_dimgeography_customer.csv"},
+           "parse": {"header_rows": 1, "skiprows": 0, "delimiter": ",", "quote_char": "\"", "encoding": "UTF-8", "na_values": [""]},
+           "grain": ["CustomerGeographySK"],
+           "note": "173 rows, key unique. Same city/coordinate attributes as dim_geography_store for the 52 shared keys (100% agreement). 155 of the 173 keys are used by customers.",
+           "confidence": 0.95}
+  # ------------------------------------------------------------ geography (store)
+  - name: dim_geography_store
+    source: "SELECT DISTINCT * FROM read_csv('lake/retail_dw_test vbi_dimgeography_store.csv', header = true)"
+    primary_key: [StoreGeographySK]
+    description: City-level geography dimension used for store locations; a store-side extract of the same city geography as dim_geography_customer.
+    ai_context:
+      instructions: This extract contains only the 52 cities that host a store, so it is not a complete geography dimension. Use dim_geography_customer when the analysis needs all customer cities.
+      synonyms: [geography, city, location, store location]
+    fields:
+      - name: StoreGeographySK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StoreGeographySK}]}
+        datatype: Integer
+        description: Surrogate key of the city geography row.
+      - name: Store_ContinentName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Store_ContinentName}]}
+        datatype: String
+        description: Continent name.
+      - name: Store_ContinentCode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Store_ContinentCode}]}
+        datatype: String
+        description: Continent code (EU, AS, NA).
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"EU": "Europe", "AS": "Asia", "NA": "North America"}, "note": "Empty for all 28 North America rows of the deduplicated dataset; the code should be NA but is missing in the file."}'
+      - name: Store_Country
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Store_Country}]}
+        datatype: String
+        description: Country name.
+      - name: Store_Country_Formal
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Store_Country_Formal}]}
+        datatype: String
+        description: Formal country name; identical to Store_Country in every row.
+      - name: Store_Country_A2
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Store_Country_A2}]}
+        datatype: String
+        description: ISO 3166-1 alpha-2 country code.
+      - name: Store_Country_A3
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Store_Country_A3}]}
+        datatype: String
+        description: ISO 3166-1 alpha-3 country code.
+      - name: Store_RegionStateProvince
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Store_RegionStateProvince}]}
+        datatype: String
+        description: State, province or region name.
+      - name: Store_Region_A2
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Store_Region_A2}]}
+        datatype: String
+        description: ISO 3166-2 region code, e.g. US-WA.
+      - name: Store_Region_A4
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Store_Region_A4}]}
+        datatype: String
+        description: Short region code or local subdivision code, e.g. WA.
+      - name: Store_City
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Store_City}]}
+        datatype: String
+        description: City name; empty when only the alternate city name is known.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "4 of the 52 deduplicated city rows have an empty Store_City; all 4 carry a value in Store_City_AltName."}'
+      - name: Store_City_AltName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Store_City_AltName}]}
+        datatype: String
+        description: Alternative or localized city name.
+      - name: Store_Latitude
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Store_Latitude}]}
+        datatype: Float
+        description: Latitude of the city in decimal degrees.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "degrees"}}'
+      - name: Store_Longitude
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Store_Longitude}]}
+        datatype: Float
+        description: Longitude of the city in decimal degrees.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "degrees"}}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/retail_dw_test vbi_dimgeography_store.csv"},
+           "parse": {"header_rows": 1, "skiprows": 0, "delimiter": ",", "quote_char": "\"", "encoding": "UTF-8", "na_values": [""]},
+           "transforms": [{"op": "other", "description": "SELECT DISTINCT removes 11 exact duplicate city rows (63 raw rows -> 52 cities), making StoreGeographySK a primary key."}],
+           "grain": ["StoreGeographySK"],
+           "note": "52 cities after deduplication; all 52 are also present in dim_geography_customer with identical attributes. Only store cities are included, so many sales territories have no row here.",
+           "confidence": 0.95}
+  # ------------------------------------------------------------------- product
+  - name: dim_product
+    source: "SELECT * FROM read_csv('lake/retail_dw_test vbi_dimproduct.csv', header = true)"
+    primary_key: [ProductSK]
+    unique_keys: [[Product_ID], [ProductLabel], [ProductName], [Brand_ID]]
+    description: Product dimension with the product, brand, class, style, color and category hierarchy flattened into one row per product.
+    fields:
+      - name: ProductSK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductSK}]}
+        datatype: Integer
+        description: Surrogate key of the product.
+      - name: Product_ID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Product_ID}]}
+        datatype: String
+        description: 13-digit business product identifier; keep as text because every value starts with a zero.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "e.g. 0808010801007; reading it as a number loses the leading zero."}'
+      - name: Brand_ID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Brand_ID}]}
+        datatype: String
+        description: Business brand key of the product, e.g. litwr0000007.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Unique per product in this extract (883 distinct values for 883 products), so it behaves as a product-level key here rather than as a brand key."}'
+      - name: ProductLabel
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductLabel}]}
+        datatype: String
+        description: 7-digit product business code with leading zero, e.g. 0801007.
+      - name: ProductName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductName}]}
+        datatype: String
+        description: Marketing name of the product.
+      - name: ProductDescription
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductDescription}]}
+        datatype: String
+        description: Short product feature description.
+      - name: ProductSubcategoryKey
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductSubcategoryKey}]}
+        datatype: Integer
+        description: Foreign key to the product subcategory.
+      - name: ProductSubcategoryLabel
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductSubcategoryLabel}]}
+        datatype: String
+        description: 4-digit subcategory code whose first two digits are the category code, e.g. 0801.
+      - name: ProductSubcategoryName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductSubcategoryName}]}
+        datatype: String
+        description: Name of the product subcategory.
+      - name: ProductSubcategoryDescription
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductSubcategoryDescription}]}
+        datatype: String
+        description: Subcategory description; repeats the subcategory name.
+      - name: ProductCategoryKey
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductCategoryKey}]}
+        datatype: Integer
+        description: Foreign key to the product category.
+      - name: ProductCategoryLabel
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductCategoryLabel}]}
+        datatype: String
+        description: 2-digit category code with leading zero, e.g. 08.
+      - name: ProductCategoryName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductCategoryName}]}
+        datatype: String
+        description: Name of the product category.
+      - name: ProductCategoryDescription
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductCategoryDescription}]}
+        datatype: String
+        description: Category description; repeats the category name.
+      - name: Manufacturer
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Manufacturer}]}
+        datatype: String
+        description: Manufacturer company name, one per brand.
+      - name: BrandName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: BrandName}]}
+        datatype: String
+        description: Brand name, one per manufacturer.
+      - name: ClassID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ClassID}]}
+        datatype: Integer
+        description: Product class code.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"1": "Economy", "2": "Regular", "3": "Deluxe"}}'
+      - name: ClassName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ClassName}]}
+        datatype: String
+        description: Product class name (Economy, Regular, Deluxe).
+      - name: StyleID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StyleID}]}
+        datatype: Integer
+        description: Product style code.
+      - name: StyleName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StyleName}]}
+        datatype: String
+        description: Product style name.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Data quality: StyleName holds a product-level string (Product0801007) and is unique per product, so it does not group products by StyleID. Treat StyleID as the style and ignore StyleName."}'
+      - name: ColorID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ColorID}]}
+        datatype: Integer
+        description: Product color code.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"2": "Black", "3": "Blue", "4": "Brown", "5": "Purple", "6": "Red", "7": "Silver", "8": "White", "9": "Orange", "10": "Pink", "11": "Grey", "13": "Yellow", "14": "Green", "15": "Gold"}}'
+      - name: ColorName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ColorName}]}
+        datatype: String
+        description: Product color name.
+      - name: ProductSize
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductSize}]}
+        datatype: String
+        description: Free-text product dimensions such as "40 x 38 x 35", in the unit given by UnitOfMeasureName.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"from_column": "dim_product.UnitOfMeasureName"}, "note": "Empty for 122 of the 883 products."}'
+      - name: SizeRange
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SizeRange}]}
+        datatype: String
+        description: Size range bucket; empty for every row in this extract.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "All 883 values are empty; column carries no information in this extract."}'
+      - name: SizeUnitMeasureID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SizeUnitMeasureID}]}
+        datatype: Integer
+        description: Size unit code; empty for every row in this extract.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "All 883 values are empty; use UnitOfMeasureName for the size unit."}'
+      - name: ProductWeight
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductWeight}]}
+        datatype: Decimal
+        description: Product weight in the unit given by WeightUnitMeasureID.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"from_column": "dim_product.WeightUnitMeasureID"}, "note": "WeightUnitMeasureID is constant pounds, so all weights are pounds."}'
+      - name: WeightUnitMeasureID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: WeightUnitMeasureID}]}
+        datatype: String
+        description: Unit of measure for ProductWeight; constant "pounds" in this extract.
+      - name: UnitOfMeasureID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: UnitOfMeasureID}]}
+        datatype: Integer
+        description: Unit-of-measure code for the product size.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Constant 1 in all 883 rows; UnitOfMeasureName is the readable unit."}'
+      - name: UnitOfMeasureName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: UnitOfMeasureName}]}
+        datatype: String
+        description: Unit of measure for ProductSize; constant "inches" in this extract.
+      - name: StockTypeID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StockTypeID}]}
+        datatype: Integer
+        description: Stock level band code.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"1": "High", "2": "Mid", "3": "Low"}}'
+      - name: StockTypeName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StockTypeName}]}
+        datatype: String
+        description: Stock level band name (High, Mid, Low).
+      - name: AvailableForSaleDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: AvailableForSaleDate}]}
+        datatype: Date
+        description: Date the product became available for sale.
+      - name: StopSaleDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StopSaleDate}]}
+        datatype: Date
+        description: Date the product stopped being sold; empty for every row in this extract.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "All 883 values are empty; no product has been discontinued in this snapshot."}'
+      - name: Product
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Product}]}
+        datatype: String
+        description: Sale status flag of the product.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"On": "available for sale"}, "note": "Constant On for all 883 products."}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/retail_dw_test vbi_dimproduct.csv"},
+           "parse": {"header_rows": 1, "skiprows": 0, "delimiter": ",", "quote_char": "\"", "encoding": "UTF-8", "na_values": [""]},
+           "grain": ["ProductSK"],
+           "note": "883 rows; ProductSK, Product_ID, ProductLabel, ProductName and Brand_ID are all unique. 12 subcategories in 2 categories (TV and Video 02xx, Home Appliances 08xx); the 2-digit category label is a prefix of the 4-digit subcategory label.",
+           "confidence": 0.97}
+  # ----------------------------------------------------------------- promotion
+  - name: dim_promotion
+    source: "SELECT * FROM read_csv('lake/retail_dw_test vbi_dimpromotion.csv', header = true)"
+    primary_key: [PromotionSK]
+    unique_keys: [[PromotionLabel]]
+    description: Promotion dimension with one row per discount campaign; promotion SK 1 is the permanent "No Discount" campaign.
+    fields:
+      - name: PromotionSK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PromotionSK}]}
+        datatype: Integer
+        description: Surrogate key of the promotion.
+      - name: PromotionLabel
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PromotionLabel}]}
+        datatype: String
+        description: 3-digit promotion code with leading zero, e.g. 001.
+      - name: PromotionName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PromotionName}]}
+        datatype: String
+        description: Promotion name; the same name repeats for each year a campaign runs.
+      - name: PromotionDescription
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PromotionDescription}]}
+        datatype: String
+        description: Promotion description; repeats the promotion name.
+      - name: PromotionDiscountPercent
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PromotionDiscountPercent}]}
+        datatype: Decimal
+        description: Discount rate of the promotion, stored as a fraction of the list price.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "percent", "scale": 100}, "note": "0.05 means 5%; observed values are 0, 0.05, 0.07, 0.1, 0.15 and 0.2, so the column stores fractions, not percent points."}'
+      - name: PromotionType
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PromotionType}]}
+        datatype: String
+        description: Promotion type (Seasonal Discount, or No Discount for the placeholder campaign).
+      - name: PromotionCategory
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PromotionCategory}]}
+        datatype: String
+        description: Promotion category (Store, or No Discount for the placeholder campaign).
+      - name: PromotionStartDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PromotionStartDate}]}
+        datatype: Date
+        description: First day the promotion is valid.
+      - name: PromotionEndDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PromotionEndDate}]}
+        datatype: Date
+        description: Last day the promotion is valid.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/retail_dw_test vbi_dimpromotion.csv"},
+           "parse": {"header_rows": 1, "skiprows": 0, "delimiter": ",", "quote_char": "\"", "encoding": "UTF-8", "na_values": [""]},
+           "grain": ["PromotionSK"],
+           "note": "28 rows, PromotionSK and PromotionLabel unique. Nine regional campaigns (North America, Europe, Asia) repeat for 2012, 2013 and 2014 (some end in 2015); SK 1 is a no-discount placeholder valid 2008-01-01..2015-12-31.",
+           "confidence": 0.97}
+  # --------------------------------------------------------- sales territory
+  - name: dim_sales_territory
+    source: "SELECT * FROM read_csv('lake/retail_dw_test vbi_dimsalesterritory.csv', header = true)"
+    primary_key: [SalesTerritorySK]
+    unique_keys: [[SalesTerritoryLabel], [SalesTerritoryName], [SalesTerritoryGeographySK]]
+    description: Sales territory dimension with one row per city-level territory and its current manager.
+    fields:
+      - name: SalesTerritorySK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesTerritorySK}]}
+        datatype: Integer
+        description: Surrogate key of the sales territory.
+      - name: SalesTerritoryGeographySK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesTerritoryGeographySK}]}
+        datatype: Integer
+        description: Foreign key to the city geography of the territory.
+      - name: SalesTerritoryLabel
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesTerritoryLabel}]}
+        datatype: String
+        description: 9-digit territory code with leading zero, e.g. 010112001.
+      - name: SalesTerritoryName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesTerritoryName}]}
+        datatype: String
+        description: Territory name, usually the city name.
+      - name: SalesTerritoryRegion
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesTerritoryRegion}]}
+        datatype: String
+        description: State, province or region of the territory.
+      - name: SalesTerritoryCountry
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesTerritoryCountry}]}
+        datatype: String
+        description: Country of the territory, using sales-territory naming (e.g. "UK", "Greater China").
+      - name: SalesTerritoryGroup
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesTerritoryGroup}]}
+        datatype: String
+        description: "Sales region group such as North America, Europe or Asia."
+      - name: SalesTerritoryLevel
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesTerritoryLevel}]}
+        datatype: Integer
+        description: Hierarchy level of the territory, where 4 is city level.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Constant 4 in all 265 rows."}'
+      - name: SalesTerritoryManager
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesTerritoryManager}]}
+        datatype: Integer
+        description: Employee identifier of the territory manager.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "References an employee dimension that is not part of this lake; 264 distinct managers for 265 territories."}'
+      - name: SalesTerritoryStartDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesTerritoryStartDate}]}
+        datatype: Date
+        description: Date the current territory assignment started.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Constant 2014-09-29 in all 265 rows; this is a current-state snapshot, see SalesTerritoryEndDate."}'
+      - name: SalesTerritoryEndDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesTerritoryEndDate}]}
+        datatype: Date
+        description: Date the territory assignment ended; empty for all rows (all assignments are current).
+      - name: SalesTerritoryStatus
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesTerritoryStatus}]}
+        datatype: String
+        description: Status of the territory assignment; constant "Current".
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/retail_dw_test vbi_dimsalesterritory.csv"},
+           "parse": {"header_rows": 1, "skiprows": 0, "delimiter": ",", "quote_char": "\"", "encoding": "UTF-8", "na_values": [""]},
+           "grain": ["SalesTerritorySK"],
+           "note": "265 rows; SalesTerritorySK, Label, Name and GeographySK are each unique. StartDate, Level '4', Status 'Current' are constant and EndDate is fully null, i.e. a current-state snapshot.",
+           "confidence": 0.96}
+  # --------------------------------------------------------------------- store
+  - name: dim_store
+    source: "SELECT * FROM read_csv('lake/retail_dw_test vbi_dimstore.csv', header = true)"
+    primary_key: [StoreSK]
+    unique_keys: [[EntityKey], [StoreName]]
+    description: Store dimension covering physical stores plus online, catalog and reseller channels.
+    fields:
+      - name: StoreSK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StoreSK}]}
+        datatype: Integer
+        description: Surrogate key of the store.
+      - name: SalesTerritorySK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesTerritorySK}]}
+        datatype: Integer
+        description: Foreign key to the sales territory the store belongs to.
+      - name: StoreGeographySK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StoreGeographySK}]}
+        datatype: Integer
+        description: Foreign key to the city geography of the store.
+      - name: EntityKey
+        expression: {dialects: [{dialect: ANSI_SQL, expression: EntityKey}]}
+        datatype: Integer
+        description: Integration key of the store in the source ERP system.
+      - name: StoreManager
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StoreManager}]}
+        datatype: Integer
+        description: Employee identifier of the store manager.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "62 of 63 stores have StoreManager equal to the SalesTerritoryManager of their territory, and all 53 distinct store managers also appear as territory managers, so this is effectively a denormalized copy of the territory manager. The employee dimension itself is not part of this lake."}'
+      - name: StoreType
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StoreType}]}
+        datatype: String
+        description: Channel type of the store (Store, Online, Catalog, Reseller).
+      - name: StoreName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StoreName}]}
+        datatype: String
+        description: Store name.
+      - name: StoreDescription
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StoreDescription}]}
+        datatype: String
+        description: Store description; usually repeats the store name, occasionally with a localized city name.
+      - name: StoreStatus
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StoreStatus}]}
+        datatype: String
+        description: Operating status of the store.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"On": "open", "Off": "closed"}, "note": "2 of 63 stores are Off and both have a close date and close reason."}'
+      - name: StoreOpenDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StoreOpenDate}]}
+        datatype: Date
+        description: Date the store opened.
+      - name: StoreCloseDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StoreCloseDate}]}
+        datatype: Date
+        description: Date the store closed; empty for open stores.
+      - name: StoreCloseReason
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StoreCloseReason}]}
+        datatype: String
+        description: Reason the store closed.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"Relocation": "moved to another location", "Store": "closed as a store"}}'
+      - name: EmployeeCount
+        expression: {dialects: [{dialect: ANSI_SQL, expression: EmployeeCount}]}
+        datatype: Integer
+        description: Number of employees working at the store.
+      - name: SellingAreaSize
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SellingAreaSize}]}
+        datatype: Integer
+        description: Selling area of the store.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "square_feet"}, "note": "Unit is not declared in the data; square feet is the Contoso source convention.", "confidence": 0.6}'
+      - name: LastRemodelDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: LastRemodelDate}]}
+        datatype: DateTime
+        description: Timestamp of the last store remodel; a few rows carry a time of day.
+      - name: ZipCode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ZipCode}]}
+        datatype: String
+        description: Postal code of the store.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Postal codes are identifiers, not numbers: lengths vary (4, 5 and 6 characters) and 3 stores have none. Store 1..n share the same ZipCode 97001 while ZipCodeExtension increments.", "confidence": 0.7}'
+      - name: ZipCodeExtension
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ZipCodeExtension}]}
+        datatype: String
+        description: Postal code extension; not a true US 4-digit extension because it repeats the ZIP or increments by one.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/retail_dw_test vbi_dimstore.csv"},
+           "parse": {"header_rows": 1, "skiprows": 0, "delimiter": ",", "quote_char": "\"", "encoding": "UTF-8", "na_values": [""]},
+           "grain": ["StoreSK"],
+           "note": "63 rows, StoreSK/EntityKey/StoreName unique. 56 Store, 3 Online, 3 Reseller, 1 Catalog. Only the 3 Online stores appear in the fact table. ZipCode and ZipCodeExtension were read as text although the file stores them as quoted digit strings.",
+           "confidence": 0.97}
+  # -------------------------------------------------------------- sales fact
+  - name: fact_online_sales
+    source: "SELECT * FROM read_csv('lake/retail_dw_test vbi_factonlinesales.csv', header = true) WHERE SalesOrderNumber IS NOT NULL"
+    primary_key: [SalesOrderNumber, SalesOrderLineNumber]
+    description: Online sales fact at one row per sales order line, with quantity, revenue, discount, return and cost measures.
+    ai_context:
+      instructions: Revenue is SalesAmount and product cost is TotalCost; ReturnAmount, DiscountAmount and ReturnQuantity are zero in every row, so net revenue equals SalesAmount. GeographySK is the selling store's city, not the customer's city; use dim_customer.CustomerGeographySK for customer geography. Use SalesDate as the sale date, never the date prefix of SalesOrderNumber (it is five years earlier). ChannelSK is always 2 (Online).
+      synonyms: [sales, order lines, online sales, revenue, transactions]
+    fields:
+      - name: SalesDateSK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesDateSK}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Date key in yyyymmdd form.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Equals year*10000+month*100+day of SalesDate for every non-null row."}'
+      - name: SalesDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesDate}]}
+        datatype: Date
+        description: Calendar date of the sale.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Stored as YYYY-MM-DD 00:00:00.000; covers 2012-04-01 to 2014-10-31."}'
+      - name: CustomerSK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CustomerSK}]}
+        datatype: Integer
+        description: Foreign key to the buying customer.
+      - name: ChannelSK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ChannelSK}]}
+        datatype: Integer
+        description: Sales channel code.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"2": "Online"}, "note": "Constant 2; every fact row joins to a store of type Online, so 2 is inferred to mean Online. The codebook itself is not in the lake.", "confidence": 0.8}'
+      - name: StoreSK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StoreSK}]}
+        datatype: Integer
+        description: Foreign key to the selling store (online store for this extract).
+      - name: ProductSK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ProductSK}]}
+        datatype: Integer
+        description: Foreign key to the product sold.
+      - name: PromotionSK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PromotionSK}]}
+        datatype: Integer
+        description: Foreign key to the promotion applied to the line.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Constant 1 (the No Discount campaign) in this extract."}'
+      - name: GeographySK
+        expression: {dialects: [{dialect: ANSI_SQL, expression: GeographySK}]}
+        datatype: Integer
+        description: Foreign key to the city geography of the selling store.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Equals the selling store StoreGeographySK on all 220,809 rows (and only 12% of customers live in that city), so it is a denormalized copy of the store location, not the customer location.", "confidence": 0.95}'
+      - name: SalesOrderNumber
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesOrderNumber}]}
+        datatype: String
+        description: Business number of the sales order, repeated on every line of the order.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "14 characters, always an 8-digit date followed by a customer suffix, e.g. 200905248CS586. The embedded date has the same month/day as SalesDate but a year exactly 5 years earlier in all 220,809 rows, so do not use it as the order date."}'
+      - name: SalesOrderLineNumber
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesOrderLineNumber}]}
+        datatype: Integer
+        description: Line number of the order.
+      - name: SalesQuantity
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesQuantity}]}
+        datatype: Integer
+        description: Units sold on the line.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Constant 1 for all 220,809 rows, so revenue is already at unit scale and SUM(SalesAmount) equals the sold-unit count."}'
+      - name: ReturnQuantity
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ReturnQuantity}]}
+        datatype: Integer
+        description: Units returned on the line.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Constant 0 for all 220,809 rows; no returns in this snapshot."}'
+      - name: SalesAmount
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SalesAmount}]}
+        datatype: Decimal
+        description: Line revenue in US dollars.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "USD"}, "note": "Gross of discount; DiscountAmount is always 0, so this is also net revenue."}'
+      - name: ReturnAmount
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ReturnAmount}]}
+        datatype: Decimal
+        description: Returned amount in US dollars.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "USD"}, "note": "Constant 0 for all 220,809 rows."}'
+      - name: DiscountAmount
+        expression: {dialects: [{dialect: ANSI_SQL, expression: DiscountAmount}]}
+        datatype: Decimal
+        description: Discount applied to the line in US dollars.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "USD"}, "note": "Constant 0 for all 220,809 rows even though dim_promotion defines discounts; the fact does not record promotion discounts."}'
+      - name: TotalCost
+        expression: {dialects: [{dialect: ANSI_SQL, expression: TotalCost}]}
+        datatype: Decimal
+        description: Product cost of the sold line in US dollars.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "USD"}, "note": "Always below SalesAmount; cost/revenue ratio is 0.31-0.53, consistent with a gross-margin measure."}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/retail_dw_test vbi_factonlinesales.csv"},
+           "parse": {"header_rows": 1, "skiprows": 0, "delimiter": ",", "quote_char": "\"", "encoding": "UTF-8", "na_values": [""]},
+           "transforms": [{"op": "other", "description": "Drops one trailer row that has SalesDateSK=201 and every other column null; the dataset then has 220,809 rows."}],
+           "grain": ["SalesOrderNumber", "SalesOrderLineNumber"],
+           "note": "220,809 sale lines after dropping the trailer row; the order/line pair is unique. 9,502 customers, 867 products, 3 online stores and 1 promotion are referenced; 84,659 distinct orders; dates 2012-04-01..2014-10-31.",
+           "confidence": 0.98}
+# ------------------------------------------------------------------ joins
+relationships:
+  - name: fact_online_sales_to_dim_customer
+    from: fact_online_sales
+    to: dim_customer
+    from_columns: [CustomerSK]
+    to_columns: [CustomerSK]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "All 9,502 distinct fact CustomerSK values resolve to dim_customer (100%); 43 customers never purchase.", "confidence": 0.99}'
+  - name: fact_online_sales_to_dim_product
+    from: fact_online_sales
+    to: dim_product
+    from_columns: [ProductSK]
+    to_columns: [ProductSK]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "All 867 distinct fact ProductSK values resolve to dim_product (100%); 16 products are never sold.", "confidence": 0.99}'
+  - name: fact_online_sales_to_dim_store
+    from: fact_online_sales
+    to: dim_store
+    from_columns: [StoreSK]
+    to_columns: [StoreSK]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "All 3 distinct fact StoreSK values (197, 302, 303) resolve to dim_store and are the three Online stores; the 60 other stores have no sales in this extract.", "confidence": 0.99}'
+  - name: fact_online_sales_to_dim_promotion
+    from: fact_online_sales
+    to: dim_promotion
+    from_columns: [PromotionSK]
+    to_columns: [PromotionSK]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Only PromotionSK 1 (No Discount) occurs in the fact; the other 27 promotions are unused.", "confidence": 0.99}'
+  - name: fact_online_sales_to_dim_geography_store
+    from: fact_online_sales
+    to: dim_geography_store
+    from_columns: [GeographySK]
+    to_columns: [StoreGeographySK]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "All 3 distinct fact GeographySK values resolve to dim_geography_store. This join duplicates the store location (100% equal to dim_store.StoreGeographySK through StoreSK) and is not a customer geography.", "confidence": 0.9}'
+  - name: dim_customer_to_dim_geography_customer
+    from: dim_customer
+    to: dim_geography_customer
+    from_columns: [CustomerGeographySK]
+    to_columns: [CustomerGeographySK]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "All 155 distinct customer geography keys resolve (100%); 18 geography rows have no customer.", "confidence": 0.99}'
+  - name: dim_store_to_dim_geography_store
+    from: dim_store
+    to: dim_geography_store
+    from_columns: [StoreGeographySK]
+    to_columns: [StoreGeographySK]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "All 52 distinct store geography keys resolve after deduplicating dim_geography_store (100%).", "confidence": 0.99}'
+  - name: dim_store_to_dim_sales_territory
+    from: dim_store
+    to: dim_sales_territory
+    from_columns: [SalesTerritorySK]
+    to_columns: [SalesTerritorySK]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "All 52 distinct store territory keys resolve to dim_sales_territory (100%); 213 territories have no store. 43 territories hold one store, 7 hold two and 2 hold three.", "confidence": 0.99}'
+  - name: dim_sales_territory_to_dim_geography_store
+    from: dim_sales_territory
+    to: dim_geography_store
+    from_columns: [SalesTerritoryGeographySK]
+    to_columns: [StoreGeographySK]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Only 52 of 265 territory geography keys resolve because dim_geography_store contains store cities only; those 52 are exactly the territories that hold stores, so the join is complete for store-based analysis but incomplete for territory geography overall. Unmatched territory rows must keep their own SalesTerritoryRegion/Country columns.", "confidence": 0.7}'
+# ---------------------------------------------------------------- metrics
+metrics:
+  - name: total_sales_amount
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(fact_online_sales.SalesAmount)"}]}
+    datatype: Decimal
+    description: Sum of line revenue in US dollars.
+  - name: total_product_cost
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(fact_online_sales.TotalCost)"}]}
+    datatype: Decimal
+    description: Sum of product cost of the sold lines in US dollars.
+  - name: gross_margin_amount
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(fact_online_sales.SalesAmount) - SUM(fact_online_sales.TotalCost)"}]}
+    datatype: Decimal
+    description: Revenue minus product cost in US dollars.
+  - name: gross_margin_pct
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "(SUM(fact_online_sales.SalesAmount) - SUM(fact_online_sales.TotalCost)) / SUM(fact_online_sales.SalesAmount)"}]}
+    datatype: Decimal
+    description: Gross margin as a fraction of revenue.
+  - name: sold_units
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(fact_online_sales.SalesQuantity)"}]}
+    datatype: Integer
+    description: Number of units sold; one per fact line in this extract.
+  - name: sales_order_count
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "COUNT(DISTINCT fact_online_sales.SalesOrderNumber)"}]}
+    datatype: Integer
+    description: Number of distinct sales orders.
+  - name: average_line_amount
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "AVG(fact_online_sales.SalesAmount)"}]}
+    datatype: Decimal
+    description: Average revenue per sales order line in US dollars.

@@ -1,0 +1,989 @@
+version: 0.2.0.dev0
+name: ProfessionalBasketball
+description: Domain concepts for professional basketball across the NBA, ABA, NBL, ABL1, PBLA, and NPBL, covering players, teams, seasons, coaching, awards, drafts, All-Star games, and playoffs.
+ontology:
+  # ---------------- Core value types: identifiers and codes ----------------
+  - concept: PlayerID
+    type: ValueType
+    extends: [String]
+    description: Opaque stable identifier for a player.
+  - concept: TeamCode
+    type: ValueType
+    extends: [String]
+    description: League-issued team abbreviation for a season, such as LAL or BOS.
+  - concept: FranchiseID
+    type: ValueType
+    extends: [String]
+    description: Identifier that stays stable across team renames and relocations.
+  - concept: CoachID
+    type: ValueType
+    extends: [String]
+    description: Opaque stable identifier for a coach.
+  - concept: LeagueCode
+    type: ValueType
+    extends: [String]
+    description: Code for a professional league (NBA, ABA, NBL, ABL1, PBLA, NPBL).
+  - concept: SeasonYear
+    type: ValueType
+    extends: [Integer]
+    description: Season start year; 1996 denotes the 1996-97 season.
+  - concept: StintNumber
+    type: ValueType
+    extends: [Integer]
+    description: Ordinal of a player's or coach's spell with a team within one season; 0 is a legacy pre-1963 code.
+  - concept: PickID
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a draft pick.
+  - concept: SeriesID
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a playoff series.
+  - concept: AwardRecordID
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a coach-award record.
+  # ---------------- Value types: names and descriptive codes ----------------
+  - concept: PersonName
+    type: ValueType
+    extends: [String]
+    description: A personal name or a component of one.
+  - concept: NameSuffix
+    type: ValueType
+    extends: [String]
+    description: Generational name suffix such as Jr., Sr., II, III, or IV.
+  - concept: PositionCode
+    type: ValueType
+    extends: [String]
+    description: Basketball position code, either G, F, C, or a hyphenated combination.
+  - concept: RaceCode
+    type: ValueType
+    extends: [String]
+    description: Coded racial category used by the source data.
+  - concept: CollegeName
+    type: ValueType
+    extends: [String]
+    description: Name of a college or university.
+  - concept: HighSchoolName
+    type: ValueType
+    extends: [String]
+    description: Name of a high school.
+  - concept: CityName
+    type: ValueType
+    extends: [String]
+    description: Name of a city.
+  - concept: StateCode
+    type: ValueType
+    extends: [String]
+    description: Two-letter state or province code.
+  - concept: CountryCode
+    type: ValueType
+    extends: [String]
+    description: Three-letter country code.
+  - concept: TeamName
+    type: ValueType
+    extends: [String]
+    description: Marketing name of a team in a season.
+  - concept: ArenaName
+    type: ValueType
+    extends: [String]
+    description: Name of a home arena.
+  - concept: ConferenceCode
+    type: ValueType
+    extends: [String]
+    description: Conference code EC or WC.
+  - concept: DivisionCode
+    type: ValueType
+    extends: [String]
+    description: Division code whose meaning depends on league and era.
+  - concept: PlayoffResultCode
+    type: ValueType
+    extends: [String]
+    description: Code describing how far a team advanced in the playoffs.
+  - concept: PlayoffRoundCode
+    type: ValueType
+    extends: [String]
+    description: Code for a playoff round such as F, CF, CSF, CFR, DF, DSF, DT, SF, QF, FR, or RR.
+  - concept: SeriesSlotCode
+    type: ValueType
+    extends: [String]
+    description: Bracket slot letter within a playoff round.
+  - concept: AllStarSideCode
+    type: ValueType
+    extends: [String]
+    description: All-Star side or host-team designation (East, West, Allstars, Denver).
+  - concept: AwardName
+    type: ValueType
+    extends: [String]
+    description: Name of an individual award or an All-League/All-Defensive team selection.
+  - concept: AwardNote
+    type: ValueType
+    extends: [String]
+    description: Award annotation; tie means the award was shared.
+  - concept: DraftFromName
+    type: ValueType
+    extends: [String]
+    description: College or team that a player was drafted from.
+  - concept: RosterNoteCode
+    type: ValueType
+    extends: [String]
+    description: Undocumented roster annotation; only C occurs.
+  - concept: DraftRound
+    type: ValueType
+    extends: [Integer]
+    description: Draft round number; 0 is unknown and 99 is the special 1976 ABA dispersal round.
+  - concept: DraftSelection
+    type: ValueType
+    extends: [Integer]
+    description: Pick number within a draft round; 0 is unknown.
+  - concept: OverallPick
+    type: ValueType
+    extends: [Integer]
+    description: Overall draft pick number; 0 is unknown.
+  # ---------------- Value types: physical measures ----------------
+  - concept: HeightInches
+    type: ValueType
+    extends: [Float]
+    description: Playing height in inches, with half-inch precision.
+  - concept: WeightPounds
+    type: ValueType
+    extends: [Integer]
+    description: Playing weight in pounds.
+  - concept: BirthDate
+    type: ValueType
+    extends: [Date]
+    description: Date of birth.
+  - concept: DeathDate
+    type: ValueType
+    extends: [Date]
+    description: Date of death.
+  # ---------------- Value types: statistical counts ----------------
+  - concept: GamesPlayed
+    type: ValueType
+    extends: [Integer]
+    description: Count of games played.
+  - concept: GamesStarted
+    type: ValueType
+    extends: [Integer]
+    description: Count of games started.
+  - concept: MinutesPlayed
+    type: ValueType
+    extends: [Integer]
+    description: Count of minutes played.
+  - concept: Points
+    type: ValueType
+    extends: [Integer]
+    description: Count of points scored.
+  - concept: Rebounds
+    type: ValueType
+    extends: [Integer]
+    description: Count of total rebounds.
+  - concept: OffensiveRebounds
+    type: ValueType
+    extends: [Integer]
+    description: Count of offensive rebounds.
+  - concept: DefensiveRebounds
+    type: ValueType
+    extends: [Integer]
+    description: Count of defensive rebounds.
+  - concept: Assists
+    type: ValueType
+    extends: [Integer]
+    description: Count of assists.
+  - concept: Steals
+    type: ValueType
+    extends: [Integer]
+    description: Count of steals.
+  - concept: Blocks
+    type: ValueType
+    extends: [Integer]
+    description: Count of blocked shots.
+  - concept: Turnovers
+    type: ValueType
+    extends: [Integer]
+    description: Count of turnovers.
+  - concept: PersonalFouls
+    type: ValueType
+    extends: [Integer]
+    description: Count of personal fouls.
+  - concept: FieldGoalAttempts
+    type: ValueType
+    extends: [Integer]
+    description: Count of field-goal attempts.
+  - concept: FieldGoalsMade
+    type: ValueType
+    extends: [Integer]
+    description: Count of field goals made.
+  - concept: FreeThrowAttempts
+    type: ValueType
+    extends: [Integer]
+    description: Count of free-throw attempts.
+  - concept: FreeThrowsMade
+    type: ValueType
+    extends: [Integer]
+    description: Count of free throws made.
+  - concept: ThreePointAttempts
+    type: ValueType
+    extends: [Integer]
+    description: Count of three-point attempts.
+  - concept: ThreePointersMade
+    type: ValueType
+    extends: [Integer]
+    description: Count of three-pointers made.
+  - concept: Wins
+    type: ValueType
+    extends: [Integer]
+    description: Count of wins.
+  - concept: Losses
+    type: ValueType
+    extends: [Integer]
+    description: Count of losses.
+  - concept: PointsFor
+    type: ValueType
+    extends: [Integer]
+    description: Season total of points scored by a team.
+  - concept: PointsAgainst
+    type: ValueType
+    extends: [Integer]
+    description: Season total of points allowed by a team.
+  - concept: DivisionRank
+    type: ValueType
+    extends: [Integer]
+    description: One-based rank within a division; ties share a rank.
+  - concept: ConferenceRank
+    type: ValueType
+    extends: [Integer]
+    description: One-based rank within a conference.
+  # ---------------- Base event type ----------------
+  - concept: Event
+    type: EntityType
+    description: EOB convention root for discrete happenings.
+  # ---------------- Reference entities ----------------
+  - concept: Player
+    type: EntityType
+    description: A person who played professional basketball, with biographical and career attributes.
+    identify_by: [key]
+    requires:
+      - height > 0
+      - weight > 0
+    relationships:
+      - name: key
+        roles: [{concept: PlayerID}]
+        multiplicity: OneToOne
+        verbalizes: ['{Player} is identified by {PlayerID}']
+      - name: first_name
+        roles: [{concept: PersonName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} has first name {PersonName}']
+      - name: preferred_first_name
+        roles: [{concept: PersonName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} prefers the first name {PersonName}']
+      - name: middle_name
+        roles: [{concept: PersonName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} has middle name {PersonName}']
+      - name: last_name
+        roles: [{concept: PersonName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} has last name {PersonName}']
+      - name: given_name
+        roles: [{concept: PersonName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} has birth name {PersonName}']
+      - name: full_given_name
+        roles: [{concept: PersonName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} has full birth name {PersonName}']
+      - name: nickname
+        roles: [{concept: PersonName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} is nicknamed {PersonName}']
+      - name: name_suffix
+        roles: [{concept: NameSuffix}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} has name suffix {NameSuffix}']
+      - name: position
+        roles: [{concept: PositionCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} plays position {PositionCode}']
+      - name: height
+        roles: [{concept: HeightInches}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} is {HeightInches} tall']
+      - name: weight
+        roles: [{concept: WeightPounds}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} weighs {WeightPounds}']
+      - name: college
+        roles: [{concept: CollegeName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} attended {CollegeName}']
+      - name: other_college
+        roles: [{concept: CollegeName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} also attended {CollegeName}']
+      - name: birth_date
+        roles: [{concept: BirthDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} was born on {BirthDate}']
+      - name: birth_city
+        roles: [{concept: CityName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} was born in {CityName}']
+      - name: birth_state
+        roles: [{concept: StateCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} was born in state {StateCode}']
+      - name: birth_country
+        roles: [{concept: CountryCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} was born in country {CountryCode}']
+      - name: high_school
+        roles: [{concept: HighSchoolName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} attended {HighSchoolName}']
+      - name: hs_city
+        roles: [{concept: CityName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} attended high school in {CityName}']
+      - name: hs_state
+        roles: [{concept: StateCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} attended high school in state {StateCode}']
+      - name: hs_country
+        roles: [{concept: CountryCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} attended high school in country {CountryCode}']
+      - name: death_date
+        roles: [{concept: DeathDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} died on {DeathDate}']
+      - name: race
+        roles: [{concept: RaceCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Player} has race code {RaceCode}']
+  - concept: Team
+    type: EntityType
+    description: A team identity denoted by a league team abbreviation; a franchise can field several team identities over relocations.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: TeamCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{Team} is identified by {TeamCode}']
+      - name: franchise
+        roles: [{concept: Franchise}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Team} belongs to {Franchise}']
+  - concept: Franchise
+    type: EntityType
+    description: The persistent organization behind one or more team identities across renames and relocations.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: FranchiseID}]
+        multiplicity: OneToOne
+        verbalizes: ['{Franchise} is identified by {FranchiseID}']
+  - concept: Coach
+    type: EntityType
+    description: A person who coached a professional team; only an identifier is stored in this lake.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: CoachID}]
+        multiplicity: OneToOne
+        verbalizes: ['{Coach} is identified by {CoachID}']
+  - concept: League
+    type: EntityType
+    description: A professional basketball league.
+    identify_by: [code]
+    relationships:
+      - name: code
+        roles: [{concept: LeagueCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{League} has code {LeagueCode}']
+  - concept: Season
+    type: EntityType
+    description: A playing season identified by its start year.
+    identify_by: [year]
+    relationships:
+      - name: year
+        roles: [{concept: SeasonYear}]
+        multiplicity: OneToOne
+        verbalizes: ['{Season} starts in {SeasonYear}']
+  # ---------------- Season and stint entities ----------------
+  - concept: TeamSeason
+    type: EntityType
+    description: One team's participation, standings, and scoring in one season.
+    identify_by: [team, season]
+    requires:
+      - games >= 0
+      - wins >= 0
+      - losses >= 0
+    relationships:
+      - name: team
+        roles: [{concept: Team}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} is played by {Team}']
+      - name: season
+        roles: [{concept: Season}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} occurs in {Season}']
+      - name: league
+        roles: [{concept: League}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} is in {League}']
+      - name: team_code
+        roles: [{concept: TeamCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} uses team code {TeamCode}']
+      - name: name
+        roles: [{concept: TeamName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} is named {TeamName}']
+      - name: arena
+        roles: [{concept: ArenaName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} plays in {ArenaName}']
+      - name: conference
+        roles: [{concept: ConferenceCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} is in conference {ConferenceCode}']
+      - name: division
+        roles: [{concept: DivisionCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} is in division {DivisionCode}']
+      - name: division_rank
+        roles: [{concept: DivisionRank}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} finishes at division rank {DivisionRank}']
+      - name: conference_rank
+        roles: [{concept: ConferenceRank}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} finishes at conference rank {ConferenceRank}']
+      - name: playoff_result
+        roles: [{concept: PlayoffResultCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} has playoff result {PlayoffResultCode}']
+      - name: games
+        roles: [{concept: GamesPlayed}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} plays {GamesPlayed}']
+      - name: wins
+        roles: [{concept: Wins}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} has {Wins}']
+      - name: losses
+        roles: [{concept: Losses}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} has {Losses}']
+      - name: home_wins
+        roles: [{concept: Wins}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} has {Wins} at home']
+      - name: home_losses
+        roles: [{concept: Losses}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} has {Losses} at home']
+      - name: away_wins
+        roles: [{concept: Wins}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} has {Wins} away']
+      - name: away_losses
+        roles: [{concept: Losses}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} has {Losses} away']
+      - name: points_for
+        roles: [{concept: PointsFor}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} scores {PointsFor}']
+      - name: points_against
+        roles: [{concept: PointsAgainst}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} allows {PointsAgainst}']
+      - name: field_goals_made
+        roles: [{concept: FieldGoalsMade}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} makes {FieldGoalsMade}']
+      - name: free_throws_made
+        roles: [{concept: FreeThrowsMade}]
+        multiplicity: ManyToOne
+        verbalizes: ['{TeamSeason} makes {FreeThrowsMade}']
+  - concept: PlayerSeason
+    type: EntityType
+    description: One player's regular-season and playoff statistics with one team in one season and stint.
+    identify_by: [player, season, team, stint]
+    relationships:
+      - name: player
+        roles: [{concept: Player}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} is played by {Player}']
+      - name: season
+        roles: [{concept: Season}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} occurs in {Season}']
+      - name: team
+        roles: [{concept: Team}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} is with {Team}']
+      - name: stint
+        roles: [{concept: StintNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} is stint {StintNumber}']
+      - name: league
+        roles: [{concept: League}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} is in {League}']
+      - name: games_played
+        roles: [{concept: GamesPlayed}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} plays {GamesPlayed}']
+      - name: games_started
+        roles: [{concept: GamesStarted}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} starts {GamesStarted}']
+      - name: minutes
+        roles: [{concept: MinutesPlayed}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} plays {MinutesPlayed}']
+      - name: points
+        roles: [{concept: Points}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} scores {Points}']
+      - name: offensive_rebounds
+        roles: [{concept: OffensiveRebounds}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} grabs {OffensiveRebounds}']
+      - name: defensive_rebounds
+        roles: [{concept: DefensiveRebounds}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} grabs {DefensiveRebounds}']
+      - name: rebounds
+        roles: [{concept: Rebounds}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} grabs {Rebounds}']
+      - name: assists
+        roles: [{concept: Assists}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} records {Assists}']
+      - name: steals
+        roles: [{concept: Steals}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} records {Steals}']
+      - name: blocks
+        roles: [{concept: Blocks}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} records {Blocks}']
+      - name: turnovers
+        roles: [{concept: Turnovers}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} commits {Turnovers}']
+      - name: personal_fouls
+        roles: [{concept: PersonalFouls}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} commits {PersonalFouls}']
+      - name: field_goal_attempts
+        roles: [{concept: FieldGoalAttempts}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} attempts {FieldGoalAttempts}']
+      - name: field_goals_made
+        roles: [{concept: FieldGoalsMade}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} makes {FieldGoalsMade}']
+      - name: free_throw_attempts
+        roles: [{concept: FreeThrowAttempts}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} attempts {FreeThrowAttempts}']
+      - name: free_throws_made
+        roles: [{concept: FreeThrowsMade}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} makes {FreeThrowsMade}']
+      - name: three_point_attempts
+        roles: [{concept: ThreePointAttempts}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} attempts {ThreePointAttempts}']
+      - name: three_pointers_made
+        roles: [{concept: ThreePointersMade}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} makes {ThreePointersMade}']
+      - name: playoff_games
+        roles: [{concept: GamesPlayed}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} plays {GamesPlayed} in the playoffs']
+      - name: playoff_games_started
+        roles: [{concept: GamesStarted}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} starts {GamesStarted} in the playoffs']
+      - name: playoff_minutes
+        roles: [{concept: MinutesPlayed}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} plays {MinutesPlayed} in the playoffs']
+      - name: playoff_points
+        roles: [{concept: Points}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} scores {Points} in the playoffs']
+      - name: playoff_offensive_rebounds
+        roles: [{concept: OffensiveRebounds}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} grabs {OffensiveRebounds} in the playoffs']
+      - name: playoff_defensive_rebounds
+        roles: [{concept: DefensiveRebounds}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} grabs {DefensiveRebounds} in the playoffs']
+      - name: playoff_rebounds
+        roles: [{concept: Rebounds}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} grabs {Rebounds} in the playoffs']
+      - name: playoff_assists
+        roles: [{concept: Assists}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} records {Assists} in the playoffs']
+      - name: playoff_steals
+        roles: [{concept: Steals}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} records {Steals} in the playoffs']
+      - name: playoff_blocks
+        roles: [{concept: Blocks}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} records {Blocks} in the playoffs']
+      - name: playoff_turnovers
+        roles: [{concept: Turnovers}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} commits {Turnovers} in the playoffs']
+      - name: playoff_personal_fouls
+        roles: [{concept: PersonalFouls}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} commits {PersonalFouls} in the playoffs']
+      - name: playoff_field_goal_attempts
+        roles: [{concept: FieldGoalAttempts}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} attempts {FieldGoalAttempts} in the playoffs']
+      - name: playoff_field_goals_made
+        roles: [{concept: FieldGoalsMade}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} makes {FieldGoalsMade} in the playoffs']
+      - name: playoff_free_throw_attempts
+        roles: [{concept: FreeThrowAttempts}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} attempts {FreeThrowAttempts} in the playoffs']
+      - name: playoff_free_throws_made
+        roles: [{concept: FreeThrowsMade}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} makes {FreeThrowsMade} in the playoffs']
+      - name: playoff_three_point_attempts
+        roles: [{concept: ThreePointAttempts}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} attempts {ThreePointAttempts} in the playoffs']
+      - name: playoff_three_pointers_made
+        roles: [{concept: ThreePointersMade}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} makes {ThreePointersMade} in the playoffs']
+      - name: roster_note
+        roles: [{concept: RosterNoteCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerSeason} has roster note {RosterNoteCode}']
+  - concept: CoachSeason
+    type: EntityType
+    description: One coach's regular-season and playoff record with one team in one season and stint.
+    identify_by: [coach, season, team, stint]
+    relationships:
+      - name: coach
+        roles: [{concept: Coach}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachSeason} is coached by {Coach}']
+      - name: season
+        roles: [{concept: Season}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachSeason} occurs in {Season}']
+      - name: team
+        roles: [{concept: Team}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachSeason} is with {Team}']
+      - name: stint
+        roles: [{concept: StintNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachSeason} is stint {StintNumber}']
+      - name: league
+        roles: [{concept: League}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachSeason} is in {League}']
+      - name: wins
+        roles: [{concept: Wins}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachSeason} has {Wins}']
+      - name: losses
+        roles: [{concept: Losses}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachSeason} has {Losses}']
+      - name: playoff_wins
+        roles: [{concept: Wins}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachSeason} has {Wins} in the playoffs']
+      - name: playoff_losses
+        roles: [{concept: Losses}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachSeason} has {Losses} in the playoffs']
+  # ---------------- Award entities ----------------
+  - concept: PlayerAward
+    type: EntityType
+    extends: [Event]
+    description: An award or All-League/All-Defensive selection won by a player in a season.
+    identify_by: [player, award, season]
+    relationships:
+      - name: player
+        roles: [{concept: Player}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerAward} is won by {Player}']
+      - name: award
+        roles: [{concept: AwardName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerAward} is the {AwardName}']
+      - name: season
+        roles: [{concept: Season}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerAward} is awarded in {Season}']
+      - name: league
+        roles: [{concept: League}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerAward} is granted by {League}']
+      - name: position
+        roles: [{concept: PositionCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerAward} is at position {PositionCode}']
+      - name: note
+        roles: [{concept: AwardNote}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayerAward} has note {AwardNote}']
+  - concept: CoachAward
+    type: EntityType
+    extends: [Event]
+    description: A Coach of the Year award won by a coach in a season.
+    identify_by: [coach, award, season]
+    relationships:
+      - name: record_id
+        roles: [{concept: AwardRecordID}]
+        multiplicity: OneToOne
+        verbalizes: ['{CoachAward} has record {AwardRecordID}']
+      - name: coach
+        roles: [{concept: Coach}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachAward} is won by {Coach}']
+      - name: award
+        roles: [{concept: AwardName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachAward} is the {AwardName}']
+      - name: season
+        roles: [{concept: Season}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachAward} is awarded in {Season}']
+      - name: league
+        roles: [{concept: League}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachAward} is granted by {League}']
+      - name: note
+        roles: [{concept: AwardNote}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CoachAward} has note {AwardNote}']
+  # ---------------- Draft, All-Star, playoffs ----------------
+  - concept: DraftPick
+    type: EntityType
+    extends: [Event]
+    description: A selection made in a league draft.
+    identify_by: [pick_id]
+    requires:
+      - round >= 1
+      - overall_pick >= 1
+    relationships:
+      - name: pick_id
+        roles: [{concept: PickID}]
+        multiplicity: OneToOne
+        verbalizes: ['{DraftPick} is identified by {PickID}']
+      - name: season
+        roles: [{concept: Season}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DraftPick} occurs in {Season}']
+      - name: round
+        roles: [{concept: DraftRound}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DraftPick} is in round {DraftRound}']
+      - name: selection
+        roles: [{concept: DraftSelection}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DraftPick} is selection {DraftSelection}']
+      - name: overall_pick
+        roles: [{concept: OverallPick}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DraftPick} is overall pick {OverallPick}']
+      - name: team
+        roles: [{concept: Team}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DraftPick} is made by {Team}']
+      - name: player
+        roles: [{concept: Player}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DraftPick} selects {Player}']
+      - name: drafted_from
+        roles: [{concept: DraftFromName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DraftPick} comes from {DraftFromName}']
+      - name: league
+        roles: [{concept: League}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DraftPick} is held by {League}']
+      - name: first_name
+        roles: [{concept: PersonName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DraftPick} names first name {PersonName}']
+      - name: last_name
+        roles: [{concept: PersonName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DraftPick} names last name {PersonName}']
+      - name: name_suffix
+        roles: [{concept: NameSuffix}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DraftPick} has name suffix {NameSuffix}']
+  - concept: AllStarAppearance
+    type: EntityType
+    extends: [Event]
+    description: A player's appearance and box-score line in one All-Star Game.
+    identify_by: [player, season]
+    relationships:
+      - name: player
+        roles: [{concept: Player}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} is made by {Player}']
+      - name: season
+        roles: [{concept: Season}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} occurs in {Season}']
+      - name: reported_first_name
+        roles: [{concept: PersonName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} records first name {PersonName}']
+      - name: reported_last_name
+        roles: [{concept: PersonName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} records last name {PersonName}']
+      - name: league
+        roles: [{concept: League}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} is in {League}']
+      - name: side
+        roles: [{concept: AllStarSideCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} is on side {AllStarSideCode}']
+      - name: games_played
+        roles: [{concept: GamesPlayed}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} plays {GamesPlayed}']
+      - name: minutes
+        roles: [{concept: MinutesPlayed}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} plays {MinutesPlayed}']
+      - name: points
+        roles: [{concept: Points}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} scores {Points}']
+      - name: offensive_rebounds
+        roles: [{concept: OffensiveRebounds}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} grabs {OffensiveRebounds}']
+      - name: defensive_rebounds
+        roles: [{concept: DefensiveRebounds}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} grabs {DefensiveRebounds}']
+      - name: rebounds
+        roles: [{concept: Rebounds}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} grabs {Rebounds}']
+      - name: assists
+        roles: [{concept: Assists}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} records {Assists}']
+      - name: steals
+        roles: [{concept: Steals}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} records {Steals}']
+      - name: blocks
+        roles: [{concept: Blocks}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} records {Blocks}']
+      - name: turnovers
+        roles: [{concept: Turnovers}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} commits {Turnovers}']
+      - name: personal_fouls
+        roles: [{concept: PersonalFouls}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} commits {PersonalFouls}']
+      - name: field_goal_attempts
+        roles: [{concept: FieldGoalAttempts}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} attempts {FieldGoalAttempts}']
+      - name: field_goals_made
+        roles: [{concept: FieldGoalsMade}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} makes {FieldGoalsMade}']
+      - name: free_throw_attempts
+        roles: [{concept: FreeThrowAttempts}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} attempts {FreeThrowAttempts}']
+      - name: free_throws_made
+        roles: [{concept: FreeThrowsMade}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} makes {FreeThrowsMade}']
+      - name: three_point_attempts
+        roles: [{concept: ThreePointAttempts}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} attempts {ThreePointAttempts}']
+      - name: three_pointers_made
+        roles: [{concept: ThreePointersMade}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AllStarAppearance} makes {ThreePointersMade}']
+  - concept: PlayoffSeries
+    type: EntityType
+    extends: [Event]
+    description: A postseason series between two teams, with games won and lost by the winner.
+    identify_by: [series_id]
+    relationships:
+      - name: series_id
+        roles: [{concept: SeriesID}]
+        multiplicity: OneToOne
+        verbalizes: ['{PlayoffSeries} is identified by {SeriesID}']
+      - name: season
+        roles: [{concept: Season}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayoffSeries} occurs in {Season}']
+      - name: round
+        roles: [{concept: PlayoffRoundCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayoffSeries} is in round {PlayoffRoundCode}']
+      - name: slot
+        roles: [{concept: SeriesSlotCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayoffSeries} occupies slot {SeriesSlotCode}']
+      - name: winner
+        roles: [{concept: Team}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayoffSeries} is won by {Team}']
+      - name: loser
+        roles: [{concept: Team}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayoffSeries} is lost by {Team}']
+      - name: winner_league
+        roles: [{concept: League}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayoffSeries} winner plays in {League}']
+      - name: loser_league
+        roles: [{concept: League}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayoffSeries} loser plays in {League}']
+      - name: wins
+        roles: [{concept: Wins}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayoffSeries} winner has {Wins}']
+      - name: losses
+        roles: [{concept: Losses}]
+        multiplicity: ManyToOne
+        verbalizes: ['{PlayoffSeries} winner has {Losses}']

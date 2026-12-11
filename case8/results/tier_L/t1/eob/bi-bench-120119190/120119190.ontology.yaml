@@ -1,0 +1,1097 @@
+version: 0.2.0.dev0
+name: AdventureWorksInternetSales
+description: 'Concepts of an internet bicycle store: customers and their geographies, sales territories, a product hierarchy, sales orders and their lines, sales reasons, promotions, currencies and daily product inventory.'
+ai_context:
+  instructions: Money is expressed through MonetaryAmount (reporting currency) and its subtype TransactionAmount (the currency of the order, identified by Currency). Sales revenue lives on SalesOrderLine.sales_amount; stock levels only on InventorySnapshot. SalesTerritory, Promotion, Currency and SalesReason are key-only concepts because their vocabularies are not part of the lake.
+ontology:
+- concept: CustomerKey
+  type: ValueType
+  extends:
+  - Integer
+  description: Surrogate identifier of one customer.
+- concept: CustomerAlternateKey
+  type: ValueType
+  extends:
+  - String
+  description: Business identifier of a customer in the AW######## format.
+- concept: GeographyKey
+  type: ValueType
+  extends:
+  - Integer
+  description: Surrogate identifier of one geography (city-level location).
+- concept: TerritoryKey
+  type: ValueType
+  extends:
+  - Integer
+  description: Surrogate identifier of one sales territory.
+- concept: ProductKey
+  type: ValueType
+  extends:
+  - Integer
+  description: Surrogate identifier of one product variant.
+- concept: ProductAlternateKey
+  type: ValueType
+  extends:
+  - String
+  description: Manufacturer SKU of a product; one SKU may cover several priced variants.
+- concept: SubcategoryKey
+  type: ValueType
+  extends:
+  - Integer
+  description: Surrogate identifier of one product subcategory.
+- concept: CategoryKey
+  type: ValueType
+  extends:
+  - Integer
+  description: Surrogate identifier of one product category.
+- concept: OrderNumber
+  type: ValueType
+  extends:
+  - String
+  description: Number identifying a sales order.
+- concept: OrderLineNumber
+  type: ValueType
+  extends:
+  - Integer
+  description: Position of a product line within a sales order.
+- concept: RevisionNumber
+  type: ValueType
+  extends:
+  - Integer
+  description: Revision number of a sales order.
+- concept: SalesReasonKey
+  type: ValueType
+  extends:
+  - Integer
+  description: Code of a sales reason; the reason vocabulary is not part of the lake, so codes are unresolved.
+- concept: PromotionKey
+  type: ValueType
+  extends:
+  - Integer
+  description: Code of a promotion; only the key is observable, the promotion vocabulary is absent.
+- concept: CurrencyKey
+  type: ValueType
+  extends:
+  - Integer
+  description: Code of the currency of a transaction; the currency vocabulary is absent.
+- concept: GivenName
+  type: ValueType
+  extends:
+  - String
+  description: First name of a person.
+- concept: MiddleName
+  type: ValueType
+  extends:
+  - String
+  description: Middle name or initial of a person.
+- concept: FamilyName
+  type: ValueType
+  extends:
+  - String
+  description: Family (last) name of a person.
+- concept: NameTitle
+  type: ValueType
+  extends:
+  - String
+  description: Honorific placed before a person's name (Mr., Ms., ...).
+- concept: NameSuffix
+  type: ValueType
+  extends:
+  - String
+  description: Suffix placed after a person's name (Jr., ...).
+- concept: Gender
+  type: ValueType
+  extends:
+  - String
+  description: Gender of a person.
+  requires:
+  - Gender IN ('M', 'F')
+- concept: MaritalStatus
+  type: ValueType
+  extends:
+  - String
+  description: Marital status of a person.
+  requires:
+  - MaritalStatus IN ('M', 'S')
+- concept: EmailAddress
+  type: ValueType
+  extends:
+  - String
+  description: Email address of a person.
+- concept: PhoneNumber
+  type: ValueType
+  extends:
+  - String
+  description: Telephone number of a person as free text.
+- concept: BirthDate
+  type: ValueType
+  extends:
+  - Date
+  description: Date of birth of a person.
+- concept: FirstPurchaseDate
+  type: ValueType
+  extends:
+  - Date
+  description: Date on which a customer made their first purchase.
+- concept: AnnualIncome
+  type: ValueType
+  extends:
+  - Decimal
+  description: Annual income of a customer in whole currency units; the currency is not recorded.
+- concept: ChildCount
+  type: ValueType
+  extends:
+  - Integer
+  description: Number of children, either total or living at home.
+- concept: EducationLevel
+  type: ValueType
+  extends:
+  - String
+  description: Highest education level attained by a person.
+- concept: Occupation
+  type: ValueType
+  extends:
+  - String
+  description: Occupation category of a person.
+- concept: HomeOwnerFlag
+  type: ValueType
+  extends:
+  - Integer
+  description: Whether a person owns their home (0 = no, 1 = yes).
+  requires:
+  - HomeOwnerFlag IN (0, 1)
+- concept: CarCount
+  type: ValueType
+  extends:
+  - Integer
+  description: Number of cars owned by a person.
+- concept: StreetAddress
+  type: ValueType
+  extends:
+  - String
+  description: A line of a street address.
+- concept: CommuteDistanceBand
+  type: ValueType
+  extends:
+  - String
+  description: Banded distance between home and work.
+- concept: CityName
+  type: ValueType
+  extends:
+  - String
+  description: Name of a city.
+- concept: StateProvinceCode
+  type: ValueType
+  extends:
+  - String
+  description: Code of a state or province, written in the scheme used by its country.
+- concept: StateProvinceName
+  type: ValueType
+  extends:
+  - String
+  description: Name of a state or province.
+- concept: CountryRegionCode
+  type: ValueType
+  extends:
+  - String
+  description: Two-letter code of a country.
+- concept: CountryName
+  type: ValueType
+  extends:
+  - String
+  description: English name of a country.
+- concept: PostalCode
+  type: ValueType
+  extends:
+  - String
+  description: Postal code kept as text because formats differ by country.
+- concept: IpAddressLocator
+  type: ValueType
+  extends:
+  - String
+  description: Synthetic IP address used as a location locator (documentation ranges only).
+- concept: ProductName
+  type: ValueType
+  extends:
+  - String
+  description: Name of a product.
+- concept: ProductColor
+  type: ValueType
+  extends:
+  - String
+  description: Colour of a product.
+- concept: ProductSize
+  type: ValueType
+  extends:
+  - String
+  description: 'Size of a product: a length in centimetres for bicycles, a garment letter size otherwise.'
+- concept: ProductSizeRange
+  type: ValueType
+  extends:
+  - String
+  description: Banded label describing a range of product sizes.
+- concept: SizeUnitCode
+  type: ValueType
+  extends:
+  - String
+  description: Unit in which a product size is expressed; empty when the product has no measured size.
+  requires:
+  - SizeUnitCode = 'CM'
+- concept: WeightUnitCode
+  type: ValueType
+  extends:
+  - String
+  description: Unit in which a product weight is expressed; empty when the product has no recorded weight.
+  requires:
+  - WeightUnitCode IN ('G', 'LB')
+- concept: ProductWeight
+  type: ValueType
+  extends:
+  - Decimal
+  description: Weight of a product in the unit given by WeightUnitCode.
+- concept: ProductClass
+  type: ValueType
+  extends:
+  - String
+  description: Price and quality class of a product; empty for many accessories.
+  requires:
+  - ProductClass IN ('L', 'M', 'H')
+- concept: ProductStyle
+  type: ValueType
+  extends:
+  - String
+  description: Gender style of a product; empty for many accessories.
+  requires:
+  - ProductStyle IN ('U', 'W', 'M')
+- concept: ProductLine
+  type: ValueType
+  extends:
+  - String
+  description: Product line a product belongs to; empty for many accessories.
+  requires:
+  - ProductLine IN ('R', 'M', 'S', 'T')
+- concept: ProductModelName
+  type: ValueType
+  extends:
+  - String
+  description: Model name shared by variants of a product.
+- concept: ProductDescription
+  type: ValueType
+  extends:
+  - String
+  description: Marketing description of a product.
+- concept: StockLevel
+  type: ValueType
+  extends:
+  - Integer
+  description: Safety stock level maintained for a product.
+- concept: ReorderPoint
+  type: ValueType
+  extends:
+  - Integer
+  description: Stock level at which a product is reordered.
+- concept: DaysToManufacture
+  type: ValueType
+  extends:
+  - Integer
+  description: Days needed to manufacture a product.
+- concept: ProductStatusCode
+  type: ValueType
+  extends:
+  - String
+  description: Lifecycle status of a product; empty for discontinued products.
+- concept: ProductStartDate
+  type: ValueType
+  extends:
+  - Date
+  description: Date on which a product variant became available.
+- concept: ProductEndDate
+  type: ValueType
+  extends:
+  - Date
+  description: Date on which a product variant was discontinued.
+- concept: FinishedGoodsIndicator
+  type: ValueType
+  extends:
+  - Boolean
+  description: True when a product is a sellable finished good, false for a component.
+- concept: SubcategoryName
+  type: ValueType
+  extends:
+  - String
+  description: Name of a product subcategory.
+- concept: CategoryName
+  type: ValueType
+  extends:
+  - String
+  description: Name of a product category.
+- concept: MonetaryAmount
+  type: ValueType
+  extends:
+  - Decimal
+  description: Monetary amount in the reporting currency of the source system.
+- concept: TransactionAmount
+  type: ValueType
+  extends:
+  - MonetaryAmount
+  description: Monetary amount in the currency of its transaction, identified by a currency code.
+- concept: Quantity
+  type: ValueType
+  extends:
+  - Integer
+  description: Number of units ordered.
+- concept: DiscountPercent
+  type: ValueType
+  extends:
+  - Decimal
+  description: Discount rate as a percentage of the list amount.
+  requires:
+  - DiscountPercent >= 0
+  - DiscountPercent <= 100
+- concept: InventoryUnits
+  type: ValueType
+  extends:
+  - Integer
+  description: Number of units of a product held or moved in inventory.
+- concept: DateKey
+  type: ValueType
+  extends:
+  - Integer
+  description: Calendar date encoded as a YYYYMMDD integer.
+- concept: OrderDate
+  type: ValueType
+  extends:
+  - Date
+  description: Date on which an order was placed.
+- concept: DueDate
+  type: ValueType
+  extends:
+  - Date
+  description: Date on which an order is due.
+- concept: ShipDate
+  type: ValueType
+  extends:
+  - Date
+  description: Date on which an order was shipped.
+- concept: InventoryDate
+  type: ValueType
+  extends:
+  - Date
+  description: Calendar date of an inventory snapshot.
+- concept: CalendarYear
+  type: ValueType
+  extends:
+  - Integer
+  description: Calendar year.
+- concept: MonthNumber
+  type: ValueType
+  extends:
+  - Integer
+  description: Month number within a calendar year.
+  requires:
+  - MonthNumber >= 1
+  - MonthNumber <= 12
+- concept: Event
+  type: EntityType
+  description: Root of all event concepts, following the EOB convention that Ossie has no built-in event type.
+- concept: Customer
+  type: EntityType
+  description: A person who buys products through the internet channel.
+  identify_by:
+  - customer_key
+  relationships:
+  - name: customer_key
+    roles:
+    - concept: CustomerKey
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Customer} is identified by {CustomerKey}'
+  - name: alternate_key
+    roles:
+    - concept: CustomerAlternateKey
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Customer} has business key {CustomerAlternateKey}'
+  - name: given_name
+    roles:
+    - concept: GivenName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} has given name {GivenName}'
+  - name: middle_name
+    roles:
+    - concept: MiddleName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} has middle name {MiddleName}'
+  - name: family_name
+    roles:
+    - concept: FamilyName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} has family name {FamilyName}'
+  - name: title
+    roles:
+    - concept: NameTitle
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} is addressed as {NameTitle}'
+  - name: suffix
+    roles:
+    - concept: NameSuffix
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} carries name suffix {NameSuffix}'
+  - name: gender
+    roles:
+    - concept: Gender
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} is of gender {Gender}'
+  - name: marital_status
+    roles:
+    - concept: MaritalStatus
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} has marital status {MaritalStatus}'
+  - name: email
+    roles:
+    - concept: EmailAddress
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Customer} has email address {EmailAddress}'
+  - name: phone
+    roles:
+    - concept: PhoneNumber
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} has phone number {PhoneNumber}'
+  - name: birth_date
+    roles:
+    - concept: BirthDate
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} was born on {BirthDate}'
+  - name: annual_income
+    roles:
+    - concept: AnnualIncome
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} earns {AnnualIncome} per year'
+  - name: total_children
+    roles:
+    - concept: ChildCount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} has {ChildCount} children in total'
+  - name: children_at_home
+    roles:
+    - concept: ChildCount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} has {ChildCount} children living at home'
+  - name: education
+    roles:
+    - concept: EducationLevel
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} attained education level {EducationLevel}'
+  - name: occupation
+    roles:
+    - concept: Occupation
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} works as {Occupation}'
+  - name: home_owner
+    roles:
+    - concept: HomeOwnerFlag
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} has home ownership flag {HomeOwnerFlag}'
+  - name: cars_owned
+    roles:
+    - concept: CarCount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} owns {CarCount} cars'
+  - name: address_line1
+    roles:
+    - concept: StreetAddress
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} lives at {StreetAddress}'
+  - name: address_line2
+    roles:
+    - concept: StreetAddress
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} lives at additional address line {StreetAddress}'
+  - name: geography
+    roles:
+    - concept: Geography
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} is located in {Geography}'
+  - name: date_first_purchase
+    roles:
+    - concept: FirstPurchaseDate
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} first purchased on {FirstPurchaseDate}'
+  - name: commute_distance
+    roles:
+    - concept: CommuteDistanceBand
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Customer} commutes {CommuteDistanceBand}'
+- concept: Geography
+  type: EntityType
+  description: A city-level location with postal code, state or province and country.
+  identify_by:
+  - geography_key
+  relationships:
+  - name: geography_key
+    roles:
+    - concept: GeographyKey
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Geography} is identified by {GeographyKey}'
+  - name: city
+    roles:
+    - concept: CityName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Geography} is the city {CityName}'
+  - name: state_province_code
+    roles:
+    - concept: StateProvinceCode
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Geography} lies in the state or province coded {StateProvinceCode}'
+  - name: state_province_name
+    roles:
+    - concept: StateProvinceName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Geography} lies in {StateProvinceName}'
+  - name: country_code
+    roles:
+    - concept: CountryRegionCode
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Geography} lies in the country coded {CountryRegionCode}'
+  - name: country_name
+    roles:
+    - concept: CountryName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Geography} lies in {CountryName}'
+  - name: postal_code
+    roles:
+    - concept: PostalCode
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Geography} has postal code {PostalCode}'
+  - name: ip_address_locator
+    roles:
+    - concept: IpAddressLocator
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Geography} has synthetic IP locator {IpAddressLocator}'
+  - name: territory
+    roles:
+    - concept: SalesTerritory
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Geography} belongs to {SalesTerritory}'
+- concept: SalesTerritory
+  type: EntityType
+  description: A sales territory that groups geographies; the United States is split across five territories and every other country forms one.
+  identify_by:
+  - territory_key
+  relationships:
+  - name: territory_key
+    roles:
+    - concept: TerritoryKey
+    multiplicity: OneToOne
+    verbalizes:
+    - '{SalesTerritory} is identified by {TerritoryKey}'
+- concept: Product
+  type: EntityType
+  description: A priced version of a product with physical attributes, costs and a validity window; successive versions of the same SKU differ in cost and price.
+  identify_by:
+  - product_key
+  relationships:
+  - name: product_key
+    roles:
+    - concept: ProductKey
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Product} is identified by {ProductKey}'
+  - name: alternate_key
+    roles:
+    - concept: ProductAlternateKey
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} carries manufacturer SKU {ProductAlternateKey}'
+  - name: name
+    roles:
+    - concept: ProductName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} is named {ProductName}'
+  - name: color
+    roles:
+    - concept: ProductColor
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has colour {ProductColor}'
+  - name: size
+    roles:
+    - concept: ProductSize
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has size {ProductSize}'
+  - name: size_range
+    roles:
+    - concept: ProductSizeRange
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has size range {ProductSizeRange}'
+  - name: size_unit
+    roles:
+    - concept: SizeUnitCode
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} measures its size in {SizeUnitCode}'
+  - name: weight
+    roles:
+    - concept: ProductWeight
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} weighs {ProductWeight}'
+  - name: weight_unit
+    roles:
+    - concept: WeightUnitCode
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} measures its weight in {WeightUnitCode}'
+  - name: class
+    roles:
+    - concept: ProductClass
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has class {ProductClass}'
+  - name: style
+    roles:
+    - concept: ProductStyle
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has style {ProductStyle}'
+  - name: line
+    roles:
+    - concept: ProductLine
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} belongs to line {ProductLine}'
+  - name: model
+    roles:
+    - concept: ProductModelName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} belongs to model {ProductModelName}'
+  - name: description
+    roles:
+    - concept: ProductDescription
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} is described as {ProductDescription}'
+  - name: safety_stock_level
+    roles:
+    - concept: StockLevel
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} keeps safety stock {StockLevel}'
+  - name: reorder_point
+    roles:
+    - concept: ReorderPoint
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} is reordered at {ReorderPoint}'
+  - name: days_to_manufacture
+    roles:
+    - concept: DaysToManufacture
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} takes {DaysToManufacture} days to manufacture'
+  - name: finished_goods
+    roles:
+    - concept: FinishedGoodsIndicator
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has finished-goods indicator {FinishedGoodsIndicator}'
+  - name: status
+    roles:
+    - concept: ProductStatusCode
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has lifecycle status {ProductStatusCode}'
+  - name: start_date
+    roles:
+    - concept: ProductStartDate
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} became available on {ProductStartDate}'
+  - name: end_date
+    roles:
+    - concept: ProductEndDate
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} was discontinued on {ProductEndDate}'
+  - name: standard_cost
+    roles:
+    - concept: MonetaryAmount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has standard cost {MonetaryAmount}'
+  - name: list_price
+    roles:
+    - concept: MonetaryAmount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has list price {MonetaryAmount}'
+  - name: dealer_price
+    roles:
+    - concept: MonetaryAmount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} has dealer price {MonetaryAmount}'
+  - name: subcategory
+    roles:
+    - concept: ProductSubcategory
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Product} belongs to {ProductSubcategory}'
+- concept: ProductSubcategory
+  type: EntityType
+  description: A product subcategory, such as Mountain Bikes or Helmets.
+  identify_by:
+  - subcategory_key
+  relationships:
+  - name: subcategory_key
+    roles:
+    - concept: SubcategoryKey
+    multiplicity: OneToOne
+    verbalizes:
+    - '{ProductSubcategory} is identified by {SubcategoryKey}'
+  - name: name
+    roles:
+    - concept: SubcategoryName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductSubcategory} is named {SubcategoryName}'
+  - name: category
+    roles:
+    - concept: ProductCategory
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductSubcategory} belongs to {ProductCategory}'
+- concept: ProductCategory
+  type: EntityType
+  description: 'A top-level product category: Bikes, Components, Clothing or Accessories.'
+  identify_by:
+  - category_key
+  relationships:
+  - name: category_key
+    roles:
+    - concept: CategoryKey
+    multiplicity: OneToOne
+    verbalizes:
+    - '{ProductCategory} is identified by {CategoryKey}'
+  - name: name
+    roles:
+    - concept: CategoryName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ProductCategory} is named {CategoryName}'
+- concept: SalesOrder
+  type: EntityType
+  extends:
+  - Event
+  description: A sales order placed through the internet channel by one customer; it carries the customer, territory, currency and dates that are constant across its lines.
+  identify_by:
+  - order_number
+  relationships:
+  - name: order_number
+    roles:
+    - concept: OrderNumber
+    multiplicity: OneToOne
+    verbalizes:
+    - '{SalesOrder} is identified by {OrderNumber}'
+  - name: customer
+    roles:
+    - concept: Customer
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} is placed by {Customer}'
+  - name: territory
+    roles:
+    - concept: SalesTerritory
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} is attributed to {SalesTerritory}'
+  - name: currency
+    roles:
+    - concept: Currency
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} is priced in {Currency}'
+  - name: order_date
+    roles:
+    - concept: OrderDate
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} was placed on {OrderDate}'
+  - name: due_date
+    roles:
+    - concept: DueDate
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} is due on {DueDate}'
+  - name: ship_date
+    roles:
+    - concept: ShipDate
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} ships on {ShipDate}'
+  - name: order_year
+    roles:
+    - concept: CalendarYear
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} was placed in {CalendarYear}'
+  - name: order_month
+    roles:
+    - concept: MonthNumber
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrder} was placed in month {MonthNumber}'
+- concept: SalesOrderLine
+  type: EntityType
+  extends:
+  - Event
+  description: One product on one sales order, with quantity, price, cost, tax, freight and revenue.
+  identify_by:
+  - order
+  - line_number
+  relationships:
+  - name: order
+    roles:
+    - concept: SalesOrder
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} belongs to {SalesOrder}'
+  - name: line_number
+    roles:
+    - concept: OrderLineNumber
+    multiplicity: OneToOne
+    verbalizes:
+    - '{SalesOrderLine} is at position {OrderLineNumber}'
+  - name: product
+    roles:
+    - concept: Product
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} sells {Product}'
+  - name: promotion
+    roles:
+    - concept: Promotion
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} applies {Promotion}'
+  - name: revision
+    roles:
+    - concept: RevisionNumber
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has revision {RevisionNumber}'
+  - name: quantity
+    roles:
+    - concept: Quantity
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} orders {Quantity} units'
+  - name: unit_price
+    roles:
+    - concept: TransactionAmount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has unit price {TransactionAmount}'
+  - name: extended_amount
+    roles:
+    - concept: TransactionAmount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has extended amount {TransactionAmount}'
+  - name: discount_percent
+    roles:
+    - concept: DiscountPercent
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has discount {DiscountPercent}'
+  - name: discount_amount
+    roles:
+    - concept: TransactionAmount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has discount amount {TransactionAmount}'
+  - name: product_standard_cost
+    roles:
+    - concept: TransactionAmount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has unit cost {TransactionAmount}'
+  - name: total_product_cost
+    roles:
+    - concept: TransactionAmount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has total product cost {TransactionAmount}'
+  - name: sales_amount
+    roles:
+    - concept: TransactionAmount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has revenue {TransactionAmount}'
+  - name: tax_amount
+    roles:
+    - concept: TransactionAmount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has tax {TransactionAmount}'
+  - name: freight_amount
+    roles:
+    - concept: TransactionAmount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLine} has freight {TransactionAmount}'
+  - name: reason
+    roles:
+    - concept: SalesReason
+    verbalizes:
+    - '{SalesOrderLine} was purchased for {SalesReason}'
+    description: 'Many-to-many: a line can carry several reasons and a reason applies to many lines.'
+- concept: SalesOrderLineReason
+  type: EntityType
+  extends:
+  - Event
+  description: The association of one sales order line with one sales reason.
+  identify_by:
+  - line
+  - reason
+  relationships:
+  - name: line
+    roles:
+    - concept: SalesOrderLine
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLineReason} applies to {SalesOrderLine}'
+  - name: reason
+    roles:
+    - concept: SalesReason
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{SalesOrderLineReason} names {SalesReason}'
+- concept: SalesReason
+  type: EntityType
+  description: A reason why a customer bought a product.
+  identify_by:
+  - reason_key
+  relationships:
+  - name: reason_key
+    roles:
+    - concept: SalesReasonKey
+    multiplicity: OneToOne
+    verbalizes:
+    - '{SalesReason} is identified by {SalesReasonKey}'
+- concept: Promotion
+  type: EntityType
+  description: A promotion that can be applied to a sales order line.
+  identify_by:
+  - promotion_key
+  relationships:
+  - name: promotion_key
+    roles:
+    - concept: PromotionKey
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Promotion} is identified by {PromotionKey}'
+- concept: Currency
+  type: EntityType
+  description: A currency in which sales amounts are denominated.
+  identify_by:
+  - currency_key
+  relationships:
+  - name: currency_key
+    roles:
+    - concept: CurrencyKey
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Currency} is identified by {CurrencyKey}'
+- concept: InventorySnapshot
+  type: EntityType
+  extends:
+  - Event
+  description: The state of one product's inventory on one calendar day.
+  identify_by:
+  - product
+  - inventory_date
+  relationships:
+  - name: product
+    roles:
+    - concept: Product
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InventorySnapshot} concerns {Product}'
+  - name: inventory_date
+    roles:
+    - concept: InventoryDate
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InventorySnapshot} is taken on {InventoryDate}'
+  - name: date_key
+    roles:
+    - concept: DateKey
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InventorySnapshot} has encoded date {DateKey}'
+  - name: unit_cost
+    roles:
+    - concept: MonetaryAmount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InventorySnapshot} has unit cost {MonetaryAmount}'
+  - name: units_in
+    roles:
+    - concept: InventoryUnits
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InventorySnapshot} received {InventoryUnits} units'
+  - name: units_out
+    roles:
+    - concept: InventoryUnits
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InventorySnapshot} issued {InventoryUnits} units'
+  - name: units_balance
+    roles:
+    - concept: InventoryUnits
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InventorySnapshot} holds {InventoryUnits} units'
+  - name: units_movement
+    roles:
+    - concept: InventoryUnits
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{InventorySnapshot} moved {InventoryUnits} units net'

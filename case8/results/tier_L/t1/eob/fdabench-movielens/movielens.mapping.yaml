@@ -1,0 +1,160 @@
+version: 0.2.0.dev0
+name: movielens_mapping
+description: Binds the MovieLens datasets to the MovieLens ontology concepts and relationships.
+ontology_ref: {name: MovieLens, iri: ./movielens.ontology.yaml}
+semantic_model_ref: {name: movielens, iri: ./movielens.semantic_model.yaml}
+concept_mappings:
+  - concept: Movie
+    object_mappings:
+      - referent_mappings:
+          - relationship: movie_id
+            expression: movies.movieid
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: movie_id
+              expression: movies.movieid
+        children:
+          - relationship: release_era_band
+            object_mapping: {concept: ReleaseEraBand, expression: movies.year}
+          - relationship: runtime_band
+            object_mapping: {concept: RuntimeBand, expression: movies.runningtime}
+          - relationship: country
+            object_mapping: {concept: CountryName, expression: movies.country}
+          - relationship: is_english
+            object_mapping: {concept: EnglishFlag, expression: movies.isEnglish}
+      # Genre lives on the directing-credit rows but is a property of the movie.
+      - object_mapping:
+          referent_mappings:
+            - relationship: movie_id
+              expression: movies2directors.movieid
+        children:
+          - relationship: genre
+            object_mapping: {concept: GenreName, expression: movies2directors.genre}
+  - concept: User
+    object_mappings:
+      - referent_mappings:
+          - relationship: user_id
+            expression: users.userid
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: user_id
+              expression: users.userid
+        children:
+          - relationship: age_band
+            object_mapping: {concept: AgeBand, expression: users.age}
+          - relationship: gender
+            object_mapping: {concept: Gender, expression: users.u_gender}
+          - relationship: occupation
+            object_mapping: {concept: OccupationCode, expression: users.occupation}
+  - concept: Actor
+    object_mappings:
+      - referent_mappings:
+          - relationship: actor_id
+            expression: actors.actorid
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: actor_id
+              expression: actors.actorid
+        children:
+          - relationship: gender
+            object_mapping: {concept: Gender, expression: actors.a_gender}
+          - relationship: quality
+            object_mapping: {concept: QualityScore, expression: actors.a_quality}
+  - concept: Director
+    object_mappings:
+      - referent_mappings:
+          - relationship: director_id
+            expression: directors.directorid
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: director_id
+              expression: directors.directorid
+        children:
+          - relationship: quality
+            object_mapping: {concept: QualityScore, expression: directors.d_quality}
+          - relationship: revenue_band
+            object_mapping: {concept: RevenueBand, expression: directors.avg_revenue}
+  - concept: Rating
+    object_mappings:
+      - referent_mappings:
+          - relationship: user
+            referent_mappings:
+              - {relationship: user_id, expression: u2base.userid}
+          - relationship: movie
+            referent_mappings:
+              - {relationship: movie_id, expression: u2base.movieid}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: user
+              referent_mappings:
+                - {relationship: user_id, expression: u2base.userid}
+            - relationship: movie
+              referent_mappings:
+                - {relationship: movie_id, expression: u2base.movieid}
+        children:
+          - relationship: score
+            object_mapping: {concept: RatingScore, expression: u2base.rating}
+  - concept: CastCredit
+    object_mappings:
+      - referent_mappings:
+          - relationship: movie
+            referent_mappings:
+              - {relationship: movie_id, expression: movies2actors.movieid}
+          - relationship: actor
+            referent_mappings:
+              - {relationship: actor_id, expression: movies2actors.actorid}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: movie
+              referent_mappings:
+                - {relationship: movie_id, expression: movies2actors.movieid}
+            - relationship: actor
+              referent_mappings:
+                - {relationship: actor_id, expression: movies2actors.actorid}
+        children:
+          - relationship: billing_band
+            object_mapping: {concept: CastBillingBand, expression: movies2actors.cast_num}
+  - concept: DirectorCredit
+    object_mappings:
+      - referent_mappings:
+          - relationship: movie
+            referent_mappings:
+              - {relationship: movie_id, expression: movies2directors.movieid}
+          - relationship: director
+            referent_mappings:
+              - {relationship: director_id, expression: movies2directors.directorid}
+custom_extensions:
+  - vendor_name: EOB
+    data: |
+      {"eob_version": "0.2",
+       "provenance": {"method": "llm", "author": "lead"},
+       "annotations": [
+         {"target": "Movie.genre", "expression": "movies2directors.genre", "confidence": 0.95,
+          "nl_only": true,
+          "description": "Genre is constant per movie but is stored once per directing credit, so it must be de-duplicated by movie before it is used as a movie attribute.",
+          "note": "0 of 3,814 movies have more than one genre in the lake."},
+         {"target": "Movie.release_era_band", "confidence": 0.8, "nl_only": true,
+          "description": "year is an ordinal release-era code 1-4 with 4 the latest, not a calendar year; exact year cutpoints are unavailable."},
+         {"target": "Movie.runtime_band", "confidence": 0.8, "nl_only": true,
+          "description": "runningtime is an ordinal runtime code where 0 means unknown and 1-3 run from shortest to longest."},
+         {"target": "Actor.quality", "confidence": 0.8, "nl_only": true,
+          "description": "a_quality 1-5 tracks the mean audience rating of the actor's films; 0 marks actors with no rating evidence (including every actor who is never credited)."},
+         {"target": "Director.quality", "confidence": 0.75, "nl_only": true,
+          "description": "d_quality 1-5 tracks the mean audience rating of the director's films; 0 marks an unknown or unrated director."},
+         {"target": "Director.revenue_band", "confidence": 0.8, "nl_only": true,
+          "description": "avg_revenue 1-4 are equal-size revenue quartiles with 4 the highest; 0 means no or unknown revenue and is not part of the quartile split."},
+         {"target": "CastCredit.billing_band", "confidence": 0.65, "nl_only": true,
+          "description": "cast_num is a billing band rather than a unique rank: around five credits usually fall in band 1 and fifteen in band 2, while band 0 holds the top-billed slot and also absorbs casts with no billing order."},
+         {"target": "User.age_band", "confidence": 0.9, "nl_only": true,
+          "description": "Age codes are MovieLens buckets: 1 means under 18 and 56 means 56 or older, so the codes must not be read as exact ages."},
+         {"target": "User.occupation", "confidence": 0.4, "nl_only": true,
+          "description": "Occupation is recoded to five groups 1-5; the label meanings are not present in the lake, so the codes are only a categorical grouping."},
+         {"target": "Rating.score", "confidence": 0.95,
+          "note": "u2base.rating is stored as text digits 1-5 with no nulls; the semantic layer casts it to Integer before averaging."}
+       ]}

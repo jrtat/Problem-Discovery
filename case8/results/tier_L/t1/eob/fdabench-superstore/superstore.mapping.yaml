@@ -1,0 +1,121 @@
+version: 0.2.0.dev0
+name: superstore_mapping
+description: Bindings from the Superstore lake datasets to the Superstore ontology.
+ontology_ref: {name: Superstore, iri: ./superstore.ontology.yaml}
+semantic_model_ref: {name: superstore, iri: ./superstore.semantic_model.yaml}
+concept_mappings:
+  - concept: Customer
+    object_mappings:
+      - referent_mappings:
+          - {relationship: customer_id, expression: people.Customer ID}
+          - {relationship: region, expression: people.Region}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: customer_id, expression: people.Customer ID}
+            - {relationship: region, expression: people.Region}
+        children:
+          - relationship: name
+            object_mapping: {concept: CustomerName, expression: people.Customer Name}
+          - relationship: segment
+            object_mapping: {concept: SegmentName, expression: people.Segment}
+          - relationship: city
+            object_mapping: {concept: CityName, expression: people.City}
+          - relationship: state
+            object_mapping: {concept: StateName, expression: people.State}
+          - relationship: postal_code
+            object_mapping: {concept: PostalCode, expression: people.Postal Code}
+          - relationship: country
+            object_mapping: {concept: CountryName, expression: people.Country}
+
+  - concept: Product
+    object_mappings:
+      - referent_mappings:
+          - {relationship: product_id, expression: product.Product ID}
+          - {relationship: region, expression: product.Region}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: product_id, expression: product.Product ID}
+            - {relationship: region, expression: product.Region}
+        children:
+          - relationship: name
+            object_mapping: {concept: ProductName, expression: product.Product Name}
+          - relationship: category
+            object_mapping: {concept: CategoryName, expression: product.Category}
+          - relationship: subcategory
+            object_mapping: {concept: SubCategoryName, expression: product.Sub-Category}
+
+  - concept: Order
+    object_mappings:
+      - referent_mappings:
+          - {relationship: order_id, expression: superstore.Order ID}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: order_id, expression: superstore.Order ID}
+        children:
+          - relationship: order_date
+            object_mapping: {concept: OrderDate, expression: superstore.Order Date}
+          - relationship: ship_date
+            object_mapping: {concept: ShipDate, expression: superstore.Ship Date}
+          - relationship: ship_mode
+            object_mapping: {concept: ShipMode, expression: superstore.Ship Mode}
+          - relationship: customer
+            object_mapping:
+              concept: Customer
+              referent_mappings:
+                - {relationship: customer_id, expression: superstore.Customer ID}
+                - {relationship: region, expression: superstore.Region}
+          - relationship: region
+            object_mapping: {concept: RegionName, expression: superstore.Region}
+
+  - concept: OrderLine
+    object_mappings:
+      - referent_mappings:
+          - {relationship: line_id, expression: superstore.Row ID}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: line_id, expression: superstore.Row ID}
+        children:
+          - relationship: order
+            object_mapping:
+              concept: Order
+              referent_mappings:
+                - {relationship: order_id, expression: superstore.Order ID}
+          - relationship: product
+            object_mapping:
+              concept: Product
+              referent_mappings:
+                - {relationship: product_id, expression: superstore.Product ID}
+                - {relationship: region, expression: superstore.Region}
+          - relationship: quantity
+            object_mapping: {concept: Quantity, expression: superstore.Quantity}
+          - relationship: sales_amount
+            object_mapping: {concept: MoneyUSD, expression: superstore.Sales}
+          - relationship: discount
+            object_mapping: {concept: DiscountRate, expression: superstore.Discount}
+          - relationship: profit
+            object_mapping: {concept: MoneyUSD, expression: superstore.Profit}
+custom_extensions:
+  - vendor_name: EOB
+    data: |
+      {"eob_version": "0.2",
+       "provenance": {"method": "llm", "author": "lead"},
+       "annotations": [
+         {"target": "Customer", "confidence": 0.97,
+          "note": "people has 2,501 rows for 793 Customer IDs; Customer ID + Region is unique on all 2,501 rows. Joining facts on Customer ID alone yields 67,000 rows instead of 19,988, so region is part of the identifier. City/state/postal differ by region; name/segment do not."},
+         {"target": "Product", "confidence": 0.96,
+          "note": "product has 5,298 rows for 1,862 Product IDs; Product ID + Region is unique on all 5,298 rows. Joining facts on Product ID alone yields 63,260 rows instead of 19,988. Category and sub-category are invariant per ID, but 26 IDs have different names across regions, so region is part of the identifier and name is region-scoped."},
+         {"target": "Order", "confidence": 0.97,
+          "note": "Each of the 10,018 Order IDs maps to exactly one Customer ID, Region, Order Date, Ship Date and Ship Mode. The four-digit segment inside Order ID disagrees with the actual order year on 9,994 rows, so Order ID must not be parsed for dates."},
+         {"target": "OrderLine", "confidence": 0.98,
+          "note": "Row ID is unique on all 19,988 rows. Order ID repeats 1-14 times per order, and 16 (Order ID, Product ID) pairs are split across multiple lines, so neither Order ID nor (Order ID, Product ID) identifies a line."},
+         {"target": "OrderLine.discount", "confidence": 0.96,
+          "note": "Discount is stored as a fraction in [0, 0.8], not as percent points; 0.2 means 20% off. Rare 0.32 and 0.45 values are present."},
+         {"target": "Customer.postal_code", "confidence": 0.95,
+          "note": "Postal Code is an integer; 96 East-region values below 10000 lost their leading zero and should be rendered as five characters."},
+         {"target": "OrderLine.profit", "confidence": 0.95,
+          "note": "Profit is a signed USD line amount; 3,742 of 19,988 lines are negative, so it must not be constrained to non-negative values."}
+       ]}

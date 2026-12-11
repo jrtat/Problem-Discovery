@@ -1,0 +1,823 @@
+# Ontology layer: domain concepts, identifiers and conceptual relationships.
+# No physical table or column names appear here.
+version: 0.2.0.dev0
+name: Wildfire
+description: >-
+  Concepts for United States wildfire incidents, fire weather, suppression,
+  burned area, air quality, population, elections, administrative geography and
+  the observation stations and reporting areas used to measure them.
+ontology:
+  # ---------------------------------------------------------------------------
+  # Value types: typed values, including units and coded categories
+  # ---------------------------------------------------------------------------
+  - {concept: TextString, type: ValueType, extends: [String], description: Free text without a more specific semantic type.}
+  - {concept: DescriptionText, type: ValueType, extends: [String], description: Explanatory prose.}
+  - {concept: IncidentNumber, type: ValueType, extends: [String], description: ICS-209 incident identifier.}
+  - {concept: IncidentName, type: ValueType, extends: [String], description: Name assigned to a wildfire incident.}
+  - {concept: StateCode, type: ValueType, extends: [String], description: "Two-letter USPS state, district or territory code."}
+  - {concept: StateName, type: ValueType, extends: [String], description: "Full state, district or territory name."}
+  - {concept: CountyName, type: ValueType, extends: [String], description: County or county-equivalent name.}
+  - {concept: GaccCode, type: ValueType, extends: [String], description: NIFC geographic area coordination center abbreviation.}
+  - {concept: GaccName, type: ValueType, extends: [String], description: Official NIFC geographic area coordination center name.}
+  - {concept: GaccUnitId, type: ValueType, extends: [String], description: NIFC geographic area unit identifier.}
+  - {concept: PhoneNumber, type: ValueType, extends: [String], description: Telephone number.}
+  - {concept: NwsStationCode, type: ValueType, extends: [String], description: Six-character NWS/RAWS station code.}
+  - {concept: StationName, type: ValueType, extends: [String], description: Name of a weather station.}
+  - {concept: FireCauseCode, type: ValueType, extends: [String], description: Coded cause of wildfire ignition., requires: ["FireCauseCode IN ('H', 'L', 'N', 'O', 'U')"]}
+  - {concept: FireCauseCategory, type: ValueType, extends: [String], description: Broad wildfire cause category (human or lightning)., requires: ["FireCauseCategory IN ('human', 'lightning')"]}
+  - {concept: RegionName, type: ValueType, extends: [String], description: Name of a reporting or fire region.}
+  - {concept: SuppressionStrategy, type: ValueType, extends: [String], description: Label of a wildfire suppression strategy.}
+  - {concept: Geometry, type: ValueType, extends: [String], description: Opaque OGC geometry value (WKB or WKT form).}
+  - {concept: VariableName, type: ValueType, extends: [String], description: Name of a data-dictionary variable.}
+  - {concept: RegionCode, type: ValueType, extends: [Integer], description: Numeric code of a historical fire region., requires: ["RegionCode >= 1", "RegionCode <= 6"]}
+  - {concept: Year, type: ValueType, extends: [Integer], description: Calendar year., requires: ["Year >= 1900", "Year <= 2100"]}
+  - {concept: MonthNumber, type: ValueType, extends: [Integer], description: Calendar month number from 1 to 12., requires: ["MonthNumber >= 1", "MonthNumber <= 12"]}
+  - {concept: DayOfYear, type: ValueType, extends: [Integer], description: Day number within a calendar year., requires: ["DayOfYear >= 1", "DayOfYear <= 366"]}
+  - {concept: RecordId, type: ValueType, extends: [Integer], description: Surrogate record identifier.}
+  - {concept: RawsStationId, type: ValueType, extends: [Integer], description: Numeric RAWS station identifier.}
+  - {concept: WeatherObservationId, type: ValueType, extends: [Integer], description: Numeric weather-observation identifier.}
+  - {concept: PolygonCount, type: ValueType, extends: [Integer], description: Count of polygons or multipolygon parts.}
+  - {concept: StationRecordCount, type: ValueType, extends: [Integer], description: Count of station records sharing a code.}
+  - {concept: PopulationCount, type: ValueType, extends: [Integer], description: Number of people., requires: ["PopulationCount >= 0"]}
+  - {concept: FireCount, type: ValueType, extends: [Integer], description: Number of wildfires., requires: ["FireCount >= 0"]}
+  - {concept: VoteCount, type: ValueType, extends: [Integer], description: Number of votes., requires: ["VoteCount >= 0"]}
+  - {concept: StructureCount, type: ValueType, extends: [Integer], description: Number of buildings or structures., requires: ["StructureCount >= 0"]}
+  - {concept: PersonCount, type: ValueType, extends: [Integer], description: Number of people injured or killed., requires: ["PersonCount >= 0"]}
+  - {concept: HelicopterRequestCount, type: ValueType, extends: [Integer], description: Number of helicopter requests., requires: ["HelicopterRequestCount >= 0"]}
+  - {concept: DayCount, type: ValueType, extends: [Integer], description: Number of days., requires: ["DayCount >= 0"]}
+  - {concept: AqiIndex, type: ValueType, extends: [Integer], description: Air Quality Index value (unitless)., requires: ["AqiIndex >= 0"]}
+  - {concept: DurationDays, type: ValueType, extends: [Integer], description: Duration measured in days., requires: ["DurationDays >= 1"]}
+  - {concept: Indicator, type: ValueType, extends: [Integer], description: Binary or threshold indicator flag., requires: ["Indicator IN (0, 1)"]}
+  - {concept: CalendarDate, type: ValueType, extends: [Date], description: Calendar date without a time of day.}
+  - {concept: ObservationTimestamp, type: ValueType, extends: [DateTime], description: Date and time of a weather observation.}
+  - {concept: Acres, type: ValueType, extends: [Decimal], description: Area measured in acres., requires: ["Acres >= 0"]}
+  - {concept: Hectares, type: ValueType, extends: [Decimal], description: Area measured in hectares., requires: ["Hectares >= 0"]}
+  - {concept: MoneyUSD, type: ValueType, extends: [Decimal], description: Monetary amount in US dollars.}
+  - {concept: Percent, type: ValueType, extends: [Decimal], description: A proportion expressed in percent., requires: ["Percent >= 0", "Percent <= 100"]}
+  - {concept: MilesPerHour, type: ValueType, extends: [Decimal], description: Speed measured in miles per hour.}
+  - {concept: Inches, type: ValueType, extends: [Decimal], description: Length or precipitation measured in inches.}
+  - {concept: DegreesFahrenheit, type: ValueType, extends: [Decimal], description: Temperature measured in degrees Fahrenheit.}
+  - {concept: Degrees, type: ValueType, extends: [Decimal], description: "Angle in degrees, used for wind direction."}
+  - {concept: Volts, type: ValueType, extends: [Decimal], description: Electrical potential in volts.}
+  - {concept: WattsPerSquareMeter, type: ValueType, extends: [Decimal], description: Irradiance in watts per square meter.}
+  - {concept: Feet, type: ValueType, extends: [Decimal], description: Elevation measured in feet.}
+  - {concept: ErcIndex, type: ValueType, extends: [Decimal], description: Energy Release Component in BTU per square foot.}
+  - {concept: LatitudeDegrees, type: ValueType, extends: [Decimal], description: Latitude in decimal degrees., requires: ["LatitudeDegrees >= -90", "LatitudeDegrees <= 90"]}
+  - {concept: LongitudeDegrees, type: ValueType, extends: [Decimal], description: Longitude in decimal degrees., requires: ["LongitudeDegrees >= -180", "LongitudeDegrees <= 180"]}
+
+  # ---------------------------------------------------------------------------
+  # Base event concept
+  # ---------------------------------------------------------------------------
+  - concept: Event
+    type: EntityType
+    description: Abstract root for events in this ontology.
+
+  # ---------------------------------------------------------------------------
+  # Wildfire incident
+  # ---------------------------------------------------------------------------
+  - concept: WildfireIncident
+    type: EntityType
+    extends: [Event]
+    description: >-
+      A single wildfire discovery-to-control episode for which an ICS-209 report
+      exists, including its cause, location, weather, suppression strategy, size,
+      structures threatened and casualties.
+    identify_by: [incident_number, start_date]
+    relationships:
+      - name: incident_number
+        roles: [{concept: IncidentNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} has incident number {IncidentNumber}']
+      - name: name
+        roles: [{concept: IncidentName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} is named {IncidentName}']
+      - name: start_date
+        roles: [{concept: CalendarDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} was discovered on {CalendarDate}']
+      - name: controlled_date
+        roles: [{concept: CalendarDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} was controlled on {CalendarDate}']
+      - name: start_year
+        roles: [{concept: Year}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} was discovered in {Year}']
+      - name: control_year
+        roles: [{concept: Year}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} was controlled in {Year}']
+      - name: start_day_of_year
+        roles: [{concept: DayOfYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} started on day {DayOfYear} of the year']
+      - name: control_day_of_year
+        roles: [{concept: DayOfYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} was controlled on day {DayOfYear} of the year']
+      - name: duration
+        roles: [{concept: DurationDays}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} lasted {DurationDays}']
+      - name: cause
+        roles: [{concept: FireCauseCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} has cause {FireCauseCode}']
+      - name: region
+        roles: [{concept: FireRegion}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} occurred in {FireRegion}']
+      - name: region_code
+        roles: [{concept: RegionCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} has fire-region code {RegionCode}']
+      - name: state
+        roles: [{concept: State}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} occurred in {State}']
+      - name: weather_station
+        roles: [{concept: WeatherStation}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} was verified by {WeatherStation}']
+      - name: avrh_mean
+        roles: [{concept: Percent}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} had mean relative humidity {Percent}']
+      - name: wind_med
+        roles: [{concept: MilesPerHour}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} had median wind {MilesPerHour}']
+      - name: erc_med
+        roles: [{concept: ErcIndex}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} had median energy release component {ErcIndex}']
+      - name: rain_sum
+        roles: [{concept: Inches}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} had precipitation {Inches}']
+      - name: hec
+        roles: [{concept: Hectares}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} burned {Hectares}']
+      - name: latitude
+        roles: [{concept: LatitudeDegrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} is at latitude {LatitudeDegrees}']
+      - name: longitude
+        roles: [{concept: LongitudeDegrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} is at longitude {LongitudeDegrees}']
+      - name: prim_threatened_aggregate
+        roles: [{concept: StructureCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} threatened {StructureCount} primary residences']
+      - name: comm_threatened_aggregate
+        roles: [{concept: StructureCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} threatened {StructureCount} commercial buildings']
+      - name: outb_threatened_aggregate
+        roles: [{concept: StructureCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} threatened {StructureCount} other buildings']
+      - name: injuries_to_date_last
+        roles: [{concept: PersonCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} injured {PersonCount}']
+      - name: fatalities_last
+        roles: [{concept: PersonCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} killed {PersonCount}']
+      - name: dominant_strategy_25
+        roles: [{concept: SuppressionStrategy}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} had 25-percent-threshold strategy {SuppressionStrategy}']
+      - name: dominant_strategy_50
+        roles: [{concept: SuppressionStrategy}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} had 50-percent-threshold strategy {SuppressionStrategy}']
+      - name: dominant_strategy_75
+        roles: [{concept: SuppressionStrategy}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} had 75-percent-threshold strategy {SuppressionStrategy}']
+      - name: subdominant_strategy
+        roles: [{concept: SuppressionStrategy}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} had sub-dominant strategy {SuppressionStrategy}']
+      - name: gt_100
+        roles: [{concept: Indicator}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} has size-greater-than-100-acres indicator {Indicator}']
+      - name: dom_strat_ind_25
+        roles: [{concept: Indicator}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} has 25-percent strategy indicator {Indicator}']
+      - name: dom_strat_ind_50
+        roles: [{concept: Indicator}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} has 50-percent strategy indicator {Indicator}']
+      - name: dom_strat_ind_75
+        roles: [{concept: Indicator}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} has 75-percent strategy indicator {Indicator}']
+      - name: cause_ind
+        roles: [{concept: Indicator}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} has human-caused indicator {Indicator}']
+      - name: total_fire_region
+        roles: [{concept: FireCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} belongs to a region-year with {FireCount} fires']
+      - name: total_fire_west
+        roles: [{concept: FireCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WildfireIncident} belongs to a western fire year with {FireCount} fires']
+
+  # ---------------------------------------------------------------------------
+  # Geography
+  # ---------------------------------------------------------------------------
+  - concept: State
+    type: EntityType
+    description: A US state, district or territory with a USPS code.
+    identify_by: [code]
+    relationships:
+      - name: code
+        roles: [{concept: StateCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{State} has code {StateCode}']
+      - name: name
+        roles: [{concept: StateName}]
+        multiplicity: OneToOne
+        verbalizes: ['{State} is named {StateName}']
+
+  - concept: County
+    type: EntityType
+    description: >-
+      A county or county-equivalent administrative unit, identified within its
+      state by name.
+    identify_by: [state, name]
+    relationships:
+      - name: state
+        roles: [{concept: State}]
+        multiplicity: ManyToOne
+        verbalizes: ['{County} is in {State}']
+      - name: name
+        roles: [{concept: CountyName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{County} is named {CountyName}']
+      - name: boundary
+        roles: [{concept: Geometry}]
+        verbalizes: ['{County} has boundary {Geometry}']
+
+  - concept: GeographicArea
+    type: EntityType
+    description: >-
+      A NIFC geographic area coordination center (GACC), the reporting geography
+      used for national fire summaries after 2000.
+    identify_by: [code]
+    relationships:
+      - name: code
+        roles: [{concept: GaccCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{GeographicArea} has code {GaccCode}']
+      - name: name
+        roles: [{concept: GaccName}]
+        multiplicity: OneToOne
+        verbalizes: ['{GeographicArea} is named {GaccName}']
+      - name: unit_id
+        roles: [{concept: GaccUnitId}]
+        multiplicity: OneToOne
+        verbalizes: ['{GeographicArea} has unit id {GaccUnitId}']
+      - name: location
+        roles: [{concept: TextString}]
+        multiplicity: ManyToOne
+        verbalizes: ['{GeographicArea} is located at {TextString}']
+      - name: phone
+        roles: [{concept: PhoneNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{GeographicArea} can be reached at {PhoneNumber}']
+      - name: polygon_count
+        roles: [{concept: PolygonCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{GeographicArea} is drawn with {PolygonCount} polygon parts']
+      - name: boundary
+        roles: [{concept: Geometry}]
+        verbalizes: ['{GeographicArea} has boundary {Geometry}']
+
+  - concept: FireRegion
+    type: EntityType
+    description: >-
+      One of the six coarse historical fire regions used by the NOAA ICS-209
+      incident data; distinct from the ten NIFC GACCs.
+    identify_by: [code]
+    relationships:
+      - name: code
+        roles: [{concept: RegionCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{FireRegion} has code {RegionCode}']
+      - name: name
+        roles: [{concept: RegionName}]
+        multiplicity: OneToOne
+        verbalizes: ['{FireRegion} is named {RegionName}']
+
+  # ---------------------------------------------------------------------------
+  # Weather stations
+  # ---------------------------------------------------------------------------
+  - concept: WeatherStation
+    type: EntityType
+    description: A RAWS weather station identified by its six-character NWS station code.
+    identify_by: [nws_code]
+    relationships:
+      - name: nws_code
+        roles: [{concept: NwsStationCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{WeatherStation} has NWS code {NwsStationCode}']
+      - name: station_name
+        roles: [{concept: StationName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WeatherStation} is named {StationName}']
+      - name: station_record_count
+        roles: [{concept: StationRecordCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WeatherStation} has {StationRecordCount} station records']
+      - name: state
+        roles: [{concept: State}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WeatherStation} is in {State}']
+      - name: latitude
+        roles: [{concept: LatitudeDegrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WeatherStation} is at latitude {LatitudeDegrees}']
+      - name: longitude
+        roles: [{concept: LongitudeDegrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WeatherStation} is at longitude {LongitudeDegrees}']
+
+  - concept: RawsStationRecord
+    type: EntityType
+    description: >-
+      A single RAWS station record with its site metadata, status and latest
+      parsed weather observation.
+    identify_by: [record_id]
+    relationships:
+      - name: record_id
+        roles: [{concept: RecordId}]
+        multiplicity: OneToOne
+        verbalizes: ['{RawsStationRecord} has record id {RecordId}']
+      - name: station_name
+        roles: [{concept: StationName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} is named {StationName}']
+      - name: station_id
+        roles: [{concept: RawsStationId}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has station id {RawsStationId}']
+      - name: nws_code
+        roles: [{concept: NwsStationCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has NWS code {NwsStationCode}']
+      - name: weather_station
+        roles: [{concept: WeatherStation}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} belongs to {WeatherStation}']
+      - name: state
+        roles: [{concept: State}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} is in {State}']
+      - name: county_name
+        roles: [{concept: CountyName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} is in {CountyName}']
+      - name: elevation
+        roles: [{concept: Feet}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} is at elevation {Feet}']
+      - name: latitude
+        roles: [{concept: LatitudeDegrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} is at latitude {LatitudeDegrees}']
+      - name: longitude
+        roles: [{concept: LongitudeDegrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} is at longitude {LongitudeDegrees}']
+      - name: observation_time
+        roles: [{concept: ObservationTimestamp}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} was observed at {ObservationTimestamp}']
+      - name: site_description
+        roles: [{concept: DescriptionText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has site description {DescriptionText}']
+      - name: agency
+        roles: [{concept: TextString}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} is operated by {TextString}']
+      - name: admin_region
+        roles: [{concept: TextString}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has administrative region {TextString}']
+      - name: unit
+        roles: [{concept: TextString}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} belongs to unit {TextString}']
+      - name: sub_unit
+        roles: [{concept: TextString}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} belongs to sub-unit {TextString}']
+      - name: status
+        roles: [{concept: TextString}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has status {TextString}']
+      - name: wx_id
+        roles: [{concept: WeatherObservationId}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has observation id {WeatherObservationId}']
+      - name: rain_accumulation
+        roles: [{concept: Inches}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has rain accumulation {Inches}']
+      - name: wind_speed
+        roles: [{concept: MilesPerHour}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has wind speed {MilesPerHour}']
+      - name: wind_direction
+        roles: [{concept: Degrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has wind direction {Degrees}']
+      - name: air_temperature
+        roles: [{concept: DegreesFahrenheit}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has air temperature {DegreesFahrenheit}']
+      - name: fuel_temperature
+        roles: [{concept: DegreesFahrenheit}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has fuel temperature {DegreesFahrenheit}']
+      - name: relative_humidity
+        roles: [{concept: Percent}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has relative humidity {Percent}']
+      - name: battery_voltage
+        roles: [{concept: Volts}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has battery voltage {Volts}']
+      - name: fuel_moisture
+        roles: [{concept: Percent}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has fuel moisture {Percent}']
+      - name: peak_wind_direction
+        roles: [{concept: Degrees}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has peak wind direction {Degrees}']
+      - name: peak_wind_speed
+        roles: [{concept: MilesPerHour}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has peak wind speed {MilesPerHour}']
+      - name: solar_radiation
+        roles: [{concept: WattsPerSquareMeter}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RawsStationRecord} has solar radiation {WattsPerSquareMeter}']
+
+  # ---------------------------------------------------------------------------
+  # National and monthly wildfire statistics
+  # ---------------------------------------------------------------------------
+  - concept: NationalWildfireYear
+    type: EntityType
+    description: National wildfire totals for one calendar year.
+    identify_by: [year]
+    relationships:
+      - name: year
+        roles: [{concept: Year}]
+        multiplicity: OneToOne
+        verbalizes: ['{NationalWildfireYear} is year {Year}']
+      - name: fires
+        roles: [{concept: FireCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{NationalWildfireYear} had {FireCount} fires']
+      - name: acres
+        roles: [{concept: Acres}]
+        multiplicity: ManyToOne
+        verbalizes: ['{NationalWildfireYear} burned {Acres}']
+
+  - concept: SuppressionCostYear
+    type: EntityType
+    description: National federal wildfire suppression expenditure for one year.
+    identify_by: [year]
+    relationships:
+      - name: year
+        roles: [{concept: Year}]
+        multiplicity: OneToOne
+        verbalizes: ['{SuppressionCostYear} is year {Year}']
+      - name: fires
+        roles: [{concept: FireCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SuppressionCostYear} had {FireCount} fires']
+      - name: acres
+        roles: [{concept: Acres}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SuppressionCostYear} burned {Acres}']
+      - name: forest_service_cost
+        roles: [{concept: MoneyUSD}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SuppressionCostYear} cost the Forest Service {MoneyUSD}']
+      - name: doi_cost
+        roles: [{concept: MoneyUSD}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SuppressionCostYear} cost DOI agencies {MoneyUSD}']
+      - name: total_cost
+        roles: [{concept: MoneyUSD}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SuppressionCostYear} cost {MoneyUSD} in total']
+      - name: national_year
+        roles: [{concept: NationalWildfireYear}]
+        multiplicity: OneToOne
+        verbalizes: ['{SuppressionCostYear} is the cost year of {NationalWildfireYear}']
+
+  - concept: MonthlyWildfireStat
+    type: EntityType
+    description: National wildfire activity for one calendar month.
+    identify_by: [year, month]
+    relationships:
+      - name: year
+        roles: [{concept: Year}]
+        multiplicity: ManyToOne
+        verbalizes: ['{MonthlyWildfireStat} is in {Year}']
+      - name: month
+        roles: [{concept: MonthNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{MonthlyWildfireStat} is in month {MonthNumber}']
+      - name: acres_burned
+        roles: [{concept: Acres}]
+        multiplicity: ManyToOne
+        verbalizes: ['{MonthlyWildfireStat} burned {Acres}']
+      - name: number_of_fires
+        roles: [{concept: FireCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{MonthlyWildfireStat} had {FireCount} fires']
+      - name: acres_per_fire
+        roles: [{concept: Acres}]
+        multiplicity: ManyToOne
+        verbalizes: ['{MonthlyWildfireStat} averaged {Acres} per fire']
+      - name: national_year
+        roles: [{concept: NationalWildfireYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{MonthlyWildfireStat} belongs to {NationalWildfireYear}']
+
+  # ---------------------------------------------------------------------------
+  # State-level statistics
+  # ---------------------------------------------------------------------------
+  - concept: StateWildfireYear
+    type: EntityType
+    description: Wildfire totals for one state and one year.
+    identify_by: [state, year]
+    relationships:
+      - name: state
+        roles: [{concept: State}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StateWildfireYear} is for {State}']
+      - name: year
+        roles: [{concept: Year}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StateWildfireYear} is for {Year}']
+      - name: fires
+        roles: [{concept: FireCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StateWildfireYear} had {FireCount} fires']
+      - name: acres
+        roles: [{concept: Acres}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StateWildfireYear} burned {Acres}']
+      - name: population
+        roles: [{concept: PopulationCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StateWildfireYear} has population {PopulationCount}']
+      - name: population_estimate
+        roles: [{concept: StatePopulationEstimate}]
+        multiplicity: OneToOne
+        verbalizes: ['{StateWildfireYear} uses {StatePopulationEstimate}']
+      - name: national_year
+        roles: [{concept: NationalWildfireYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StateWildfireYear} belongs to {NationalWildfireYear}']
+
+  - concept: StatePopulationEstimate
+    type: EntityType
+    description: Census resident-population estimate for one state and year.
+    identify_by: [state, year]
+    relationships:
+      - name: state
+        roles: [{concept: State}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StatePopulationEstimate} is for {State}']
+      - name: year
+        roles: [{concept: Year}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StatePopulationEstimate} is for {Year}']
+      - name: population
+        roles: [{concept: PopulationCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StatePopulationEstimate} is {PopulationCount} people']
+
+  - concept: StateElectionResult
+    type: EntityType
+    description: Presidential popular-vote result for one state in one election year.
+    identify_by: [state, year]
+    relationships:
+      - name: state
+        roles: [{concept: State}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StateElectionResult} is for {State}']
+      - name: year
+        roles: [{concept: Year}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StateElectionResult} is from {Year}']
+      - name: dem_votes
+        roles: [{concept: VoteCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StateElectionResult} gave the Democratic candidate {VoteCount}']
+      - name: rep_votes
+        roles: [{concept: VoteCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StateElectionResult} gave the Republican candidate {VoteCount}']
+      - name: percent_democrat
+        roles: [{concept: Percent}]
+        multiplicity: ManyToOne
+        verbalizes: ['{StateElectionResult} was {Percent} Democratic']
+
+  # ---------------------------------------------------------------------------
+  # County air quality
+  # ---------------------------------------------------------------------------
+  - concept: CountyAirQualityYear
+    type: EntityType
+    description: Annual air-quality summary for one county and year.
+    identify_by: [county, year]
+    relationships:
+      - name: county
+        roles: [{concept: County}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} is for {County}']
+      - name: state
+        roles: [{concept: State}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} is in {State}']
+      - name: year
+        roles: [{concept: Year}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} is for {Year}']
+      - name: days_with_aqi
+        roles: [{concept: DayCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} has {DayCount} days with AQI data']
+      - name: good_days
+        roles: [{concept: DayCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} has {DayCount} good days']
+      - name: moderate_days
+        roles: [{concept: DayCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} has {DayCount} moderate days']
+      - name: unhealthy_sensitive_days
+        roles: [{concept: DayCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} has {DayCount} unhealthy-for-sensitive-groups days']
+      - name: unhealthy_days
+        roles: [{concept: DayCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} has {DayCount} unhealthy days']
+      - name: very_unhealthy_days
+        roles: [{concept: DayCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} has {DayCount} very unhealthy days']
+      - name: hazardous_days
+        roles: [{concept: DayCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} has {DayCount} hazardous days']
+      - name: max_aqi
+        roles: [{concept: AqiIndex}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} reached AQI {AqiIndex}']
+      - name: p90_aqi
+        roles: [{concept: AqiIndex}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} had 90th-percentile AQI {AqiIndex}']
+      - name: median_aqi
+        roles: [{concept: AqiIndex}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} had median AQI {AqiIndex}']
+      - name: days_co
+        roles: [{concept: DayCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} had {DayCount} CO days']
+      - name: days_no2
+        roles: [{concept: DayCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} had {DayCount} NO2 days']
+      - name: days_ozone
+        roles: [{concept: DayCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} had {DayCount} ozone days']
+      - name: days_pm25
+        roles: [{concept: DayCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} had {DayCount} PM2.5 days']
+      - name: days_pm10
+        roles: [{concept: DayCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountyAirQualityYear} had {DayCount} PM10 days']
+
+  # ---------------------------------------------------------------------------
+  # Geographic-area cause statistics
+  # ---------------------------------------------------------------------------
+  - concept: AreaWildfireCount
+    type: EntityType
+    description: Number of wildfires of one cause in one NIFC geographic area and year.
+    identify_by: [area, year, cause]
+    relationships:
+      - name: area
+        roles: [{concept: GeographicArea}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AreaWildfireCount} is for {GeographicArea}']
+      - name: year
+        roles: [{concept: Year}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AreaWildfireCount} is for {Year}']
+      - name: cause
+        roles: [{concept: FireCauseCategory}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AreaWildfireCount} has cause {FireCauseCategory}']
+      - name: fires
+        roles: [{concept: FireCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AreaWildfireCount} counts {FireCount} fires']
+      - name: national_year
+        roles: [{concept: NationalWildfireYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AreaWildfireCount} belongs to {NationalWildfireYear}']
+      - name: acres_burned
+        roles: [{concept: AreaAcresBurned}]
+        multiplicity: OneToOne
+        verbalizes: ['{AreaWildfireCount} is paired with {AreaAcresBurned}']
+
+  - concept: AreaAcresBurned
+    type: EntityType
+    description: Acres burned by wildfires of one cause in one NIFC geographic area and year.
+    identify_by: [area, year, cause]
+    relationships:
+      - name: area
+        roles: [{concept: GeographicArea}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AreaAcresBurned} is for {GeographicArea}']
+      - name: year
+        roles: [{concept: Year}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AreaAcresBurned} is for {Year}']
+      - name: cause
+        roles: [{concept: FireCauseCategory}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AreaAcresBurned} has cause {FireCauseCategory}']
+      - name: acres
+        roles: [{concept: Acres}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AreaAcresBurned} burned {Acres}']
+      - name: national_year
+        roles: [{concept: NationalWildfireYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{AreaAcresBurned} belongs to {NationalWildfireYear}']
+
+  - concept: HelicopterRequestStat
+    type: EntityType
+    description: Helicopter request total reported for one region.
+    identify_by: [region_label]
+    relationships:
+      - name: area
+        roles: [{concept: GeographicArea}]
+        multiplicity: ManyToOne
+        verbalizes: ['{HelicopterRequestStat} is for {GeographicArea}']
+      - name: region_label
+        roles: [{concept: RegionName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{HelicopterRequestStat} is labeled {RegionName}']
+      - name: requests
+        roles: [{concept: HelicopterRequestCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{HelicopterRequestStat} counts {HelicopterRequestCount} requests']
+
+  # ---------------------------------------------------------------------------
+  # Data dictionary
+  # ---------------------------------------------------------------------------
+  - concept: VariableDefinition
+    type: EntityType
+    description: Definition and unit notes for one variable in a source table.
+    identify_by: [variable_name]
+    relationships:
+      - name: variable_name
+        roles: [{concept: VariableName}]
+        multiplicity: OneToOne
+        verbalizes: ['{VariableDefinition} describes {VariableName}']
+      - name: young_description
+        roles: [{concept: DescriptionText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{VariableDefinition} has published description {DescriptionText}']
+      - name: alternative_description
+        roles: [{concept: DescriptionText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{VariableDefinition} has alternative description {DescriptionText}']

@@ -1,0 +1,297 @@
+version: 0.2.0.dev0
+name: environment_mapping
+description: Binds the environment semantic model to the BeachWaterQuality ontology.
+ontology_ref: {name: BeachWaterQuality, iri: ./environment.ontology.yaml}
+semantic_model_ref: {name: environment, iri: ./environment.semantic_model.yaml}
+concept_mappings:
+  - concept: County
+    object_mappings:
+      - referent_mappings:
+          - {relationship: name, expression: water_body_testing.CountyName}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: name, expression: water_body_testing.CountyName}
+        children:
+          - relationship: code
+            object_mapping: {concept: CountyCode, expression: water_body_testing.CountyCode}
+
+  - concept: Community
+    object_mappings:
+      - referent_mappings:
+          - {relationship: name, expression: water_body_testing.Community}
+      - referent_mappings:
+          - {relationship: name, expression: environmental_justice_populations.Municipality}
+      - referent_mappings:
+          - {relationship: name, expression: monthly_precipitation.Community}
+      - referent_mappings:
+          - {relationship: name, expression: beach_type_community.Community}
+      - referent_mappings:
+          - {relationship: name, expression: beach_datasheet_samples.Community}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: name, expression: water_body_testing.Community}
+        children:
+          - relationship: code
+            object_mapping: {concept: CommunityCode, expression: water_body_testing.CommunityCode}
+          - relationship: county
+            object_mapping:
+              concept: County
+              referent_mappings:
+                - {relationship: name, expression: water_body_testing.CountyName}
+
+  - concept: HarborBeach
+    object_mappings:
+      - referent_mappings:
+          - {relationship: name, expression: boston_harbor_beaches.BeachName}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: name, expression: beach_datasheet_samples.HarborBeachName}
+        children:
+          - relationship: community
+            object_mapping:
+              concept: Community
+              referent_mappings:
+                - {relationship: name, expression: beach_datasheet_samples.Community}
+
+  - concept: Beach
+    object_mappings:
+      - referent_mappings:
+          - relationship: community
+            referent_mappings:
+              - {relationship: name, expression: water_body_testing.Community}
+          - {relationship: name, expression: water_body_testing.BeachName}
+      - referent_mappings:
+          - relationship: community
+            referent_mappings:
+              - {relationship: name, expression: beach_datasheet_samples.Community}
+          - {relationship: name, expression: beach_datasheet_samples.BeachKey}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: community
+              referent_mappings:
+                - {relationship: name, expression: water_body_testing.Community}
+            - {relationship: name, expression: water_body_testing.BeachName}
+        children:
+          - relationship: beach_type
+            object_mapping: {concept: BeachTypeName, expression: water_body_testing.BeachType}
+      - object_mapping:
+          referent_mappings:
+            - relationship: community
+              referent_mappings:
+                - {relationship: name, expression: beach_datasheet_samples.Community}
+            - {relationship: name, expression: beach_datasheet_samples.BeachKey}
+        children:
+          - relationship: site_label
+            object_mapping: {concept: SiteLabel, expression: beach_datasheet_samples.SiteName}
+          - relationship: harbor_beach
+            object_mapping:
+              concept: HarborBeach
+              referent_mappings:
+                - {relationship: name, expression: beach_datasheet_samples.HarborBeachName}
+
+  - concept: MonthlyPrecipitation
+    object_mappings:
+      - referent_mappings:
+          - relationship: community
+            referent_mappings:
+              - {relationship: name, expression: monthly_precipitation.Community}
+          - {relationship: year, expression: monthly_precipitation.Year}
+          - {relationship: month, expression: monthly_precipitation.Month}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: community
+              referent_mappings:
+                - {relationship: name, expression: monthly_precipitation.Community}
+            - {relationship: year, expression: monthly_precipitation.Year}
+            - {relationship: month, expression: monthly_precipitation.Month}
+        children:
+          - relationship: rainfall
+            object_mapping: {concept: PrecipitationInches, expression: monthly_precipitation.RainfallInches}
+          - relationship: annual_rainfall
+            object_mapping: {concept: AnnualPrecipitationInches, expression: monthly_precipitation.AnnualRainfallInches}
+
+  - concept: EnvironmentalJusticeProfile
+    object_mappings:
+      - referent_mappings:
+          - relationship: municipality
+            referent_mappings:
+              - {relationship: name, expression: environmental_justice_populations.Municipality}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: municipality
+              referent_mappings:
+                - {relationship: name, expression: environmental_justice_populations.Municipality}
+        children:
+          - relationship: criterion
+            object_mapping: {concept: EJCriterionCode, expression: environmental_justice_populations.EJCriterion}
+          - relationship: ej_block_groups
+            object_mapping: {concept: BlockGroupCount, expression: environmental_justice_populations.EJBlockGroups}
+          - relationship: total_block_groups
+            object_mapping: {concept: BlockGroupCount, expression: environmental_justice_populations.TotalBlockGroups}
+          - relationship: percent_ej_block_groups
+            object_mapping: {concept: Percentage, expression: environmental_justice_populations.PercentEJBlockGroups}
+          - relationship: ej_population
+            object_mapping: {concept: PopulationCount, expression: environmental_justice_populations.EJPopulation}
+          - relationship: total_population
+            object_mapping: {concept: PopulationCount, expression: environmental_justice_populations.TotalPopulation}
+          - relationship: percent_ej_population
+            object_mapping: {concept: Percentage, expression: environmental_justice_populations.PercentEJPopulation}
+
+  - concept: CommunityBeachType
+    object_mappings:
+      - referent_mappings:
+          - relationship: community
+            referent_mappings:
+              - {relationship: name, expression: beach_type_community.Community}
+          - {relationship: beach_type, expression: beach_type_community.BeachType}
+
+  - concept: WaterSample
+    object_mappings:
+      - referent_mappings:
+          - {relationship: sample_id, expression: water_body_testing.SampleKey}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: sample_id, expression: water_body_testing.SampleKey}
+        children:
+          - relationship: site
+            object_mapping:
+              concept: Beach
+              referent_mappings:
+                - relationship: community
+                  referent_mappings:
+                    - {relationship: name, expression: water_body_testing.Community}
+                - {relationship: name, expression: water_body_testing.BeachName}
+          - relationship: sampled_on
+            object_mapping: {concept: SampleDate, expression: water_body_testing.SampleDate}
+          - relationship: organism
+            object_mapping: {concept: OrganismName, expression: water_body_testing.Organism}
+          - relationship: violation
+            object_mapping: {concept: ViolationStatus, expression: water_body_testing.Violation}
+          - relationship: precipitation
+            object_mapping:
+              concept: MonthlyPrecipitation
+              referent_mappings:
+                - relationship: community
+                  referent_mappings:
+                    - {relationship: name, expression: water_body_testing.Community}
+                - {relationship: year, expression: water_body_testing.Year}
+                - {relationship: month, expression: water_body_testing.Month}
+          - relationship: datasheet_sample
+            object_mapping:
+              concept: DatasheetSample
+              referent_mappings:
+                - relationship: site
+                  referent_mappings:
+                    - relationship: community
+                      referent_mappings:
+                        - {relationship: name, expression: water_body_testing.Community}
+                    - {relationship: name, expression: water_body_testing.BeachName}
+                - {relationship: sampled_on, expression: water_body_testing.SampleDate}
+
+  - concept: DatasheetSample
+    object_mappings:
+      - referent_mappings:
+          - relationship: site
+            referent_mappings:
+              - relationship: community
+                referent_mappings:
+                  - {relationship: name, expression: beach_datasheet_samples.Community}
+              - {relationship: name, expression: beach_datasheet_samples.BeachKey}
+          - {relationship: sampled_on, expression: beach_datasheet_samples.SampleDate}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: site
+              referent_mappings:
+                - relationship: community
+                  referent_mappings:
+                    - {relationship: name, expression: beach_datasheet_samples.Community}
+                - {relationship: name, expression: beach_datasheet_samples.BeachKey}
+            - {relationship: sampled_on, expression: beach_datasheet_samples.SampleDate}
+        children:
+          - relationship: harbor_beach
+            object_mapping:
+              concept: HarborBeach
+              referent_mappings:
+                - {relationship: name, expression: beach_datasheet_samples.HarborBeachName}
+          - relationship: qualifier
+            object_mapping: {concept: MeasurementQualifier, expression: beach_datasheet_samples.Qualifier}
+          - relationship: enterococcus
+            object_mapping: {concept: EnterococciLevel, expression: beach_datasheet_samples.Enterococcus}
+          - relationship: rain_1day
+            object_mapping: {concept: RainAmountInches, expression: beach_datasheet_samples.Rain1Day}
+          - relationship: rain_2day
+            object_mapping: {concept: RainAmountInches, expression: beach_datasheet_samples.Rain2Day}
+          - relationship: rain_3day
+            object_mapping: {concept: RainAmountInches, expression: beach_datasheet_samples.Rain3Day}
+
+custom_extensions:
+  - vendor_name: EOB
+    data: |
+      {"eob_version": "0.2",
+       "provenance": {"method": "llm", "author": "lead"},
+       "conditional_mappings": [
+         {"target": "WaterSample.enterococci_level",
+          "when": "water_body_testing.Organism = 'Enterococci'",
+          "roles": {"WaterSample": "water_body_testing.SampleKey",
+                    "EnterococciLevel": "water_body_testing.IndicatorLevel"},
+          "description": "Indicator Level is an enterococci concentration when Organism is Enterococci."},
+         {"target": "WaterSample.ecoli_level",
+          "when": "water_body_testing.Organism = 'E. Coli'",
+          "roles": {"WaterSample": "water_body_testing.SampleKey",
+                    "EcoliLevel": "water_body_testing.IndicatorLevel"},
+          "description": "Indicator Level is an E. coli concentration when Organism is E. Coli."}
+       ],
+       "annotations": [
+         {"target": "Community", "confidence": 0.98,
+          "note": "236 municipalities in water testing, 187 in the EJ table, 4 in precipitation, and 4 in the beach-type lookup. Names are clean and unique; 129 municipalities occur in both water testing and EJ."},
+         {"target": "Community.code", "confidence": 0.99,
+          "note": "236 unique three-digit codes, one-to-one with Community names; leading zeros are significant. EJ-only municipalities have no code in the lake."},
+         {"target": "Community.county", "confidence": 0.99,
+          "note": "Every community maps to exactly one county code and name in the water-testing data; 14 counties."},
+         {"target": "County", "confidence": 0.99,
+          "note": "14 counties, each with one code and one name, derived from the water-testing file."},
+         {"target": "Beach", "confidence": 0.92,
+          "note": "Identified by community plus beach name because 17 names are reused across communities. 1,506 water-testing beach keys; 16 datasheet sites map onto them one-to-one."},
+         {"target": "Beach.community", "confidence": 0.98,
+          "note": "Beach type is constant within a community+beach pair, supporting the community-level beach identity."},
+         {"target": "HarborBeach", "confidence": 0.97,
+          "note": "Nine canonical DCR names. The catalog and the datasheets agree exactly on eight titles; Castle Island Beach is represented by the Castle Island Playground site in the Pleasure Bay datasheet."},
+         {"target": "HarborBeach.community", "confidence": 0.95,
+          "note": "Inferred from the datasheet locations: eight harbor beaches are in Boston and Wollaston Beach is in Quincy. Castle Island Beach inherits Boston through the Castle Island Playground site."},
+         {"target": "Beach.harbor_beach", "confidence": 0.95,
+          "note": "The 16 datasheet sampling sites map to nine canonical harbor beaches; Castle Island Beach (DCR) is the only site key whose name differs from its file title."},
+         {"target": "WaterSample", "confidence": 0.96,
+          "note": "319,911 rows. The natural community+beach+date+organism key has 1,285 duplicate groups (1,429 extra rows); adding Indicator Level resolves them, but the source has no station identifier, so a surrogate hash is used as the identifier."},
+         {"target": "DatasheetSample", "confidence": 0.97,
+          "note": "21,986 rows, 16 sites, 2001-2024. Grain is unique on site and date; the Pleasure Bay file contains a separate Castle Island site."},
+         {"target": "MonthlyPrecipitation", "confidence": 0.98,
+          "note": "1,248 rows for 4 communities and 26 years. M is a missing-value sentinel; 2025 has only January and February. Annual totals equal the monthly sum when complete."},
+         {"target": "EnvironmentalJusticeProfile", "confidence": 0.9,
+          "note": "187 municipalities, one row each. Percentages recompute from the counts within 0.05 points. The meanings of the M/I/E letters are inferred from Massachusetts EJ policy, not documented in the lake; confidence for the decoding alone is about 0.7."},
+         {"target": "CommunityBeachType", "confidence": 0.96,
+          "note": "Six lookup rows. Community strings have a leading space in the raw CSV and are trimmed. Boston Fresh has no matching water-testing samples."},
+         {"target": "WaterSample.precipitation", "confidence": 0.98,
+          "note": "Three-column community+year+month join. All 19,048 water-testing rows in the four precipitation communities find a key; 955 of those monthly rainfall values are null."},
+         {"target": "WaterSample.datasheet_sample", "confidence": 0.94,
+          "note": "17,494 water-testing rows match a same-site/date datasheet row; 17,491 of 21,986 datasheet rows match. Values agree exactly for 11,660 of 17,494 pairs; censored '<' values are often 10 in the datasheet and 5 in the state file, so this is a co-located-event link, not a guarantee of identical measurement."},
+         {"target": "DatasheetSample.harbor_beach", "confidence": 0.97,
+          "note": "All 21,986 datasheet rows map to a catalog name after assigning Castle Island Playground to Castle Island Beach; 9/9 catalog names are covered."},
+         {"target": "EnterococciLevel", "confidence": 0.97,
+          "note": "MPN per 100 mL. Violation is consistent with a 61 threshold for freshwater and 104 for marine enterococci (100% and 99.999% agreement respectively)."},
+         {"target": "EcoliLevel", "confidence": 0.97,
+          "note": "MPN per 100 mL. Violation is consistent with a 235 threshold for 99.992% of E. coli rows; 10 low-value 'yes' rows are exceptions."},
+         {"target": "ViolationStatus", "confidence": 0.98,
+          "note": "Combined rule E. coli >235, freshwater enterococci >61, marine enterococci >104 agrees with 319,861 of 319,872 non-null rows (99.997%). Raw case variants and 39 n/a values are normalized in the semantic layer."},
+         {"target": "MeasurementQualifier", "confidence": 0.99,
+          "note": "Only '<' (below reporting limit) and '>' (above upper limit) occur. '>' values are reported as the limit value (for example, 1,000, 2,600, 3,000, or 24,200)."},
+         {"target": "EJCriterionCode", "confidence": 0.7,
+          "note": "Six codes: M, I, E, MI, IE, MIE. Decoded as minority, income, and English language isolation criteria; the lake contains no data dictionary. The other EJ fields are independent of this decoding."}
+       ]}

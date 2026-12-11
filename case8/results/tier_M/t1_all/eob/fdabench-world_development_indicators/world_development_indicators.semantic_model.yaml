@@ -1,0 +1,688 @@
+# Semantic layer for the World Bank World Development Indicators (WDI) lake.
+# Six parquet files: one fact table (indicators) and five dimensions/annotation tables.
+version: 0.2.0.dev0
+name: world_development_indicators
+description: >
+  Annual World Development Indicators for 1960-2015: one value per economy, indicator and year,
+  together with the economy catalogue, the indicator (series) catalogue and three tables of
+  source/quality notes that document country-series, country-series-year and series-year.
+ai_context:
+  instructions: >
+    Read indicators as the fact table at grain (CountryCode, IndicatorCode, Year). Join it to
+    country and series on the three-letter codes; never join on the denormalised CountryName or
+    IndicatorName columns, which use a different labelling vintage. Join country_notes and
+    footnotes on their *Norm helper columns, which upper-case the dirty keys of the source files.
+    An absent row means the value is not available; it is never zero. indicators.Value carries no
+    unit or scale of its own, so filter to a single IndicatorCode before aggregating.
+  synonyms:
+    - WDI
+    - World Bank indicators
+    - World Development Indicators
+    - development indicators
+  examples:
+    - What was the population of India in 2010?
+    - Compare GDP per capita across South Asian economies since 1990.
+    - Which footnotes qualify the poverty headcount series for Nigeria?
+custom_extensions:
+  - vendor_name: EOB
+    data: |
+      {"eob_version": "0.2",
+       "source": {"dataset": "fdabench", "item": "world_development_indicators"},
+       "provenance": {"method": "llm", "author": "deepseek-v4.1-flash"},
+       "note": "Lake of six parquet files read with DuckDB. Row counts 247 / 1,345 / 5,656,458 / 4,857 / 532,415 / 369. Every candidate key was counted for uniqueness and every candidate join key for coverage on the other side; evidence is recorded per dataset and per relationship.",
+       "confidence": 0.9}
+datasets:
+  - name: country
+    source: "SELECT * FROM read_parquet('lake/Country.parquet')"
+    primary_key: [CountryCode]
+    unique_keys: [[ShortName], [LongName], [Wb2Code]]
+    description: >
+      Catalogue of the 247 reporting economies of the World Bank, including regional and income
+      aggregates. One row per three-letter code, with names, currency, region, income group and
+      the methodological metadata that qualifies the national statistics of that economy.
+    fields:
+      - name: CountryCode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CountryCode}]}
+        datatype: String
+        description: Three-letter World Bank code for the reporting economy or aggregate; primary key of this table.
+      - name: ShortName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ShortName}]}
+        datatype: String
+        description: Short display name of the economy, for example India or The Gambia.
+      - name: TableName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: TableName}]}
+        datatype: String
+        description: Label used for the economy in WDI table headings.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Identical to ShortName for 227 of 247 rows; the 20 differences are the longer WDI table labels.", "confidence": 0.95}'
+      - name: LongName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: LongName}]}
+        datatype: String
+        description: Official long name of the economy.
+      - name: Alpha2Code
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Alpha2Code}]}
+        datatype: String
+        description: Two-letter ISO 3166-1 alpha-2 code of the economy.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "245 distinct values for 247 rows: CHI, KSV and NAM are blank, so this column is not a unique key although it looks like one.", "confidence": 0.99}'
+      - name: CurrencyUnit
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CurrencyUnit}]}
+        datatype: String
+        description: Name of the local currency.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "150 distinct values; blank for the 33 aggregate rows. Currency is a label only - WDI values are not converted here.", "confidence": 0.9}'
+      - name: SpecialNotes
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SpecialNotes}]}
+        datatype: String
+        description: Free-text notes on the statistical system of the economy, its fiscal year and known data caveats.
+      - name: Region
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Region}]}
+        datatype: String
+        description: Geographic region of the economy; blank for aggregates such as World, Euro area or Sub-Saharan Africa.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "7 populated regions plus the empty string. The empty string is not missing data - it marks the 33 aggregate economies, which have no region or income group.", "confidence": 0.95}'
+      - name: IncomeGroup
+        expression: {dialects: [{dialect: ANSI_SQL, expression: IncomeGroup}]}
+        datatype: String
+        description: World Bank income classification of the economy; blank for aggregates.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "5 populated classes (High income: OECD, High income: nonOECD, Upper middle income, Lower middle income, Low income) plus the empty string for the 33 aggregates.", "confidence": 0.95}'
+      - name: Wb2Code
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Wb2Code}]}
+        datatype: String
+        description: Two-character World Bank code used in its internal tables.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "247 distinct values with no blanks, so it is a second unique key; aggregates use codes such as 1A, 1W, Z4.", "confidence": 0.99}'
+      - name: NationalAccountsBaseYear
+        expression: {dialects: [{dialect: ANSI_SQL, expression: NationalAccountsBaseYear}]}
+        datatype: String
+        description: Base year or year range of the national accounts, or a free-text statement when no single base year applies.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "42 distinct values including the empty string: 138 of 247 rows are numeric, 49 hold the sentence Original chained constant price data are rescaled. and 42 are blank - a period field contaminated with prose.", "confidence": 0.95}'
+      - name: NationalAccountsReferenceYear
+        expression: {dialects: [{dialect: ANSI_SQL, expression: NationalAccountsReferenceYear}]}
+        datatype: String
+        description: Reference year of the national accounts, stored as text.
+      - name: SnaPriceValuation
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SnaPriceValuation}]}
+        datatype: String
+        description: Price valuation concept used in the national accounts, at basic prices or at producer prices.
+      - name: LendingCategory
+        expression: {dialects: [{dialect: ANSI_SQL, expression: LendingCategory}]}
+        datatype: String
+        description: World Bank lending category of the economy.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"IBRD": "International Bank for Reconstruction and Development lending",
+                                "IDA": "International Development Association lending",
+                                "Blend": "blend of IBRD and IDA lending"},
+               "note": "4 distinct values including the empty string, which covers 103 rows: aggregates and non-borrowing high-income economies.", "confidence": 0.95}
+      - name: OtherGroups
+        expression: {dialects: [{dialect: ANSI_SQL, expression: OtherGroups}]}
+        datatype: String
+        description: Other World Bank groupings the economy belongs to, such as HIPC or the Euro area.
+      - name: SystemOfNationalAccounts
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SystemOfNationalAccounts}]}
+        datatype: String
+        description: Statement of which version of the System of National Accounts the economy uses.
+      - name: AlternativeConversionFactor
+        expression: {dialects: [{dialect: ANSI_SQL, expression: AlternativeConversionFactor}]}
+        datatype: String
+        description: Period or periods for which an alternative conversion factor was applied, blank when none was used.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "33 distinct values holding period ranges such as 1990-95, where the separator is an en dash rather than a hyphen; 200 rows are blank.", "confidence": 0.9}'
+      - name: PppSurveyYear
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PppSurveyYear}]}
+        datatype: String
+        description: Year of the PPP price survey, or a qualifier such as Rolling.
+      - name: BalanceOfPaymentsManualInUse
+        expression: {dialects: [{dialect: ANSI_SQL, expression: BalanceOfPaymentsManualInUse}]}
+        datatype: String
+        description: Edition of the IMF Balance of Payments Manual used by the economy.
+      - name: ExternalDebtReportingStatus
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ExternalDebtReportingStatus}]}
+        datatype: String
+        description: Status of the external debt figures.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"Actual": "reported figure", "Estimate": "staff estimate", "Preliminary": "preliminary figure"}, "note": "The empty string covers 123 rows and means no status was reported.", "confidence": 0.9}'
+      - name: SystemOfTrade
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SystemOfTrade}]}
+        datatype: String
+        description: Trade system used for external trade statistics, general or special.
+      - name: GovernmentAccountingConcept
+        expression: {dialects: [{dialect: ANSI_SQL, expression: GovernmentAccountingConcept}]}
+        datatype: String
+        description: Government accounting concept used for fiscal statistics.
+      - name: ImfDataDisseminationStandard
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ImfDataDisseminationStandard}]}
+        datatype: String
+        description: IMF data dissemination standard the economy subscribes to.
+      - name: LatestPopulationCensus
+        expression: {dialects: [{dialect: ANSI_SQL, expression: LatestPopulationCensus}]}
+        datatype: String
+        description: Year or period of the most recent population census.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "26 distinct values; 208 rows are a plain year, 5 append a comment to the year (for example 2006. Rolling census based on continuous sample survey.) and 34 are blank. Stored as text.", "confidence": 0.95}'
+      - name: LatestHouseholdSurvey
+        expression: {dialects: [{dialect: ANSI_SQL, expression: LatestHouseholdSurvey}]}
+        datatype: String
+        description: Name and year of the most recent household survey.
+      - name: SourceOfMostRecentIncomeAndExpenditureData
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SourceOfMostRecentIncomeAndExpenditureData}]}
+        datatype: String
+        description: Survey that is the source of the most recent income and expenditure data.
+      - name: VitalRegistrationComplete
+        expression: {dialects: [{dialect: ANSI_SQL, expression: VitalRegistrationComplete}]}
+        datatype: String
+        description: Whether the economy has a complete vital registration system.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"Yes": "vital registration is complete"}, "note": "Only 111 rows are Yes and 135 are blank, so the blank is a not-complete-or-unknown sentinel rather than a code; one row holds a sentence about Guernsey and Jersey.", "confidence": 0.85}'
+      - name: LatestAgriculturalCensus
+        expression: {dialects: [{dialect: ANSI_SQL, expression: LatestAgriculturalCensus}]}
+        datatype: String
+        description: Year of the most recent agricultural census, stored as text.
+      - name: LatestIndustrialData
+        expression: {dialects: [{dialect: ANSI_SQL, expression: LatestIndustrialData}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Year of the most recent industrial statistics; NULL when unavailable.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Range 2001-2011, 134 NULLs of 247. Stored as BIGINT while the sibling census columns are text.", "confidence": 0.95}'
+      - name: LatestTradeData
+        expression: {dialects: [{dialect: ANSI_SQL, expression: LatestTradeData}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Year of the most recent trade statistics; NULL when unavailable.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Range 1995-2013, 61 NULLs of 247.", "confidence": 0.95}'
+      - name: LatestWaterWithdrawalData
+        expression: {dialects: [{dialect: ANSI_SQL, expression: LatestWaterWithdrawalData}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Year of the most recent water withdrawal data; NULL when unavailable.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Range 1975-2013, 67 NULLs of 247.", "confidence": 0.95}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/Country.parquet"},
+           "parse": {"na_values": [""]},
+           "grain": ["CountryCode"],
+           "note": "247 rows, 247 distinct CountryCode, no duplicate rows. ShortName, LongName and Wb2Code are each 247-distinct as well; Alpha2Code is not. Text columns contain no NULL - the empty string is the only missing marker - while the three Latest*Data year columns use NULL. 33 rows (WLD, EUU, ARB, HIC, ...) are aggregates with blank Region and IncomeGroup.",
+           "confidence": 0.97}
+  - name: series
+    source: "SELECT * FROM read_parquet('lake/Series.parquet')"
+    primary_key: [SeriesCode]
+    unique_keys: [[IndicatorName]]
+    description: >
+      Catalogue of the 1,345 WDI indicators, one row per SeriesCode, with topic, definitions,
+      unit, periodicity, aggregation method, source and licence.
+    fields:
+      - name: SeriesCode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SeriesCode}]}
+        datatype: String
+        description: World Bank indicator code such as NY.GDP.MKTP.CD; primary key and join target of Indicators.IndicatorCode.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "1,345 distinct values, no duplicates and no NULLs. 12 codes are lower case (per_si_allsi.adq_pop_tot and siblings) and the same casing is used in Indicators.IndicatorCode, so joins must stay case-sensitive here.", "confidence": 0.97}'
+      - name: Topic
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Topic}]}
+        datatype: String
+        description: WDI topic taxonomy path the indicator belongs to, for example Education - Participation.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "91 distinct topic paths of up to four colon-separated levels, for example Economic Policy & Debt: Balance of payments: Capital & financial account.", "confidence": 0.95}'
+      - name: IndicatorName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: IndicatorName}]}
+        datatype: String
+        description: Full indicator name, normally ending with the unit of measure in parentheses.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "1,345 distinct, so it is a natural unique key. It is not identical to Indicators.IndicatorName for 114 codes: the fact table uses an older naming vintage.", "confidence": 0.9}'
+      - name: ShortDefinition
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ShortDefinition}]}
+        datatype: String
+        description: Brief definition of the indicator.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Blank for 1,227 of 1,345 rows; not a usable definition source.", "confidence": 0.95}'
+      - name: LongDefinition
+        expression: {dialects: [{dialect: ANSI_SQL, expression: LongDefinition}]}
+        datatype: String
+        description: Detailed definition of what the indicator measures and how it is computed.
+      - name: UnitOfMeasure
+        expression: {dialects: [{dialect: ANSI_SQL, expression: UnitOfMeasure}]}
+        datatype: String
+        description: Unit of the indicator where the catalogue states one explicitly.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"%": "percent", "2005 PPP $": "2005 international dollars at purchasing power parity",
+                                "2011 PPP $": "2011 international dollars at purchasing power parity",
+                                "`": "garbled unit character; the indicator name (Electricity production from hydroelectric sources, % of total) implies percent"},
+               "note": "Populated for only 7 of 1,345 series; blank for 1,338. The unit therefore normally has to be read off IndicatorName, and it varies from series to series.", "confidence": 0.9}
+      - name: Periodicity
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Periodicity}]}
+        datatype: String
+        description: Frequency of the series.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"Annual": "one observation per calendar year"}, "note": "Constant Annual for all 1,345 rows, which is consistent with the integer Year grain of Indicators.", "confidence": 0.99}'
+      - name: BasePeriod
+        expression: {dialects: [{dialect: ANSI_SQL, expression: BasePeriod}]}
+        datatype: String
+        description: Base or reference period of constant-price and index series; blank when the series is not indexed.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Blank for 1,268 of 1,345 rows.", "confidence": 0.95}'
+      - name: OtherNotes
+        expression: {dialects: [{dialect: ANSI_SQL, expression: OtherNotes}]}
+        datatype: String
+        description: Reserved free-text notes for the series.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "NULL for every one of the 1,345 rows, so no information is lost if it is ignored.", "confidence": 0.99}'
+      - name: AggregationMethod
+        expression: {dialects: [{dialect: ANSI_SQL, expression: AggregationMethod}]}
+        datatype: String
+        description: How values are aggregated from economies to regions and income groups.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"Sum": "sum of member economies", "Weighted average": "population or GDP weighted average",
+                                "Unweighted average": "simple average of member economies", "Median": "median of member economies",
+                                "Gap-filled total": "total with gaps filled by estimates",
+                                "Linear mixed-effect model estimates": "model-based estimate"},
+               "note": "6 codes plus 287 blanks.", "confidence": 0.9}
+      - name: LimitationsAndExceptions
+        expression: {dialects: [{dialect: ANSI_SQL, expression: LimitationsAndExceptions}]}
+        datatype: String
+        description: Known limitations and exceptions of the series.
+      - name: NotesFromOriginalSource
+        expression: {dialects: [{dialect: ANSI_SQL, expression: NotesFromOriginalSource}]}
+        datatype: String
+        description: Notes supplied by the original data source.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Blank for 1,307 of 1,345 rows.", "confidence": 0.95}'
+      - name: GeneralComments
+        expression: {dialects: [{dialect: ANSI_SQL, expression: GeneralComments}]}
+        datatype: String
+        description: General comments about the series.
+      - name: Source
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Source}]}
+        datatype: String
+        description: Data source citation for the series.
+      - name: StatisticalConceptAndMethodology
+        expression: {dialects: [{dialect: ANSI_SQL, expression: StatisticalConceptAndMethodology}]}
+        datatype: String
+        description: Statistical concept and methodology used to compile the series.
+      - name: DevelopmentRelevance
+        expression: {dialects: [{dialect: ANSI_SQL, expression: DevelopmentRelevance}]}
+        datatype: String
+        description: Explanation of why the indicator matters for development analysis.
+      - name: RelatedSourceLinks
+        expression: {dialects: [{dialect: ANSI_SQL, expression: RelatedSourceLinks}]}
+        datatype: String
+        description: Links to related source documents for the series.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Populated for 6 of 1,345 rows; the other 1,339 are blank rather than NULL.", "confidence": 0.95}'
+      - name: OtherWebLinks
+        expression: {dialects: [{dialect: ANSI_SQL, expression: OtherWebLinks}]}
+        datatype: String
+        description: Additional web links for the series.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "NULL for all 1,345 rows.", "confidence": 0.99}'
+      - name: RelatedIndicators
+        expression: {dialects: [{dialect: ANSI_SQL, expression: RelatedIndicators}]}
+        datatype: String
+        description: Cross-references to related indicators.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "NULL for all 1,345 rows.", "confidence": 0.99}'
+      - name: LicenseType
+        expression: {dialects: [{dialect: ANSI_SQL, expression: LicenseType}]}
+        datatype: String
+        description: Licence under which the series is redistributed.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"Open": "open licence", "Restricted": "restricted licence"}, "note": "1,319 Open and 26 Restricted.", "confidence": 0.95}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/Series.parquet"},
+           "parse": {"na_values": [""]},
+           "grain": ["SeriesCode"],
+           "note": "1,345 rows and 1,345 distinct SeriesCode. One series, IC.LGL.PROC, has no observation in Indicators; 1,344 appear there. Free-text columns are mostly empty strings and three columns (OtherNotes, OtherWebLinks, RelatedIndicators) are entirely NULL.",
+           "confidence": 0.97}
+  - name: indicators
+    source: "SELECT * FROM read_parquet('lake/Indicators.parquet')"
+    primary_key: [CountryCode, IndicatorCode, Year]
+    description: >
+      Fact table of annual indicator values: one row per economy, indicator and year, with
+      denormalised display names alongside the codes.
+    fields:
+      - name: CountryName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CountryName}]}
+        datatype: String
+        description: Country name as printed in the WDI extract; a label only.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Differs from country.ShortName for 18 of 247 codes (Micronesia, Fed. Sts. vs Micronesia, Iran, Islamic Rep. vs Iran), so it must not be used as a join key.", "confidence": 0.95}'
+      - name: CountryCode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CountryCode}]}
+        datatype: String
+        description: Three-letter code of the economy; foreign key to country.CountryCode.
+      - name: IndicatorName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: IndicatorName}]}
+        datatype: String
+        description: Indicator name as printed in the WDI extract; a label only.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Differs from series.IndicatorName for 114 of 1,344 codes, mostly because the catalogue was renamed (enrolment vs enrollment); join on IndicatorCode only.", "confidence": 0.95}'
+      - name: IndicatorCode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: IndicatorCode}]}
+        datatype: String
+        description: Indicator code; foreign key to series.SeriesCode.
+      - name: Year
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Year}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Calendar year of the observation.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Stored as BIGINT but semantically a year: 56 distinct values from 1960 to 2015, dense at the modern end (18,720 rows in 2010) and thin in 2015 (14,762).", "confidence": 0.97}'
+      - name: Value
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Value}]}
+        datatype: Integer
+        description: Value of the indicator for this economy and year; its unit and scale are those of the indicator, not of the column.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"from_column": "series.UnitOfMeasure"},
+               "polysemous": {"discriminator": "indicators.IndicatorCode",
+                              "description": "One physical column carries 1,344 different measures: current US$ (NY.GDP.MKTP.CD, up to 1.1e16), percentages (SE.PRM.CMPT.ZS, 0-100), head counts (SP.POP.TOTL) and years (SP.DYN.LE00.IN). The meaning, unit and scale are properties of IndicatorCode and of the matching series row, so the column must never be summed or averaged across indicators."},
+               "note": "5,656,458 non-NULL BIGINT values. Physical type is BIGINT, i.e. every source decimal was rounded to a whole number (IND life expectancy 67 for 2013, FDI 1 percent for 2014), so 712,170 zeros include values that were rounded down from below 0.5 and precision is lost throughout. 172,973 negatives are genuine (net capital flows, reserves). No sentinel code was found: -999/-9999/999/9999 style values occur 2-55 times each and sit inside the ordinary range of their indicator.",
+               "confidence": 0.85}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/Indicators.parquet"},
+           "grain": ["CountryCode", "IndicatorCode", "Year"],
+           "note": "5,656,458 rows and exactly 5,656,458 distinct (CountryCode, IndicatorCode, Year) triples, so the grain is also the primary key; max rows per triple is 1. All 247 country codes and all 1,344 indicator codes present here resolve to the dimensions (100 percent). Year spans 1960-2015. Value has no NULLs: a missing datum is an absent row, not a NULL or a zero. Weights: 247 economies x 1,344 indicators x 56 years is 18.6M possible cells, of which 5.66M (30 percent) are populated.",
+           "confidence": 0.97}
+  - name: country_notes
+    source: >
+      SELECT *, UPPER(Countrycode) AS CountrycodeNorm, UPPER(Seriescode) AS SeriescodeNorm
+      FROM read_parquet('lake/CountryNotes.parquet')
+    primary_key: [Countrycode, Seriescode]
+    description: >
+      Free-text notes attached to a country-indicator pair without a year, usually source or
+      estimation remarks that apply to the whole series for that economy.
+    fields:
+      - name: Countrycode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Countrycode}]}
+        datatype: String
+        description: Three-letter economy code as stored in the notes file.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "215 distinct raw spellings for 214 economies: one row writes mdg in lower case, so an exact join to country.CountryCode would orphan that row while MDG matches.", "confidence": 0.98}'
+      - name: Seriescode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Seriescode}]}
+        datatype: String
+        description: Indicator code the note applies to.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "259 distinct values, all upper case and all present in series.SeriesCode.", "confidence": 0.98}'
+      - name: Description
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Description}]}
+        datatype: String
+        description: Free-text note about the country-series pair.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "414 distinct sentences over 4,857 rows, median length 56 characters; the most frequent is Data sources : United Nations World Population Prospects (998 rows), followed by source statements and estimation remarks. No NULLs and no empty strings.", "confidence": 0.95}'
+      - name: CountrycodeNorm
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CountrycodeNorm}]}
+        datatype: String
+        description: Countrycode upper-cased at read time, for joining to country.CountryCode.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Derived, not a source column: UPPER(Countrycode). The 215 raw spellings collapse to 214 keys and all 214 match country.CountryCode.", "confidence": 0.98}'
+      - name: SeriescodeNorm
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SeriescodeNorm}]}
+        datatype: String
+        description: Seriescode upper-cased at read time, for joining to series.SeriesCode.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Derived, not a source column. A no-op for this file, kept so that all three note tables expose the same key shape.", "confidence": 0.98}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/CountryNotes.parquet"},
+           "transforms": [{"op": "other", "description": "Add UPPER(Countrycode) and UPPER(Seriescode) as *Norm columns so the dirty keys join to the catalogue"}],
+           "grain": ["Countrycode", "Seriescode"],
+           "note": "4,857 rows and 4,857 distinct (Countrycode, Seriescode) pairs, so a note is unique per pair. 214 economies (215 raw spellings) and 259 series are covered. 100 percent of normalised country and series keys resolve to the dimensions; 4,781 of 4,857 pairs (98.4 percent) have at least one observation in Indicators, the other 76 document series that are not part of this extract.",
+           "confidence": 0.95}
+  - name: footnotes
+    source: >
+      SELECT *, UPPER(Countrycode) AS CountrycodeNorm, UPPER(Seriescode) AS SeriescodeNorm,
+      CAST(SUBSTR(UPPER(Year), 3) AS INTEGER) AS YearNum
+      FROM read_parquet('lake/Footnotes.parquet')
+    primary_key: [Countrycode, Seriescode, Year]
+    description: >
+      Footnotes attached to one data point, i.e. to a country-indicator-year triple. They record
+      the source, the estimation method or a caveat for that specific value.
+    fields:
+      - name: Countrycode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Countrycode}]}
+        datatype: String
+        description: Three-letter economy code as stored in the footnotes file.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "278 distinct raw values, but only 247 after upper-casing: 31 economies appear both in upper and in lower case (aze, bdi, bra, gbr, usa, zmb, ...), and 315 of 532,415 rows are lower case.", "confidence": 0.98}'
+      - name: Seriescode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Seriescode}]}
+        datatype: String
+        description: Indicator code the footnote applies to.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "653 distinct raw values, 651 after upper-casing. Three malformed variants (SP.DYN.LE00.in, sh.sta.mmrt.ne, sp.DTH.REPT.ZS) are repaired by UPPER; 111 rows are affected.", "confidence": 0.95}'
+      - name: Year
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Year}]}
+        datatype: String
+        description: Year label of the footnoted data point, stored with a YR prefix.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "77 distinct strings: 56 YRnnnn values from 1960 to 2015 plus 21 lower-case yrnnnn values (1990-2009, 2012) covering 111 rows. Always YR or yr followed by four digits.", "confidence": 0.98}'
+      - name: Description
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Description}]}
+        datatype: String
+        description: Free-text footnote text.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "84,899 distinct sentences; the most frequent are UNESCO Institute for Statistics (UIS) estimate (59,009 rows) and ILO estimates (53,093). 18 rows hold the uninformative placeholder Not specified.", "confidence": 0.95}'
+      - name: CountrycodeNorm
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CountrycodeNorm}]}
+        datatype: String
+        description: Countrycode upper-cased at read time, for joining to country.CountryCode.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Derived, not a source column. All 247 normalised values match country.CountryCode with no orphans.", "confidence": 0.98}'
+      - name: SeriescodeNorm
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SeriescodeNorm}]}
+        datatype: String
+        description: Seriescode upper-cased at read time, for joining to series.SeriesCode.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Derived, not a source column. All 651 normalised values match series.SeriesCode with no orphans.", "confidence": 0.98}'
+      - name: YearNum
+        expression: {dialects: [{dialect: ANSI_SQL, expression: YearNum}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Calendar year parsed out of the YR prefix, for joining to indicators.Year.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Derived as CAST(SUBSTR(UPPER(Year), 3) AS INTEGER); all 532,415 rows parse and fall inside 1960-2015.", "confidence": 0.98}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/Footnotes.parquet"},
+           "transforms": [{"op": "other", "description": "Add UPPER(Countrycode), UPPER(Seriescode) and CAST(SUBSTR(UPPER(Year), 3) AS INTEGER) so the case- and prefix-dirty keys join to the catalogue and the fact table"}],
+           "grain": ["Countrycode", "Seriescode", "Year"],
+           "note": "532,415 rows, all distinct on both the raw and the normalised triple, so a footnote is unique per data point. 247 economies and 651 series are covered, 56 years. 521,888 rows (98.05 percent) resolve to an existing observation; the 10,527 that do not annotate years where the value is missing from this extract.",
+           "confidence": 0.96}
+  - name: series_notes
+    source: >
+      SELECT *, CAST(SUBSTR(UPPER(Year), 3) AS INTEGER) AS YearNum
+      FROM read_parquet('lake/SeriesNotes.parquet')
+    primary_key: [Seriescode, Year]
+    description: >
+      Notes that apply to a series in a given year for every economy, for example that the year
+      was interpolated from neighbouring years.
+    fields:
+      - name: Seriescode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Seriescode}]}
+        datatype: String
+        description: Indicator code the note applies to.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "25 distinct values, all upper case and all matching series.SeriesCode exactly, so no normalisation is needed here.", "confidence": 0.98}'
+      - name: Year
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Year}]}
+        datatype: String
+        description: Year label the note applies to, stored with a YR prefix.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "55 distinct values, all YRnnnn and all upper case (no yr variants in this file).", "confidence": 0.98}'
+      - name: Description
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Description}]}
+        datatype: String
+        description: Free-text note text.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "68 distinct sentences over 369 rows, dominated by interpolation remarks.", "confidence": 0.95}'
+      - name: YearNum
+        expression: {dialects: [{dialect: ANSI_SQL, expression: YearNum}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Calendar year parsed out of the YR prefix.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Derived as CAST(SUBSTR(UPPER(Year), 3) AS INTEGER); 55 distinct years, 1960-2014.", "confidence": 0.98}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/SeriesNotes.parquet"},
+           "transforms": [{"op": "other", "description": "Add CAST(SUBSTR(UPPER(Year), 3) AS INTEGER) as YearNum"}],
+           "grain": ["Seriescode", "Year"],
+           "note": "369 rows and 369 distinct (Seriescode, Year) pairs; 25 series and 55 years. These notes are not country specific: 357 of 369 rows (96.7 percent) have at least one matching observation, but each note covers every economy of that series-year, so it cannot be attached to a single observation.",
+           "confidence": 0.96}
+relationships:
+  - name: indicators_to_country
+    from: indicators
+    to: country
+    from_columns: [CountryCode]
+    to_columns: [CountryCode]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "5,656,458 fact rows against 247 catalogue rows; 247 of 247 distinct from-values found, 0 orphans, so the join is exact and total.", "confidence": 0.99}'
+  - name: indicators_to_series
+    from: indicators
+    to: series
+    from_columns: [IndicatorCode]
+    to_columns: [SeriesCode]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "1,344 of 1,344 distinct from-values found in series (the 1,345th series has no observations). Case-sensitive match is required because 12 catalogue codes are lower case.", "confidence": 0.99}'
+  - name: country_notes_to_country
+    from: country_notes
+    to: country
+    from_columns: [CountrycodeNorm]
+    to_columns: [CountryCode]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Joined on the derived upper-cased key: 214 of 214 distinct notes-side values found. On the raw Countrycode one row (mdg) would be orphaned.", "confidence": 0.97}'
+  - name: country_notes_to_series
+    from: country_notes
+    to: series
+    from_columns: [SeriescodeNorm]
+    to_columns: [SeriesCode]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "259 of 259 distinct from-values found in series; 0 orphans. The *Norm key is a no-op for this column.", "confidence": 0.99}'
+  - name: footnotes_to_country
+    from: footnotes
+    to: country
+    from_columns: [CountrycodeNorm]
+    to_columns: [CountryCode]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "247 of 247 distinct normalised values found. On the raw column 315 rows and 31 lower-case code variants would be orphaned.", "confidence": 0.98}'
+  - name: footnotes_to_series
+    from: footnotes
+    to: series
+    from_columns: [SeriescodeNorm]
+    to_columns: [SeriesCode]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "651 of 651 distinct normalised values found, 0 orphans; 3 malformed raw codes are repaired by UPPER.", "confidence": 0.98}'
+  - name: footnotes_to_indicators
+    from: footnotes
+    to: indicators
+    from_columns: [CountrycodeNorm, SeriescodeNorm, YearNum]
+    to_columns: [CountryCode, IndicatorCode, Year]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Composite join through the three normalised keys. The footnotes grain stays unique after normalisation (532,415 distinct triples), so each footnote matches at most one observation; 521,888 of 532,415 (98.05 percent) do match, 10,527 (1.95 percent) refer to a year with no value. The relationship is therefore optional on the fact side.", "confidence": 0.95}'
+  - name: series_notes_to_series
+    from: series_notes
+    to: series
+    from_columns: [Seriescode]
+    to_columns: [SeriesCode]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "25 of 25 distinct from-values found in series, 0 orphans, on the untouched raw key.", "confidence": 0.99}'
+metrics:
+  - name: observation_count
+    expression: {dialects: [{dialect: ANSI_SQL, expression: COUNT(*)}]}
+    datatype: Integer
+    description: Number of published indicator values in the selected slice.
+    ai_context:
+      instructions: Counts rows. Because a missing value is an absent row, this is also the count of available data points.
+  - name: observed_economies
+    expression: {dialects: [{dialect: ANSI_SQL, expression: COUNT(DISTINCT indicators.CountryCode)}]}
+    datatype: Integer
+    description: Number of distinct economies with at least one value in the selected slice.
+  - name: mean_value
+    expression: {dialects: [{dialect: ANSI_SQL, expression: AVG(indicators.Value)}]}
+    datatype: Float
+    description: Average of the indicator values in the selected slice.
+    ai_context:
+      instructions: Only meaningful when the slice is restricted to a single IndicatorCode, because Value mixes percentages, dollars, counts and years.
+  - name: latest_observation_year
+    expression: {dialects: [{dialect: ANSI_SQL, expression: MAX(indicators.Year)}]}
+    datatype: Integer
+    description: Most recent year for which the selected indicator has a value.

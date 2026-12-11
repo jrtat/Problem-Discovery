@@ -1,0 +1,1729 @@
+version: 0.2.0.dev0
+name: LegalConsumerProtection
+description: 'Concepts for consumer-protection complaint statistics: aggregate report observations, report categories, identity-theft types and subtypes, states, statistical areas and data contributors.'
+ontology:
+  - concept: ReportingYear
+    type: ValueType
+    extends:
+      - Integer
+    description: Calendar year in which consumer reports were received.
+    requires:
+      - ReportingYear >= 2001
+      - ReportingYear <= 2024
+  - concept: ReportCount
+    type: ValueType
+    extends:
+      - Integer
+    description: Number of consumer reports; a count, never a rate.
+    requires:
+      - ReportCount >= 0
+  - concept: PopulationCount
+    type: ValueType
+    extends:
+      - Integer
+    description: Resident population of a geographic area.
+    requires:
+      - PopulationCount > 0
+  - concept: Ranking
+    type: ValueType
+    extends:
+      - Integer
+    description: One-based rank within a published ranking.
+    requires:
+      - Ranking >= 1
+  - concept: MoneyUSD
+    type: ValueType
+    extends:
+      - Decimal
+    description: Monetary amount in whole US dollars.
+    requires:
+      - MoneyUSD >= 0
+  - concept: MoneyUSDMillions
+    type: ValueType
+    extends:
+      - Decimal
+    description: Monetary amount expressed in millions of US dollars.
+    requires:
+      - MoneyUSDMillions >= 0
+  - concept: Percentage
+    type: ValueType
+    extends:
+      - Decimal
+    description: Share or rate expressed in percentage points (0-100).
+    requires:
+      - Percentage >= 0
+      - Percentage <= 100
+  - concept: PercentChange
+    type: ValueType
+    extends:
+      - Decimal
+    description: Year-over-year percentage change; negative values are decreases.
+    requires:
+      - PercentChange >= -100
+      - PercentChange <= 100
+  - concept: ReportsPer100K
+    type: ValueType
+    extends:
+      - Decimal
+    description: Reports per 100,000 residents.
+    requires:
+      - ReportsPer100K >= 0
+  - concept: StateName
+    type: ValueType
+    extends:
+      - String
+    description: Name of a US state or territory as published by the FTC.
+  - concept: MsaName
+    type: ValueType
+    extends:
+      - String
+    description: Official name of a metropolitan or micropolitan statistical area.
+  - concept: MsaKey
+    type: ValueType
+    extends:
+      - String
+    description: Normalized statistical-area name used to match CSN and Wikipedia labels.
+  - concept: CsaName
+    type: ValueType
+    extends:
+      - String
+    description: Name of a combined statistical area.
+  - concept: CategoryName
+    type: ValueType
+    extends:
+      - String
+    description: Name of a Consumer Sentinel report category.
+  - concept: CategoryKey
+    type: ValueType
+    extends:
+      - String
+    description: Category name after stripping footnote markers such as the double dagger.
+  - concept: SubcategoryName
+    type: ValueType
+    extends:
+      - String
+    description: Name of a Consumer Sentinel report subcategory.
+  - concept: TheftTypeName
+    type: ValueType
+    extends:
+      - String
+    description: Name of an identity-theft type.
+  - concept: TheftSubtypeName
+    type: ValueType
+    extends:
+      - String
+    description: Name of an identity-theft subtype.
+  - concept: AgeRangeLabel
+    type: ValueType
+    extends:
+      - String
+    description: Age band used by the data book.
+    requires:
+      - AgeRangeLabel IN ('19 and Under','20 - 29','30 - 39','40 - 49','50 - 59','60 - 69','70 - 79','80 and Over')
+  - concept: ContactMethodName
+    type: ValueType
+    extends:
+      - String
+    description: Channel by which a fraudster first contacted the consumer.
+  - concept: PaymentMethodName
+    type: ValueType
+    extends:
+      - String
+    description: Payment method used to send money to a fraudster.
+  - concept: LossRangeLabel
+    type: ValueType
+    extends:
+      - String
+    description: Dollar-loss band label.
+  - concept: LossRangeGroup
+    type: ValueType
+    extends:
+      - String
+    description: Which of the two nested loss-band tables a range belongs to.
+    requires:
+      - LossRangeGroup IN ('01_to_10000','01_to_1000')
+  - concept: ReportTypeName
+    type: ValueType
+    extends:
+      - String
+    description: Consumer Sentinel report type.
+    requires:
+      - ReportTypeName IN ('Fraud','Identity Theft','Other')
+  - concept: ContributorName
+    type: ValueType
+    extends:
+      - String
+    description: Name of an organization that contributes reports to the Sentinel network.
+  - concept: ContributorGroup
+    type: ValueType
+    extends:
+      - String
+    description: Section of the contributor table in which an organization is reported.
+    requires:
+      - ContributorGroup IN ('FTC','Top Data Contributors','Other Data Contributors','State Law Enforcement Agencies')
+  - concept: ContributorType
+    type: ValueType
+    extends:
+      - String
+    description: Whether a contributor is the FTC or another organization.
+    requires:
+      - ContributorType IN ('FTC','Other Data Contributors')
+  - concept: MilitaryGroupType
+    type: ValueType
+    extends:
+      - String
+    description: Classification dimension for military consumers.
+    requires:
+      - MilitaryGroupType IN ('Military Status','Military Branch','Military Rank')
+  - concept: MilitaryGroupLabel
+    type: ValueType
+    extends:
+      - String
+    description: Value within a military classification dimension.
+  - concept: StatisticalAreaType
+    type: ValueType
+    extends:
+      - String
+    description: Whether a statistical area is metropolitan or micropolitan.
+    requires:
+      - StatisticalAreaType IN ('Metropolitan','Micropolitan')
+  - concept: USState
+    type: EntityType
+    description: A US state or territory for which Consumer Sentinel reports are tabulated.
+    identify_by:
+      - name
+    relationships:
+      - name: name
+        roles:
+          - concept: StateName
+        multiplicity: OneToOne
+        verbalizes:
+          - '{USState} is named {StateName}'
+  - concept: CombinedStatisticalArea
+    type: EntityType
+    description: A combined statistical area (CSA) grouping one or more MSAs.
+    identify_by:
+      - name
+    relationships:
+      - name: name
+        roles:
+          - concept: CsaName
+        multiplicity: OneToOne
+        verbalizes:
+          - '{CombinedStatisticalArea} is named {CsaName}'
+  - concept: MetropolitanArea
+    type: EntityType
+    description: A metropolitan or micropolitan statistical area used for geographic reporting.
+    identify_by:
+      - key
+    relationships:
+      - name: key
+        roles:
+          - concept: MsaKey
+        multiplicity: OneToOne
+        verbalizes:
+          - '{MetropolitanArea} is identified by {MsaKey}'
+      - name: name
+        roles:
+          - concept: MsaName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetropolitanArea} is named {MsaName}'
+      - name: csn_name
+        roles:
+          - concept: MsaName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetropolitanArea} has CSN label {MsaName}'
+      - name: population_2024
+        roles:
+          - concept: PopulationCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetropolitanArea} had population {PopulationCount} in 2024'
+      - name: population_2020
+        roles:
+          - concept: PopulationCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetropolitanArea} had population {PopulationCount} in 2020'
+      - name: population_change
+        roles:
+          - concept: PercentChange
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetropolitanArea} changed by {PercentChange} since 2020'
+      - name: area_type
+        roles:
+          - concept: StatisticalAreaType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetropolitanArea} is a {StatisticalAreaType} area'
+      - name: part_of_csa
+        roles:
+          - concept: CombinedStatisticalArea
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetropolitanArea} belongs to {CombinedStatisticalArea}'
+  - concept: ReportCategory
+    type: EntityType
+    description: A top-level Consumer Sentinel report category such as Imposter Scams.
+    identify_by:
+      - key
+    relationships:
+      - name: key
+        roles:
+          - concept: CategoryKey
+        multiplicity: OneToOne
+        verbalizes:
+          - '{ReportCategory} is identified by {CategoryKey}'
+      - name: name
+        roles:
+          - concept: CategoryName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ReportCategory} is named {CategoryName}'
+  - concept: IdentityTheftType
+    type: EntityType
+    description: A top-level identity-theft type such as Credit Card or Bank Account.
+    identify_by:
+      - name
+    relationships:
+      - name: name
+        roles:
+          - concept: TheftTypeName
+        multiplicity: OneToOne
+        verbalizes:
+          - '{IdentityTheftType} is named {TheftTypeName}'
+  - concept: IdentityTheftSubtype
+    type: EntityType
+    description: A subtype within an identity-theft type, such as New Accounts.
+    identify_by:
+      - type
+      - name
+    relationships:
+      - name: type
+        roles:
+          - concept: IdentityTheftType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{IdentityTheftSubtype} is a subtype of {IdentityTheftType}'
+      - name: name
+        roles:
+          - concept: TheftSubtypeName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{IdentityTheftSubtype} is named {TheftSubtypeName}'
+  - concept: DataContributor
+    type: EntityType
+    description: An organization that contributes consumer reports to the Sentinel network.
+    identify_by:
+      - name
+    relationships:
+      - name: name
+        roles:
+          - concept: ContributorName
+        multiplicity: OneToOne
+        verbalizes:
+          - '{DataContributor} is named {ContributorName}'
+      - name: group
+        roles:
+          - concept: ContributorGroup
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DataContributor} is listed under {ContributorGroup}'
+      - name: type
+        roles:
+          - concept: ContributorType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DataContributor} is of type {ContributorType}'
+      - name: is_aggregate
+        roles:
+          - concept: Boolean
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{DataContributor} is an aggregate row: {Boolean}'
+  - concept: ReportObservation
+    type: EntityType
+    description: Base concept for one published aggregate statistic in the Consumer Sentinel data book.
+  - concept: AnnualReportSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: Headline count of all Consumer Sentinel reports received in one calendar year.
+    identify_by:
+      - year
+    relationships:
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{AnnualReportSummary} is reported for {ReportingYear}'
+      - name: total_reports
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{AnnualReportSummary} totals {ReportCount}'
+  - concept: ReportTypeYearSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: Count of reports of one report type in one calendar year.
+    identify_by:
+      - year
+      - report_type
+    relationships:
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ReportTypeYearSummary} is reported for {ReportingYear}'
+      - name: report_type
+        roles:
+          - concept: ReportTypeName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ReportTypeYearSummary} covers report type {ReportTypeName}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ReportTypeYearSummary} counts {ReportCount}'
+  - concept: ReportTypeSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 count and share of reports for one report type.
+    identify_by:
+      - report_type
+      - year
+    relationships:
+      - name: report_type
+        roles:
+          - concept: ReportTypeName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ReportTypeSummary} covers report type {ReportTypeName}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ReportTypeSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ReportTypeSummary} counts {ReportCount}'
+      - name: share_of_reports
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ReportTypeSummary} has share {Percentage}'
+  - concept: CategorySummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 national report volume and share for one report category.
+    identify_by:
+      - category
+      - year
+    relationships:
+      - name: category
+        roles:
+          - concept: ReportCategory
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{CategorySummary} is about {ReportCategory}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{CategorySummary} is reported for {ReportingYear}'
+      - name: rank
+        roles:
+          - concept: Ranking
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{CategorySummary} has rank {Ranking}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{CategorySummary} counts {ReportCount}'
+      - name: share_of_reports
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{CategorySummary} has share {Percentage}'
+  - concept: CategoryYearSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: Report volume and share for one category in one year (2022-2024).
+    identify_by:
+      - year
+      - category
+    relationships:
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{CategoryYearSummary} is reported for {ReportingYear}'
+      - name: category
+        roles:
+          - concept: ReportCategory
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{CategoryYearSummary} is about {ReportCategory}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{CategoryYearSummary} counts {ReportCount}'
+      - name: share_of_reports
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{CategoryYearSummary} has share {Percentage}'
+  - concept: SubcategoryYearSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: Report volume and share for one subcategory of one category in one year.
+    identify_by:
+      - year
+      - category
+      - subcategory
+    relationships:
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{SubcategoryYearSummary} is reported for {ReportingYear}'
+      - name: category
+        roles:
+          - concept: ReportCategory
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{SubcategoryYearSummary} is about {ReportCategory}'
+      - name: subcategory
+        roles:
+          - concept: SubcategoryName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{SubcategoryYearSummary} has subcategory {SubcategoryName}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{SubcategoryYearSummary} counts {ReportCount}'
+      - name: share_of_reports
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{SubcategoryYearSummary} has share {Percentage}'
+  - concept: TopFraudCategorySummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 rank, volume and loss statistics for one of the ten largest fraud categories.
+    identify_by:
+      - category
+      - year
+    relationships:
+      - name: category
+        roles:
+          - concept: ReportCategory
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopFraudCategorySummary} is about {ReportCategory}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopFraudCategorySummary} is reported for {ReportingYear}'
+      - name: rank
+        roles:
+          - concept: Ranking
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopFraudCategorySummary} has rank {Ranking}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopFraudCategorySummary} counts {ReportCount}'
+      - name: pct_reporting_loss
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopFraudCategorySummary} has loss-reporting share {Percentage}'
+      - name: total_loss
+        roles:
+          - concept: MoneyUSDMillions
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopFraudCategorySummary} has total loss {MoneyUSDMillions}'
+      - name: median_loss
+        roles:
+          - concept: MoneyUSD
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopFraudCategorySummary} has median loss {MoneyUSD}'
+  - concept: TopTheftTypeSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 rank and report count for one identity-theft type.
+    identify_by:
+      - theft_type
+      - year
+    relationships:
+      - name: theft_type
+        roles:
+          - concept: IdentityTheftType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopTheftTypeSummary} concerns {IdentityTheftType}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopTheftTypeSummary} is reported for {ReportingYear}'
+      - name: rank
+        roles:
+          - concept: Ranking
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopTheftTypeSummary} has rank {Ranking}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopTheftTypeSummary} counts {ReportCount}'
+  - concept: TopOtherCategorySummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 rank and report count for one of the ten largest other report categories.
+    identify_by:
+      - category
+      - year
+    relationships:
+      - name: category
+        roles:
+          - concept: ReportCategory
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopOtherCategorySummary} is about {ReportCategory}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopOtherCategorySummary} is reported for {ReportingYear}'
+      - name: rank
+        roles:
+          - concept: Ranking
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopOtherCategorySummary} has rank {Ranking}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopOtherCategorySummary} counts {ReportCount}'
+  - concept: TopTheftTypeYearSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: Report count for one of the top three identity-theft types in one year.
+    identify_by:
+      - year
+      - theft_type
+    relationships:
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopTheftTypeYearSummary} is reported for {ReportingYear}'
+      - name: theft_type
+        roles:
+          - concept: IdentityTheftType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopTheftTypeYearSummary} concerns {IdentityTheftType}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TopTheftTypeYearSummary} counts {ReportCount}'
+  - concept: TheftSubtypeSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 report count and year-over-year change for one identity-theft subtype.
+    identify_by:
+      - subtype
+      - year
+    relationships:
+      - name: subtype
+        roles:
+          - concept: IdentityTheftSubtype
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TheftSubtypeSummary} concerns {IdentityTheftSubtype}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TheftSubtypeSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TheftSubtypeSummary} counts {ReportCount}'
+      - name: pct_change
+        roles:
+          - concept: PercentChange
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TheftSubtypeSummary} changed by {PercentChange}'
+  - concept: IdentityTheftAgeSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 identity-theft report count for one age band.
+    identify_by:
+      - age_range
+      - year
+    relationships:
+      - name: age_range
+        roles:
+          - concept: AgeRangeLabel
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{IdentityTheftAgeSummary} covers age range {AgeRangeLabel}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{IdentityTheftAgeSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{IdentityTheftAgeSummary} counts {ReportCount}'
+  - concept: TheftTypeAgeSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 identity-theft report count for one theft type and age band.
+    identify_by:
+      - theft_type
+      - age_range
+      - year
+    relationships:
+      - name: theft_type
+        roles:
+          - concept: IdentityTheftType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TheftTypeAgeSummary} concerns {IdentityTheftType}'
+      - name: age_range
+        roles:
+          - concept: AgeRangeLabel
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TheftTypeAgeSummary} covers age range {AgeRangeLabel}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TheftTypeAgeSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{TheftTypeAgeSummary} counts {ReportCount}'
+  - concept: StateTheftTypeSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 identity-theft report count and share for one theft type in one state.
+    identify_by:
+      - state
+      - theft_type
+      - year
+    relationships:
+      - name: state
+        roles:
+          - concept: USState
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateTheftTypeSummary} is for {USState}'
+      - name: theft_type
+        roles:
+          - concept: IdentityTheftType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateTheftTypeSummary} concerns {IdentityTheftType}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateTheftTypeSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateTheftTypeSummary} counts {ReportCount}'
+      - name: share_of_reports
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateTheftTypeSummary} has share {Percentage}'
+  - concept: StateCategorySummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 report count and share for one top-ten category in one state.
+    identify_by:
+      - state
+      - category
+      - year
+    relationships:
+      - name: state
+        roles:
+          - concept: USState
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateCategorySummary} is for {USState}'
+      - name: category
+        roles:
+          - concept: ReportCategory
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateCategorySummary} is about {ReportCategory}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateCategorySummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateCategorySummary} counts {ReportCount}'
+      - name: share_of_reports
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateCategorySummary} has share {Percentage}'
+  - concept: StateFraudSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 fraud report count, loss incidence and dollar losses for one state.
+    identify_by:
+      - state
+      - year
+    relationships:
+      - name: state
+        roles:
+          - concept: USState
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateFraudSummary} is for {USState}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateFraudSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateFraudSummary} counts {ReportCount}'
+      - name: pct_reporting_loss
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateFraudSummary} has loss-reporting share {Percentage}'
+      - name: total_loss
+        roles:
+          - concept: MoneyUSD
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateFraudSummary} has total loss {MoneyUSD}'
+      - name: median_loss
+        roles:
+          - concept: MoneyUSD
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateFraudSummary} has median loss {MoneyUSD}'
+  - concept: StateFraudRanking
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 state ranking by fraud and other reports per 100,000 residents.
+    identify_by:
+      - state
+      - year
+    relationships:
+      - name: state
+        roles:
+          - concept: USState
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateFraudRanking} is for {USState}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateFraudRanking} is reported for {ReportingYear}'
+      - name: rank
+        roles:
+          - concept: Ranking
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateFraudRanking} has rank {Ranking}'
+      - name: reports_per_100k
+        roles:
+          - concept: ReportsPer100K
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateFraudRanking} has rate {ReportsPer100K}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateFraudRanking} counts {ReportCount}'
+  - concept: StateTheftRanking
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 state ranking by identity-theft reports per 100,000 residents.
+    identify_by:
+      - state
+      - year
+    relationships:
+      - name: state
+        roles:
+          - concept: USState
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateTheftRanking} is for {USState}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateTheftRanking} is reported for {ReportingYear}'
+      - name: rank
+        roles:
+          - concept: Ranking
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateTheftRanking} has rank {Ranking}'
+      - name: reports_per_100k
+        roles:
+          - concept: ReportsPer100K
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateTheftRanking} has rate {ReportsPer100K}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateTheftRanking} counts {ReportCount}'
+  - concept: MetroFraudSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 national rank and volume of fraud and other reports for one statistical area.
+    identify_by:
+      - metro_area
+      - year
+    relationships:
+      - name: metro_area
+        roles:
+          - concept: MetropolitanArea
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetroFraudSummary} is for {MetropolitanArea}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetroFraudSummary} is reported for {ReportingYear}'
+      - name: rank
+        roles:
+          - concept: Ranking
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetroFraudSummary} has rank {Ranking}'
+      - name: reports_per_100k
+        roles:
+          - concept: ReportsPer100K
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetroFraudSummary} has rate {ReportsPer100K}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetroFraudSummary} counts {ReportCount}'
+      - name: area_type
+        roles:
+          - concept: StatisticalAreaType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetroFraudSummary} is of area type {StatisticalAreaType}'
+  - concept: MetroTheftSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 national rank and volume of identity-theft reports for one statistical area.
+    identify_by:
+      - metro_area
+      - year
+    relationships:
+      - name: metro_area
+        roles:
+          - concept: MetropolitanArea
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetroTheftSummary} is for {MetropolitanArea}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetroTheftSummary} is reported for {ReportingYear}'
+      - name: rank
+        roles:
+          - concept: Ranking
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetroTheftSummary} has rank {Ranking}'
+      - name: reports_per_100k
+        roles:
+          - concept: ReportsPer100K
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetroTheftSummary} has rate {ReportsPer100K}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetroTheftSummary} counts {ReportCount}'
+      - name: area_type
+        roles:
+          - concept: StatisticalAreaType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MetroTheftSummary} is of area type {StatisticalAreaType}'
+  - concept: StateMetroFraudSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 fraud and other report count for one statistical area as presented in one state file.
+    identify_by:
+      - reporting_state
+      - metro_area
+      - year
+    relationships:
+      - name: reporting_state
+        roles:
+          - concept: USState
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateMetroFraudSummary} is reported by {USState}'
+      - name: metro_area
+        roles:
+          - concept: MetropolitanArea
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateMetroFraudSummary} is for {MetropolitanArea}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateMetroFraudSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateMetroFraudSummary} counts {ReportCount}'
+      - name: area_type
+        roles:
+          - concept: StatisticalAreaType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateMetroFraudSummary} is of area type {StatisticalAreaType}'
+  - concept: StateMetroTheftSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 identity-theft report count for one statistical area as presented in one state file.
+    identify_by:
+      - reporting_state
+      - metro_area
+      - year
+    relationships:
+      - name: reporting_state
+        roles:
+          - concept: USState
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateMetroTheftSummary} is reported by {USState}'
+      - name: metro_area
+        roles:
+          - concept: MetropolitanArea
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateMetroTheftSummary} is for {MetropolitanArea}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateMetroTheftSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateMetroTheftSummary} counts {ReportCount}'
+      - name: area_type
+        roles:
+          - concept: StatisticalAreaType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{StateMetroTheftSummary} is of area type {StatisticalAreaType}'
+  - concept: ContactMethodSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 fraud report volume, loss incidence and losses for one contact method.
+    identify_by:
+      - contact_method
+      - year
+    relationships:
+      - name: contact_method
+        roles:
+          - concept: ContactMethodName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ContactMethodSummary} involves contact method {ContactMethodName}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ContactMethodSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ContactMethodSummary} counts {ReportCount}'
+      - name: share_of_reports
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ContactMethodSummary} has share {Percentage}'
+      - name: pct_with_loss
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ContactMethodSummary} has loss share {Percentage}'
+      - name: total_loss
+        roles:
+          - concept: MoneyUSDMillions
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ContactMethodSummary} has total loss {MoneyUSDMillions}'
+      - name: median_loss
+        roles:
+          - concept: MoneyUSD
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ContactMethodSummary} has median loss {MoneyUSD}'
+  - concept: PaymentMethodSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 fraud report volume and losses for one payment method.
+    identify_by:
+      - payment_method
+      - year
+    relationships:
+      - name: payment_method
+        roles:
+          - concept: PaymentMethodName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{PaymentMethodSummary} involves payment method {PaymentMethodName}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{PaymentMethodSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{PaymentMethodSummary} counts {ReportCount}'
+      - name: total_loss
+        roles:
+          - concept: MoneyUSDMillions
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{PaymentMethodSummary} has total loss {MoneyUSDMillions}'
+  - concept: FraudAgeSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 fraud report volume, loss incidence and losses for one age band.
+    identify_by:
+      - age_range
+      - year
+    relationships:
+      - name: age_range
+        roles:
+          - concept: AgeRangeLabel
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{FraudAgeSummary} covers age range {AgeRangeLabel}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{FraudAgeSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{FraudAgeSummary} counts {ReportCount}'
+      - name: share_of_reports
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{FraudAgeSummary} has share {Percentage}'
+      - name: total_loss
+        roles:
+          - concept: MoneyUSDMillions
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{FraudAgeSummary} has total loss {MoneyUSDMillions}'
+      - name: median_loss
+        roles:
+          - concept: MoneyUSD
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{FraudAgeSummary} has median loss {MoneyUSD}'
+      - name: pct_reporting_loss
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{FraudAgeSummary} has loss-reporting share {Percentage}'
+  - concept: LossRangeSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 fraud report count for one dollar-loss band in one of two nested band tables.
+    identify_by:
+      - loss_range_group
+      - amount_lost_range
+      - year
+    relationships:
+      - name: loss_range_group
+        roles:
+          - concept: LossRangeGroup
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{LossRangeSummary} belongs to band group {LossRangeGroup}'
+      - name: amount_lost_range
+        roles:
+          - concept: LossRangeLabel
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{LossRangeSummary} covers loss range {LossRangeLabel}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{LossRangeSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{LossRangeSummary} counts {ReportCount}'
+  - concept: FraudLossSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: '2024 headline fraud loss statistics: report volume, loss incidence, total and median loss.'
+    identify_by:
+      - year
+    relationships:
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{FraudLossSummary} is reported for {ReportingYear}'
+      - name: fraud_reports
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{FraudLossSummary} counts {ReportCount}'
+      - name: reports_with_loss
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{FraudLossSummary} has {ReportCount} with loss'
+      - name: pct_with_loss
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{FraudLossSummary} has loss share {Percentage}'
+      - name: total_loss
+        roles:
+          - concept: MoneyUSD
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{FraudLossSummary} has total loss {MoneyUSD}'
+      - name: median_loss
+        roles:
+          - concept: MoneyUSD
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{FraudLossSummary} has median loss {MoneyUSD}'
+  - concept: MilitaryReportTypeSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 report count for military consumers by report type.
+    identify_by:
+      - report_type
+      - year
+    relationships:
+      - name: report_type
+        roles:
+          - concept: ReportTypeName
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryReportTypeSummary} covers report type {ReportTypeName}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryReportTypeSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryReportTypeSummary} counts {ReportCount}'
+  - concept: MilitaryFraudSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 headline fraud loss statistics for military consumers.
+    identify_by:
+      - year
+    relationships:
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryFraudSummary} is reported for {ReportingYear}'
+      - name: fraud_reports
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryFraudSummary} counts {ReportCount}'
+      - name: reports_with_loss
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryFraudSummary} has {ReportCount} with loss'
+      - name: pct_with_loss
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryFraudSummary} has loss share {Percentage}'
+      - name: total_loss
+        roles:
+          - concept: MoneyUSDMillions
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryFraudSummary} has total loss {MoneyUSDMillions}'
+      - name: median_loss
+        roles:
+          - concept: MoneyUSD
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryFraudSummary} has median loss {MoneyUSD}'
+  - concept: MilitaryFraudCategorySummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 fraud rank, volume and losses for one fraud category among military consumers.
+    identify_by:
+      - category
+      - year
+    relationships:
+      - name: category
+        roles:
+          - concept: ReportCategory
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryFraudCategorySummary} is about {ReportCategory}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryFraudCategorySummary} is reported for {ReportingYear}'
+      - name: rank
+        roles:
+          - concept: Ranking
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryFraudCategorySummary} has rank {Ranking}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryFraudCategorySummary} counts {ReportCount}'
+      - name: pct_reporting_loss
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryFraudCategorySummary} has loss-reporting share {Percentage}'
+      - name: total_loss
+        roles:
+          - concept: MoneyUSDMillions
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryFraudCategorySummary} has total loss {MoneyUSDMillions}'
+      - name: median_loss
+        roles:
+          - concept: MoneyUSD
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryFraudCategorySummary} has median loss {MoneyUSD}'
+  - concept: MilitaryOtherCategorySummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 rank and volume for one other-report category among military consumers.
+    identify_by:
+      - category
+      - year
+    relationships:
+      - name: category
+        roles:
+          - concept: ReportCategory
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryOtherCategorySummary} is about {ReportCategory}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryOtherCategorySummary} is reported for {ReportingYear}'
+      - name: rank
+        roles:
+          - concept: Ranking
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryOtherCategorySummary} has rank {Ranking}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryOtherCategorySummary} counts {ReportCount}'
+  - concept: MilitaryTheftTypeSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 rank and volume for one identity-theft type among military consumers.
+    identify_by:
+      - theft_type
+      - year
+    relationships:
+      - name: theft_type
+        roles:
+          - concept: IdentityTheftType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryTheftTypeSummary} concerns {IdentityTheftType}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryTheftTypeSummary} is reported for {ReportingYear}'
+      - name: rank
+        roles:
+          - concept: Ranking
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryTheftTypeSummary} has rank {Ranking}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryTheftTypeSummary} counts {ReportCount}'
+  - concept: MilitaryTheftSubtypeSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 report count and year-over-year change for one identity-theft subtype among military consumers.
+    identify_by:
+      - subtype
+      - year
+    relationships:
+      - name: subtype
+        roles:
+          - concept: IdentityTheftSubtype
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryTheftSubtypeSummary} concerns {IdentityTheftSubtype}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryTheftSubtypeSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryTheftSubtypeSummary} counts {ReportCount}'
+      - name: pct_change
+        roles:
+          - concept: PercentChange
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryTheftSubtypeSummary} changed by {PercentChange}'
+  - concept: MilitaryGroupSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 report and fraud-loss statistics for one military status, branch or rank group.
+    identify_by:
+      - group_type
+      - group_value
+      - year
+    relationships:
+      - name: group_type
+        roles:
+          - concept: MilitaryGroupType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryGroupSummary} classifies by {MilitaryGroupType}'
+      - name: group_value
+        roles:
+          - concept: MilitaryGroupLabel
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryGroupSummary} has group value {MilitaryGroupLabel}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryGroupSummary} is reported for {ReportingYear}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryGroupSummary} counts {ReportCount}'
+      - name: fraud_report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryGroupSummary} counts {ReportCount} fraud reports'
+      - name: pct_reporting_fraud_loss
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryGroupSummary} has fraud-loss share {Percentage}'
+      - name: total_fraud_loss
+        roles:
+          - concept: MoneyUSDMillions
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryGroupSummary} has total fraud loss {MoneyUSDMillions}'
+      - name: median_fraud_loss
+        roles:
+          - concept: MoneyUSD
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MilitaryGroupSummary} has median fraud loss {MoneyUSD}'
+  - concept: ContributorYearSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: Report volume and share contributed by one organization in one year.
+    identify_by:
+      - year
+      - contributor
+      - contributor_group
+    relationships:
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ContributorYearSummary} is reported for {ReportingYear}'
+      - name: contributor
+        roles:
+          - concept: DataContributor
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ContributorYearSummary} is contributed by {DataContributor}'
+      - name: contributor_group
+        roles:
+          - concept: ContributorGroup
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ContributorYearSummary} is in contributor group {ContributorGroup}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ContributorYearSummary} counts {ReportCount}'
+      - name: share_of_reports
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{ContributorYearSummary} has share {Percentage}'
+  - concept: MajorContributorSummary
+    type: EntityType
+    extends:
+      - ReportObservation
+    description: 2024 report volume and share for one major data contributor or aggregate row.
+    identify_by:
+      - contributor
+      - year
+    relationships:
+      - name: contributor
+        roles:
+          - concept: DataContributor
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MajorContributorSummary} is contributed by {DataContributor}'
+      - name: year
+        roles:
+          - concept: ReportingYear
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MajorContributorSummary} is reported for {ReportingYear}'
+      - name: contributor_type
+        roles:
+          - concept: ContributorType
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MajorContributorSummary} has {ContributorType}'
+      - name: is_aggregate
+        roles:
+          - concept: Boolean
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MajorContributorSummary} has {Boolean}'
+      - name: report_count
+        roles:
+          - concept: ReportCount
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MajorContributorSummary} counts {ReportCount}'
+      - name: share_of_reports
+        roles:
+          - concept: Percentage
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{MajorContributorSummary} has share {Percentage}'

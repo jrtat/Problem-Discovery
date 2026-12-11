@@ -1,0 +1,494 @@
+# Mapping layer: binds semantic-model columns to ontology concepts and relationships.
+# Every expression is a dataset.field declared in 151159190.semantic_model.yaml.
+version: 0.2.0.dev0
+name: retail_sales_dw_mapping
+ontology_ref: {name: RetailSalesDW, iri: ./151159190.ontology.yaml}
+semantic_model_ref: {name: retail_sales_dw, iri: ./151159190.semantic_model.yaml}
+concept_mappings:
+  # ------------------------------------------------------------------------ Customer
+  - concept: Customer
+    object_mappings:
+      - referent_mappings:
+          - {relationship: key, expression: dim_customer.CustomerSK}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: key, expression: dim_customer.CustomerSK}
+        children:
+          - relationship: name
+            object_mapping: {concept: CustomerName, expression: dim_customer.CustomerName}
+          - relationship: customer_type
+            object_mapping: {concept: CustomerType, expression: dim_customer.CustomerType}
+          - relationship: geography
+            object_mapping:
+              concept: Geography
+              referent_mappings:
+                - {relationship: key, expression: dim_customer.CustomerGeographySK}
+          - relationship: yearly_income
+            object_mapping: {concept: MoneyUSD, expression: dim_customer.YearlyIncome}
+          - relationship: company_revenue
+            object_mapping: {concept: MoneyUSD, expression: dim_customer.YearlyIncome}
+          - relationship: birth_date
+            object_mapping: {concept: CalendarDate, expression: dim_customer.BirthDate}
+          - relationship: marital_status
+            object_mapping: {concept: MaritalStatus, expression: dim_customer.MaritalStatus}
+          - relationship: gender
+            object_mapping: {concept: Gender, expression: dim_customer.Gender}
+          - relationship: total_children
+            object_mapping: {concept: Quantity, expression: dim_customer.TotalChildren}
+          - relationship: children_at_home
+            object_mapping: {concept: Quantity, expression: dim_customer.NumberChildrenAtHome}
+          - relationship: education
+            object_mapping: {concept: EducationLevel, expression: dim_customer.Education}
+          - relationship: occupation
+            object_mapping: {concept: Occupation, expression: dim_customer.Occupation}
+          - relationship: house_owner
+            object_mapping: {concept: HouseOwnerFlag, expression: dim_customer.HouseOwnerFlag}
+          - relationship: cars_owned
+            object_mapping: {concept: Quantity, expression: dim_customer.NumberCarsOwned}
+          - relationship: first_purchase_date
+            object_mapping: {concept: CalendarDate, expression: dim_customer.DateFirstPurchase}
+
+  # ----------------------------------------------------------------------- Geography
+  # One concept, two physical extracts that share the same city key space and attributes.
+  - concept: Geography
+    object_mappings:
+      - referent_mappings:
+          - {relationship: key, expression: dim_geography_customer.CustomerGeographySK}
+      - referent_mappings:
+          - {relationship: key, expression: dim_geography_store.StoreGeographySK}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: key, expression: dim_geography_customer.CustomerGeographySK}
+        children:
+          - relationship: continent
+            object_mapping: {concept: ContinentName, expression: dim_geography_customer.Cust_ContinentName}
+          - relationship: continent_code
+            object_mapping: {concept: ContinentCode, expression: dim_geography_customer.Cust_ContinentCode}
+          - relationship: country
+            object_mapping: {concept: CountryName, expression: dim_geography_customer.Cust_Country}
+          - relationship: country_formal
+            object_mapping: {concept: CountryName, expression: dim_geography_customer.Cust_Country_Formal}
+          - relationship: country_code_a2
+            object_mapping: {concept: CountryCodeA2, expression: dim_geography_customer.Cust_Country_A2}
+          - relationship: country_code_a3
+            object_mapping: {concept: CountryCodeA3, expression: dim_geography_customer.Cust_Country_A3}
+          - relationship: region
+            object_mapping: {concept: RegionName, expression: dim_geography_customer.Cust_RegionStateProvince}
+          - relationship: region_code_a2
+            object_mapping: {concept: RegionCodeA2, expression: dim_geography_customer.Cust_Region_A2}
+          - relationship: region_code_a4
+            object_mapping: {concept: RegionCodeA4, expression: dim_geography_customer.Cust_Region_A4}
+          - relationship: city
+            object_mapping: {concept: CityName, expression: dim_geography_customer.Cust_City}
+          - relationship: city_alt_name
+            object_mapping: {concept: CityName, expression: dim_geography_customer.Cust_City_AltName}
+          - relationship: latitude
+            object_mapping: {concept: Latitude, expression: dim_geography_customer.Cust_Latitude}
+          - relationship: longitude
+            object_mapping: {concept: Longitude, expression: dim_geography_customer.Cust_Longitude}
+      - object_mapping:
+          referent_mappings:
+            - {relationship: key, expression: dim_geography_store.StoreGeographySK}
+        children:
+          - relationship: continent
+            object_mapping: {concept: ContinentName, expression: dim_geography_store.Store_ContinentName}
+          - relationship: continent_code
+            object_mapping: {concept: ContinentCode, expression: dim_geography_store.Store_ContinentCode}
+          - relationship: country
+            object_mapping: {concept: CountryName, expression: dim_geography_store.Store_Country}
+          - relationship: country_formal
+            object_mapping: {concept: CountryName, expression: dim_geography_store.Store_Country_Formal}
+          - relationship: country_code_a2
+            object_mapping: {concept: CountryCodeA2, expression: dim_geography_store.Store_Country_A2}
+          - relationship: country_code_a3
+            object_mapping: {concept: CountryCodeA3, expression: dim_geography_store.Store_Country_A3}
+          - relationship: region
+            object_mapping: {concept: RegionName, expression: dim_geography_store.Store_RegionStateProvince}
+          - relationship: region_code_a2
+            object_mapping: {concept: RegionCodeA2, expression: dim_geography_store.Store_Region_A2}
+          - relationship: region_code_a4
+            object_mapping: {concept: RegionCodeA4, expression: dim_geography_store.Store_Region_A4}
+          - relationship: city
+            object_mapping: {concept: CityName, expression: dim_geography_store.Store_City}
+          - relationship: city_alt_name
+            object_mapping: {concept: CityName, expression: dim_geography_store.Store_City_AltName}
+          - relationship: latitude
+            object_mapping: {concept: Latitude, expression: dim_geography_store.Store_Latitude}
+          - relationship: longitude
+            object_mapping: {concept: Longitude, expression: dim_geography_store.Store_Longitude}
+
+  # ------------------------------------------------------------------ SalesTerritory
+  - concept: SalesTerritory
+    object_mappings:
+      - referent_mappings:
+          - {relationship: key, expression: dim_sales_territory.SalesTerritorySK}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: key, expression: dim_sales_territory.SalesTerritorySK}
+        children:
+          - relationship: label
+            object_mapping: {concept: TerritoryLabel, expression: dim_sales_territory.SalesTerritoryLabel}
+          - relationship: name
+            object_mapping: {concept: TerritoryName, expression: dim_sales_territory.SalesTerritoryName}
+          - relationship: region
+            object_mapping: {concept: RegionName, expression: dim_sales_territory.SalesTerritoryRegion}
+          - relationship: country
+            object_mapping: {concept: CountryName, expression: dim_sales_territory.SalesTerritoryCountry}
+          - relationship: continent_group
+            object_mapping: {concept: ContinentName, expression: dim_sales_territory.SalesTerritoryGroup}
+          - relationship: level
+            object_mapping: {concept: Quantity, expression: dim_sales_territory.SalesTerritoryLevel}
+          - relationship: manager
+            object_mapping:
+              concept: SalesPerson
+              referent_mappings:
+                - {relationship: id, expression: dim_sales_territory.SalesTerritoryManager}
+          - relationship: status
+            object_mapping: {concept: TerritoryStatus, expression: dim_sales_territory.SalesTerritoryStatus}
+          - relationship: start_date
+            object_mapping: {concept: CalendarDate, expression: dim_sales_territory.SalesTerritoryStartDate}
+          - relationship: end_date
+            object_mapping: {concept: CalendarDate, expression: dim_sales_territory.SalesTerritoryEndDate}
+          - relationship: geography
+            object_mapping:
+              concept: Geography
+              referent_mappings:
+                - {relationship: key, expression: dim_sales_territory.SalesTerritoryGeographySK}
+
+  # --------------------------------------------------------------------------- Store
+  - concept: Store
+    object_mappings:
+      - referent_mappings:
+          - {relationship: key, expression: dim_store.StoreSK}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: key, expression: dim_store.StoreSK}
+        children:
+          - relationship: entity_key
+            object_mapping: {concept: StoreEntityKey, expression: dim_store.EntityKey}
+          - relationship: name
+            object_mapping: {concept: StoreName, expression: dim_store.StoreName}
+          - relationship: description
+            object_mapping: {concept: DescriptionText, expression: dim_store.StoreDescription}
+          - relationship: store_type
+            object_mapping: {concept: StoreType, expression: dim_store.StoreType}
+          - relationship: status
+            object_mapping: {concept: StoreStatus, expression: dim_store.StoreStatus}
+          - relationship: open_date
+            object_mapping: {concept: CalendarDate, expression: dim_store.StoreOpenDate}
+          - relationship: close_date
+            object_mapping: {concept: CalendarDate, expression: dim_store.StoreCloseDate}
+          - relationship: close_reason
+            object_mapping: {concept: StoreCloseReason, expression: dim_store.StoreCloseReason}
+          - relationship: employee_count
+            object_mapping: {concept: Quantity, expression: dim_store.EmployeeCount}
+          - relationship: selling_area
+            object_mapping: {concept: SellingAreaSize, expression: dim_store.SellingAreaSize}
+          - relationship: last_remodel_date
+            object_mapping: {concept: CalendarDate, expression: dim_store.LastRemodelDate}
+          - relationship: zip_code
+            object_mapping: {concept: ZipCode, expression: dim_store.ZipCode}
+          - relationship: zip_extension
+            object_mapping: {concept: ZipCode, expression: dim_store.ZipCodeExtension}
+          - relationship: territory
+            object_mapping:
+              concept: SalesTerritory
+              referent_mappings:
+                - {relationship: key, expression: dim_store.SalesTerritorySK}
+          - relationship: geography
+            object_mapping:
+              concept: Geography
+              referent_mappings:
+                - {relationship: key, expression: dim_store.StoreGeographySK}
+          - relationship: manager
+            object_mapping:
+              concept: SalesPerson
+              referent_mappings:
+                - {relationship: id, expression: dim_store.StoreManager}
+
+  # ------------------------------------------------------------------------- Product
+  - concept: Product
+    object_mappings:
+      - referent_mappings:
+          - {relationship: key, expression: dim_product.ProductSK}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: key, expression: dim_product.ProductSK}
+        children:
+          - relationship: product_id
+            object_mapping: {concept: ProductId, expression: dim_product.Product_ID}
+          - relationship: brand_id
+            object_mapping: {concept: BrandId, expression: dim_product.Brand_ID}
+          - relationship: label
+            object_mapping: {concept: ProductLabel, expression: dim_product.ProductLabel}
+          - relationship: name
+            object_mapping: {concept: ProductName, expression: dim_product.ProductName}
+          - relationship: description
+            object_mapping: {concept: DescriptionText, expression: dim_product.ProductDescription}
+          - relationship: manufacturer
+            object_mapping: {concept: ManufacturerName, expression: dim_product.Manufacturer}
+          - relationship: brand
+            object_mapping: {concept: BrandName, expression: dim_product.BrandName}
+          - relationship: product_class
+            object_mapping: {concept: ProductClass, expression: dim_product.ClassName}
+          - relationship: class_code
+            object_mapping: {concept: LookupCode, expression: dim_product.ClassID}
+          - relationship: style
+            object_mapping: {concept: StyleName, expression: dim_product.StyleName}
+          - relationship: style_code
+            object_mapping: {concept: LookupCode, expression: dim_product.StyleID}
+          - relationship: color
+            object_mapping: {concept: ColorName, expression: dim_product.ColorName}
+          - relationship: color_code
+            object_mapping: {concept: LookupCode, expression: dim_product.ColorID}
+          - relationship: size
+            object_mapping: {concept: ProductSize, expression: dim_product.ProductSize}
+          - relationship: size_range
+            object_mapping: {concept: SizeRange, expression: dim_product.SizeRange}
+          - relationship: size_unit
+            object_mapping: {concept: UnitOfMeasure, expression: dim_product.SizeUnitMeasureID}
+          - relationship: weight
+            object_mapping: {concept: WeightPounds, expression: dim_product.ProductWeight}
+          - relationship: weight_unit
+            object_mapping: {concept: WeightUnit, expression: dim_product.WeightUnitMeasureID}
+          - relationship: unit_of_measure
+            object_mapping: {concept: UnitOfMeasure, expression: dim_product.UnitOfMeasureName}
+          - relationship: unit_of_measure_code
+            object_mapping: {concept: LookupCode, expression: dim_product.UnitOfMeasureID}
+          - relationship: stock_type
+            object_mapping: {concept: StockType, expression: dim_product.StockTypeName}
+          - relationship: stock_type_code
+            object_mapping: {concept: LookupCode, expression: dim_product.StockTypeID}
+          - relationship: status
+            object_mapping: {concept: ProductStatus, expression: dim_product.Product}
+          - relationship: available_date
+            object_mapping: {concept: CalendarDate, expression: dim_product.AvailableForSaleDate}
+          - relationship: stop_sale_date
+            object_mapping: {concept: CalendarDate, expression: dim_product.StopSaleDate}
+          - relationship: subcategory
+            object_mapping:
+              concept: ProductSubcategory
+              referent_mappings:
+                - {relationship: key, expression: dim_product.ProductSubcategoryKey}
+
+  # -------------------------------------------------------------- ProductSubcategory
+  # Denormalised inside the product table: the same subcategory repeats on every product row.
+  - concept: ProductSubcategory
+    object_mappings:
+      - referent_mappings:
+          - {relationship: key, expression: dim_product.ProductSubcategoryKey}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: key, expression: dim_product.ProductSubcategoryKey}
+        children:
+          - relationship: label
+            object_mapping: {concept: SubcategoryLabel, expression: dim_product.ProductSubcategoryLabel}
+          - relationship: name
+            object_mapping: {concept: SubcategoryName, expression: dim_product.ProductSubcategoryName}
+          - relationship: description
+            object_mapping: {concept: DescriptionText, expression: dim_product.ProductSubcategoryDescription}
+          - relationship: category
+            object_mapping:
+              concept: ProductCategory
+              referent_mappings:
+                - {relationship: key, expression: dim_product.ProductCategoryKey}
+
+  # ----------------------------------------------------------------- ProductCategory
+  - concept: ProductCategory
+    object_mappings:
+      - referent_mappings:
+          - {relationship: key, expression: dim_product.ProductCategoryKey}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: key, expression: dim_product.ProductCategoryKey}
+        children:
+          - relationship: label
+            object_mapping: {concept: CategoryLabel, expression: dim_product.ProductCategoryLabel}
+          - relationship: name
+            object_mapping: {concept: CategoryName, expression: dim_product.ProductCategoryName}
+          - relationship: description
+            object_mapping: {concept: DescriptionText, expression: dim_product.ProductCategoryDescription}
+
+  # ----------------------------------------------------------------------- Promotion
+  - concept: Promotion
+    object_mappings:
+      - referent_mappings:
+          - {relationship: key, expression: dim_promotion.PromotionSK}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: key, expression: dim_promotion.PromotionSK}
+        children:
+          - relationship: label
+            object_mapping: {concept: PromotionLabel, expression: dim_promotion.PromotionLabel}
+          - relationship: name
+            object_mapping: {concept: PromotionName, expression: dim_promotion.PromotionName}
+          - relationship: description
+            object_mapping: {concept: DescriptionText, expression: dim_promotion.PromotionDescription}
+          - relationship: discount_rate
+            object_mapping: {concept: DiscountRate, expression: dim_promotion.PromotionDiscountPercent}
+          - relationship: promotion_type
+            object_mapping: {concept: PromotionType, expression: dim_promotion.PromotionType}
+          - relationship: promotion_category
+            object_mapping: {concept: PromotionCategory, expression: dim_promotion.PromotionCategory}
+          - relationship: start_date
+            object_mapping: {concept: CalendarDate, expression: dim_promotion.PromotionStartDate}
+          - relationship: end_date
+            object_mapping: {concept: CalendarDate, expression: dim_promotion.PromotionEndDate}
+
+  # ------------------------------------------------------------------------- Channel
+  # Degenerate dimension: it has no reference table of its own in the lake.
+  - concept: Channel
+    object_mappings:
+      - referent_mappings:
+          - {relationship: key, expression: fact_online_sales.ChannelSK}
+
+  # --------------------------------------------------------------------- SalesPerson
+  # Two manager columns from two tables share one identifier space; no person table exists.
+  - concept: SalesPerson
+    object_mappings:
+      - referent_mappings:
+          - {relationship: id, expression: dim_store.StoreManager}
+      - referent_mappings:
+          - {relationship: id, expression: dim_sales_territory.SalesTerritoryManager}
+
+  # --------------------------------------------------------------------------- Sale
+  - concept: Sale
+    object_mappings:
+      - referent_mappings:
+          - {relationship: order_number, expression: fact_online_sales.SalesOrderNumber}
+          - {relationship: line_number, expression: fact_online_sales.SalesOrderLineNumber}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: order_number, expression: fact_online_sales.SalesOrderNumber}
+            - {relationship: line_number, expression: fact_online_sales.SalesOrderLineNumber}
+        children:
+          - relationship: customer
+            object_mapping:
+              concept: Customer
+              referent_mappings:
+                - {relationship: key, expression: fact_online_sales.CustomerSK}
+          - relationship: store
+            object_mapping:
+              concept: Store
+              referent_mappings:
+                - {relationship: key, expression: fact_online_sales.StoreSK}
+          - relationship: product
+            object_mapping:
+              concept: Product
+              referent_mappings:
+                - {relationship: key, expression: fact_online_sales.ProductSK}
+          - relationship: promotion
+            object_mapping:
+              concept: Promotion
+              referent_mappings:
+                - {relationship: key, expression: fact_online_sales.PromotionSK}
+          - relationship: channel
+            object_mapping:
+              concept: Channel
+              referent_mappings:
+                - {relationship: key, expression: fact_online_sales.ChannelSK}
+          - relationship: geography
+            object_mapping:
+              concept: Geography
+              referent_mappings:
+                - {relationship: key, expression: fact_online_sales.GeographySK}
+          - relationship: sale_date
+            object_mapping: {concept: SaleDate, expression: fact_online_sales.SalesDate}
+          - relationship: date_key
+            object_mapping: {concept: DateKey, expression: fact_online_sales.SalesDateSK}
+          - relationship: sales_quantity
+            object_mapping: {concept: Quantity, expression: fact_online_sales.SalesQuantity}
+          - relationship: return_quantity
+            object_mapping: {concept: Quantity, expression: fact_online_sales.ReturnQuantity}
+          - relationship: sales_amount
+            object_mapping: {concept: MoneyUSD, expression: fact_online_sales.SalesAmount}
+          - relationship: return_amount
+            object_mapping: {concept: MoneyUSD, expression: fact_online_sales.ReturnAmount}
+          - relationship: discount_amount
+            object_mapping: {concept: MoneyUSD, expression: fact_online_sales.DiscountAmount}
+          - relationship: total_cost
+            object_mapping: {concept: MoneyUSD, expression: fact_online_sales.TotalCost}
+custom_extensions:
+  - vendor_name: EOB
+    data: |
+      {"eob_version": "0.2",
+       "provenance": {"method": "llm", "author": "ontologybench-agent"},
+       "conditional_mappings": [
+         {"target": "Customer.yearly_income",
+          "when": "dim_customer.CustomerType = 'Person'",
+          "roles": {"Customer": "dim_customer.CustomerSK", "MoneyUSD": "dim_customer.YearlyIncome"},
+          "description": "Personal annual income for the 9,444 Person rows (10,000-170,000).",
+          "confidence": 0.95},
+         {"target": "Customer.company_revenue",
+          "when": "dim_customer.CustomerType = 'Company'",
+          "roles": {"Customer": "dim_customer.CustomerSK", "MoneyUSD": "dim_customer.YearlyIncome"},
+          "description": "Company annual revenue read from the same column for the 101 Company rows (10,000,000-2,449,999,870); the two value ranges do not overlap.",
+          "confidence": 0.95}
+       ],
+       "annotations": [
+         {"target": "Geography",
+          "description": "One city dimension is split into two physical extracts: a customer-side extract (173 cities) and a store-side extract (52 cities). The 52 store-side keys are a subset of the customer-side keys and all attributes agree on the 52 shared keys, so both map to the same concept; the customer-side extract has 18 cities no customer uses.",
+          "confidence": 0.85,
+          "note": "Verified by comparing every non-key attribute on the 52 shared geography keys."},
+         {"target": "Geography.continent_code",
+          "description": "'NA' is the code for North America, not a missing value. The CSVs must be read with keep_default_na=false and an explicit empty-string null value.",
+          "confidence": 0.99,
+          "note": "pandas' default NA list turns 'NA' into NaN, which would silently erase 45 of 173 customer geography rows."},
+         {"target": "Geography.city",
+          "description": "City name is missing on 11 of 173 customer-side rows and 5 of 63 store-side rows; the alternative city label is never blank and is the safer display name.",
+          "confidence": 0.9},
+         {"target": "SalesTerritory.geography",
+          "description": "Only 52 of the 265 territories resolve to the store-side geography extract (53 to the customer-side one) because the territory dimension points at the full city geography, which is not in the lake. Territory region, country and continent attributes stay usable for unmatched rows.",
+          "confidence": 0.6,
+          "note": "Join coverage measured on SalesTerritoryGeographySK: 52/265 against the store extract, 53/265 against the customer extract."},
+         {"target": "Channel",
+          "description": "No channel reference table exists in the lake. Only channel key 2 occurs in the sales data, and the three selling stores are all of type Online, which supports reading key 2 as the online channel; the mapping therefore carries just the identifier.",
+          "confidence": 0.5,
+          "note": "Inference from StoreType='Online' for StoreSK 197, 302 and 303; no independent channel value can be verified."},
+         {"target": "SalesPerson",
+          "description": "Store managers and territory managers occupy one identifier space: all 53 store managers also appear as territory managers, and 62 of 63 stores are managed by the same person as their territory. The person reference table itself is missing, so only the identifier is mapped.",
+          "confidence": 0.75,
+          "note": "Two manager columns (store manager, territory manager) are supplied as alternative object mappings for the same concept."},
+         {"target": "Sale",
+          "description": "Grain is one product line per sales order: order number plus line number is unique over 220,809 rows, while customer, store, channel, date, promotion and geography are constant within an order. The extract is a sample - 3 of 63 stores, 1 of 28 promotions, one channel and only the months April-October of 2012-2014 - so totals must not be read as full-warehouse totals. No date dimension is present.",
+          "confidence": 0.95,
+          "note": "Functional dependency checked by grouping 84,659 orders: no order has more than one customer/store/channel/date/promotion/geography."},
+         {"target": "Sale.geography",
+          "description": "The order-line geography is the selling store's city, not the customer's: it equals the store geography on all 220,809 valid rows. It duplicates the path through the store and should not be combined with it.",
+          "confidence": 0.9},
+         {"target": "Sale.order_number",
+          "description": "Order numbers are 14-character strings and include an alphanumeric 'CS' infix for 1,408 orders. Their first eight digits look like a date that is exactly five years earlier than the sale date with the same month and day, so they must not be parsed as a date or cast to a number.",
+          "confidence": 0.9,
+          "note": "Prefix minus sale date is -5 years for all 220,809 rows; month-day matches in all rows."},
+         {"target": "Sale.return_quantity",
+          "description": "Returns and discounts are structurally empty in this extract: return quantity, return amount and discount amount are 0 on every row, and sales quantity is 1 on every row. Return and discount analysis is therefore meaningless here.",
+          "confidence": 0.99},
+         {"target": "Sale.sales_amount",
+          "description": "All monetary columns are assumed to be US dollars. No currency column exists anywhere in the lake; the assumption rests on the Contoso retail source.",
+          "confidence": 0.75},
+         {"target": "Store",
+          "description": "Store opening dates (2014-2019) are later than most sales (2012-2014), so the opening date cannot be used to decide whether a sale is valid, and store status/close dates do not describe the sales period.",
+          "confidence": 0.9,
+          "note": "51 stores open in 2014, while the fact table starts on 2012-04-01."},
+         {"target": "Store.selling_area",
+          "description": "Selling area has no stored unit. Values are 450-1,125 except the two Asian stores at 93,800, which is about a hundred times larger and looks like a data-entry or unit error.",
+          "confidence": 0.5},
+         {"target": "Product.size",
+          "description": "Product dimensions are free text of the form width x depth x height with one or two spaces around the 'x' and occasional leading whitespace; the unit comes from the separate unit-of-measure column (inches), so the text must be split before any numeric comparison.",
+          "confidence": 0.85},
+         {"target": "ProductSubcategory",
+          "description": "The category and subcategory levels are denormalised inside the product table, so their attributes repeat on every product row. The mapping still yields the 12 subcategories and 2 categories as distinct instances, and each subcategory belongs to exactly one category.",
+          "confidence": 0.9},
+         {"target": "Customer.yearly_income",
+          "description": "Annual income is polysemous: personal income for Person customers and company revenue for Company customers, separated by CustomerType. Mapping both relationships to the same column is intentional and the conditional mappings state when each applies.",
+          "confidence": 0.95}
+       ]}

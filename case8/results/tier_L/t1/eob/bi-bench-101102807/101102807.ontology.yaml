@@ -1,0 +1,261 @@
+# Ontology layer - domain concepts for the Atliq Hardwares sales lake (no table or column names).
+version: 0.2.0.dev0
+name: AtliqHardwareSales
+description: >-
+  Concepts for Atliq Hardwares retail sales. Products, customers and markets are reference entities, the
+  calendar is a day-to-month hierarchy, a sales line is an event that links one product, one customer, one
+  market and one day and carries local-currency revenue plus INR-normalised money, and a profit-target
+  option is a standalone selectable margin target.
+ontology:
+  # ------------------------------------------------------------------ value types
+  - concept: ProductCode
+    type: ValueType
+    extends: [String]
+    requires: ["ProductCode LIKE 'Prod%'"]
+    description: Opaque product identifier of the form Prod###.
+  - concept: ProductType
+    type: ValueType
+    extends: [String]
+    requires: ["ProductType IN ('Own Brand', 'Distribution')"]
+    description: Ownership type of a product, either sold under the retailer's own brand or a distributed third-party brand.
+  - concept: CustomerCode
+    type: ValueType
+    extends: [String]
+    requires: ["CustomerCode LIKE 'Cus%'"]
+    description: Opaque customer identifier of the form Cus###.
+  - concept: CustomerName
+    type: ValueType
+    extends: [String]
+    description: Trading name under which a customer buys.
+  - concept: CustomerType
+    type: ValueType
+    extends: [String]
+    requires: ["CustomerType IN ('Brick & Mortar', 'E-Commerce')"]
+    description: Sales channel of a customer.
+  - concept: MarketCode
+    type: ValueType
+    extends: [String]
+    requires: ["MarketCode LIKE 'Mark%'"]
+    description: Opaque market identifier of the form Mark###.
+  - concept: MarketName
+    type: ValueType
+    extends: [String]
+    description: City name of a market. It is a label rather than a key, because two market codes share one city name.
+  - concept: SalesZone
+    type: ValueType
+    extends: [String]
+    requires: ["SalesZone IN ('North', 'South', 'Central')"]
+    description: Geographic zone that groups markets for regional roll-ups.
+  - concept: CurrencyCode
+    type: ValueType
+    extends: [String]
+    requires: ["CurrencyCode IN ('INR', 'USD')"]
+    description: Currency in which a sales line's own amount is denominated.
+  - concept: LocalCurrencyAmount
+    type: ValueType
+    extends: [Decimal]
+    description: >-
+      Monetary amount expressed in the currency of the row it belongs to. Values are only comparable after
+      normalisation to a single currency.
+  - concept: MoneyINR
+    type: ValueType
+    extends: [Decimal]
+    description: Monetary amount in Indian rupees, either revenue, gross profit or cost of goods.
+  - concept: UnitsSold
+    type: ValueType
+    extends: [Integer]
+    requires: ["UnitsSold >= 1"]
+    description: Count of product units on a sales line.
+  - concept: MarginRate
+    type: ValueType
+    extends: [Decimal]
+    requires: ["MarginRate >= -0.35", "MarginRate <= 0.40"]
+    description: >-
+      Gross margin as a fraction of revenue, where 0.39 means a 39% margin and a negative value means the
+      line was sold below cost. It is a ratio, not a 0-100 percentage.
+  - concept: ProfitTargetRate
+    type: ValueType
+    extends: [Decimal]
+    requires: ["ProfitTargetRate >= -0.05", "ProfitTargetRate <= 0.15"]
+    description: >-
+      A selectable profit-margin target expressed as a fraction of revenue, on the same scale as a margin
+      rate so that the two can be compared directly.
+  - concept: CalendarDate
+    type: ValueType
+    extends: [Date]
+    description: A calendar day.
+  - concept: MonthStart
+    type: ValueType
+    extends: [Date]
+    description: First day of a calendar month; used as the identifier of a month.
+  - concept: YearNumber
+    type: ValueType
+    extends: [Integer]
+    description: Calendar year of a day or month, as a number rather than a date.
+  - concept: MonthName
+    type: ValueType
+    extends: [String]
+    description: English name of a calendar month, which is a year-less label and needs the year to be ordered.
+  - concept: MonthLabel
+    type: ValueType
+    extends: [String]
+    description: Compact month label combining a two-digit year and an abbreviated month, for example 18-Jan.
+  # ------------------------------------------------------------------ base event concept
+  - concept: Event
+    type: EntityType
+    description: EOB convention - root of all event concepts; a sales line is the only event type in this ontology.
+  # ------------------------------------------------------------------ entity types
+  - concept: Product
+    type: EntityType
+    description: >-
+      A product sold by Atliq Hardwares. The product master is a partial extract, so some products appearing
+      in sales lines have no Product instance.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: ProductCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{Product} is identified by {ProductCode}']
+      - name: product_type
+        roles: [{concept: ProductType}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} is of type {ProductType}']
+  - concept: Customer
+    type: EntityType
+    description: A retail account buying from Atliq Hardwares, either a physical store or an online seller.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: CustomerCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{Customer} is identified by {CustomerCode}']
+      - name: name
+        roles: [{concept: CustomerName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} trades as {CustomerName}']
+      - name: customer_type
+        roles: [{concept: CustomerType}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} buys through the {CustomerType} channel']
+  - concept: Market
+    type: EntityType
+    description: A city-level sales market that belongs to one geographic zone.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: MarketCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{Market} is identified by {MarketCode}']
+      - name: name
+        roles: [{concept: MarketName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Market} is named {MarketName}']
+      - name: zone
+        roles: [{concept: SalesZone}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Market} lies in the {SalesZone} zone']
+  - concept: Month
+    type: EntityType
+    description: >-
+      A calendar month, identified by its first day. Months are derived from the daily calendar and have no
+      table of their own.
+    identify_by: [start_date]
+    relationships:
+      - name: start_date
+        roles: [{concept: MonthStart}]
+        multiplicity: OneToOne
+        verbalizes: ['{Month} starts on {MonthStart}']
+      - name: year
+        roles: [{concept: YearNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Month} falls in {YearNumber}']
+      - name: month_name
+        roles: [{concept: MonthName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Month} is called {MonthName}']
+      - name: label
+        roles: [{concept: MonthLabel}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Month} is labelled {MonthLabel}']
+        derived_by: ["TO_CHAR(Month.start_date, 'YY-Mon')"]
+  - concept: CalendarDay
+    type: EntityType
+    description: A day on the reporting calendar, which rolls up to exactly one month.
+    identify_by: [date]
+    relationships:
+      - name: date
+        roles: [{concept: CalendarDate}]
+        multiplicity: OneToOne
+        verbalizes: ['{CalendarDay} is {CalendarDate}']
+      - name: month
+        roles: [{concept: Month}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CalendarDay} belongs to {Month}']
+  - concept: SaleLine
+    type: EntityType
+    extends: [Event]
+    description: >-
+      One line of a sale, at the grain of one product for one customer in one market on one order date.
+      Revenue is recorded both in the transaction currency and normalised to INR, and profit is computed on
+      the INR amount.
+    identify_by: [product, customer, market, order_date]
+    relationships:
+      - name: product
+        roles: [{concept: Product}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SaleLine} sells {Product}']
+      - name: customer
+        roles: [{concept: Customer}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SaleLine} is bought by {Customer}']
+      - name: market
+        roles: [{concept: Market}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SaleLine} is booked in {Market}']
+      - name: order_date
+        roles: [{concept: CalendarDay}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SaleLine} was ordered on {CalendarDay}']
+      - name: quantity
+        roles: [{concept: UnitsSold}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SaleLine} comprises {UnitsSold} units']
+      - name: sales_amount
+        roles: [{concept: LocalCurrencyAmount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SaleLine} has revenue {LocalCurrencyAmount} in the transaction currency']
+      - name: currency
+        roles: [{concept: CurrencyCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SaleLine} is denominated in {CurrencyCode}']
+      - name: margin_rate
+        roles: [{concept: MarginRate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SaleLine} has a margin rate of {MarginRate}']
+      - name: gross_profit
+        roles: [{concept: MoneyINR}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SaleLine} earns {MoneyINR} of gross profit']
+        derived_by: ["SaleLine.revenue_inr * SaleLine.margin_rate"]
+      - name: cost
+        roles: [{concept: MoneyINR}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SaleLine} costs {MoneyINR} of goods sold']
+        derived_by: ["SaleLine.revenue_inr - SaleLine.gross_profit"]
+      - name: revenue_inr
+        roles: [{concept: MoneyINR}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SaleLine} has normalised revenue {MoneyINR}']
+        derived_by: ["CASE WHEN SaleLine.currency = 'USD' THEN SaleLine.sales_amount * 75 ELSE SaleLine.sales_amount END"]
+  - concept: ProfitTargetOption
+    type: EntityType
+    description: >-
+      One selectable profit-margin target. Target options are a standalone what-if list: they are not linked
+      to any sales line by a key, and a line is compared against a chosen option with margin_rate at least
+      target_rate.
+    identify_by: [target_rate]
+    relationships:
+      - name: target_rate
+        roles: [{concept: ProfitTargetRate}]
+        multiplicity: OneToOne
+        verbalizes: ['{ProfitTargetOption} is the target {ProfitTargetRate}']

@@ -1,0 +1,769 @@
+# Semantic layer: Massachusetts beach water quality, precipitation, and environmental-justice data.
+version: 0.2.0.dev0
+name: environment
+description: Beach water-quality monitoring, monthly precipitation, environmental-justice populations, and Boston Harbor beach datasheets.
+ai_context:
+  instructions: >-
+    Use SampleDate (and the derived Month) for temporal joins. Precipitation is in inches and is
+    reported per community-year-month; the Annual value is repeated on every month row. Beach names
+    are monitoring names, not tidy beach labels: Boston Harbor names include a site suffix, and 17
+    names occur in more than one community, so identify a beach by community plus name. State water
+    testing covers 2002-2023; use beach_datasheet_samples for 2024 and for preceding-day rainfall.
+  synonyms:
+    - beach water quality
+    - enterococcus
+    - E. coli
+    - rainfall
+    - environmental justice
+  examples:
+    - Which beaches had the highest Enterococcus levels in 2024?
+    - Compare violation rates in EJ and non-EJ municipalities.
+    - Is monthly precipitation associated with beach violations in Amherst, Ashburnham, Boston, and Chatham?
+custom_extensions:
+  - vendor_name: EOB
+    data: |
+      {"eob_version": "0.2",
+       "source": {"dataset": "kramabench", "item": "environment"},
+       "provenance": {"method": "llm", "author": "lead"},
+       "note": "Built from 37 lake files: 22 annual water-testing CSVs, 8 multi-row-header beach datasheets, 4 monthly precipitation CSVs, a beach-type/community lookup, an EJ-population table, and a 9-name Boston Harbor beach list.",
+       "confidence": 0.97}
+datasets:
+  - name: water_body_testing
+    source: |
+      SELECT
+        "Community Code" AS CommunityCode,
+        Community,
+        "County Code" AS CountyCode,
+        "County Description" AS CountyName,
+        CAST(Year AS INTEGER) AS Year,
+        TRY_CAST("Sample Date" AS DATE) AS SampleDate,
+        EXTRACT(MONTH FROM TRY_CAST("Sample Date" AS DATE)) AS Month,
+        "Beach Name" AS BeachName,
+        "Beach Type Description" AS BeachType,
+        Organism,
+        TRY_CAST("Indicator Level" AS DECIMAL(12,2)) AS IndicatorLevel,
+        NULLIF(LOWER(TRIM(Violation)), 'n/a') AS Violation,
+        MD5(CONCAT_WS('|', "Community Code", Community, "County Code", "County Description", Year,
+          "Sample Date", "Beach Name", "Beach Type Description", Organism, "Indicator Level", Violation)) AS SampleKey
+      FROM read_csv('lake/water-body-testing-*.csv', header = true, all_varchar = true)
+    primary_key: [SampleKey]
+    unique_keys:
+      - [CommunityCode, BeachName, SampleDate, Organism, IndicatorLevel]
+    description: >-
+      One row per laboratory indicator result from the Massachusetts beach water-quality monitoring
+      program, covering 2002-2023.
+    fields:
+      - name: CommunityCode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CommunityCode}]}
+        datatype: String
+        description: Three-digit Massachusetts municipal code, preserved as a zero-padded string.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "236 distinct codes; one-to-one with Community and County. Leading zeros are significant.", "confidence": 0.99}'
+      - name: Community
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Community}]}
+        datatype: String
+        description: Municipality (town or city) where the beach is located.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "236 municipalities in the pooled data; one name per code and one code per name. 129 also occur in the EJ table.", "confidence": 0.99}'
+      - name: CountyCode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CountyCode}]}
+        datatype: String
+        description: Three-digit Massachusetts county code.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "14 codes, each mapping to exactly one county name; preserved as a string.", "confidence": 0.99}'
+      - name: CountyName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: CountyName}]}
+        datatype: String
+        description: Massachusetts county name.
+      - name: Year
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Year}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Calendar year of the sample.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "22 values, 2002-2023; always equal to EXTRACT(YEAR FROM SampleDate).", "confidence": 0.99}'
+      - name: SampleDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SampleDate}]}
+        datatype: Date
+        description: Date the water sample was collected.
+      - name: Month
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Month}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Calendar month number (1-12) derived from SampleDate for monthly joins.
+      - name: BeachName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: BeachName}]}
+        datatype: String
+        description: >-
+          Monitoring name of the beach or sampling station; Boston Harbor names include a site suffix
+          such as '@ North', and some short names are reused in different municipalities.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "1,487 distinct names but 1,506 community+name combinations; 17 names occur in 2-3 communities. Use Community+BeachName as the beach key.", "confidence": 0.98}'
+      - name: BeachType
+        expression: {dialects: [{dialect: ANSI_SQL, expression: BeachType}]}
+        datatype: String
+        description: Freshwater or marine classification of the beach.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"Fresh": "freshwater", "Marine": "marine"}, "note": "Two values only; constant within a community+beach pair.", "confidence": 0.99}'
+      - name: Organism
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Organism}]}
+        datatype: String
+        description: Indicator organism measured in the sample.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"E. Coli": "Escherichia coli", "Enterococci": "enterococcus species"}, "note": "Two values only. E. coli is almost entirely freshwater (131,203 fresh vs 84 marine); Enterococci is mostly marine (165,827 marine vs 22,797 fresh).", "confidence": 0.99}'
+      - name: IndicatorLevel
+        expression: {dialects: [{dialect: ANSI_SQL, expression: IndicatorLevel}]}
+        datatype: Decimal
+        description: >-
+          Measured indicator-organism concentration in MPN per 100 mL; the applicable regulatory
+          threshold depends on organism and beach type.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "MPN/100 mL"},
+               "polysemous": {"discriminator": "water_body_testing.Organism (and water_body_testing.BeachType for enterococci)",
+                              "description": "The same column carries E. coli, freshwater enterococci, and marine enterococci levels; see the conditional mappings for the two organism-specific concepts."},
+               "note": "319,911 non-null values, 0.5-72,419.6; 1,880 distinct values, including 32,419 non-integers from MPN-table interpolation. No censoring qualifier is present in this source.",
+               "confidence": 0.97}
+      - name: Violation
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Violation}]}
+        datatype: String
+        description: >-
+          Whether the sample exceeded the applicable state standard (yes/no); the literal n/a is
+          treated as missing.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"yes": "standard exceeded", "no": "within standard"},
+               "note": "Raw values mix no/No/NO and yes/Yes/YES; 39 rows contain n/a. The rule E. coli >235, freshwater Enterococci >61, and marine Enterococci >104 agrees with 319,861 of 319,872 non-null rows; the 11 exceptions are 10 low E. coli 'yes' rows and one marine Enterococci 'yes' at 40.",
+               "confidence": 0.99}
+      - name: SampleKey
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SampleKey}]}
+        datatype: String
+        description: Surrogate sample identifier, an MD5 hash of the source row.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "319,911 unique hashes. The natural community+beach+date+organism key has 1,285 duplicate groups (1,429 extra rows); adding Indicator Level makes it unique, but the source has no sampling-point identifier.", "confidence": 0.97}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path_pattern": "lake/water-body-testing-*.csv",
+                   "paths": ["lake/water-body-testing-2002.csv", "lake/water-body-testing-2003.csv",
+                             "lake/water-body-testing-2004.csv", "lake/water-body-testing-2005.csv",
+                             "lake/water-body-testing-2006.csv", "lake/water-body-testing-2007.csv",
+                             "lake/water-body-testing-2008.csv", "lake/water-body-testing-2009.csv",
+                             "lake/water-body-testing-2010.csv", "lake/water-body-testing-2011.csv",
+                             "lake/water-body-testing-2012.csv", "lake/water-body-testing-2013.csv",
+                             "lake/water-body-testing-2014.csv", "lake/water-body-testing-2015.csv",
+                             "lake/water-body-testing-2016.csv", "lake/water-body-testing-2017.csv",
+                             "lake/water-body-testing-2018.csv", "lake/water-body-testing-2019.csv",
+                             "lake/water-body-testing-2020.csv", "lake/water-body-testing-2021.csv",
+                             "lake/water-body-testing-2022.csv", "lake/water-body-testing-2023.csv"]},
+           "parse": {"header": true, "header_row": 1, "delimiter": ",", "encoding": "utf-8",
+                     "all_varchar": true, "date_format": "%Y-%m-%d %H:%M:%S", "na_values": ["n/a"],
+                     "column_map": {"CommunityCode": "Community Code", "Community": "Community",
+                                    "CountyCode": "County Code", "CountyName": "County Description",
+                                    "Year": "Year", "SampleDate": "Sample Date", "Month": "<derived>",
+                                    "BeachName": "Beach Name", "BeachType": "Beach Type Description",
+                                    "Organism": "Organism", "IndicatorLevel": "Indicator Level",
+                                    "Violation": "Violation", "SampleKey": "<derived>"}},
+           "transforms": [
+             {"op": "union", "description": "Union the 22 annual CSV files; all share the same 11-column header."},
+             {"op": "cast", "description": "Parse Sample Date to DATE, Year to INTEGER, and Indicator Level to DECIMAL(12,2); keep community and county codes as zero-padded strings."},
+             {"op": "normalize", "description": "Lowercase and trim Violation, and map the literal n/a to NULL."},
+             {"op": "derive", "description": "Derive Month from SampleDate and SampleKey as an MD5 hash of the source row."}
+           ],
+           "grain": ["Community Code", "Beach Name", "Sample Date", "Organism", "Indicator Level"],
+           "note": "319,911 rows, 2002-05-14 to 2023-10-10. 1,285 community+beach+date+organism groups (1,429 extra rows) have more than one level, so the source lacks a sampling-point identifier. 39 Violation values are n/a. County and community codes are 3-character strings with leading zeros.",
+           "confidence": 0.98}
+
+  - name: beach_datasheet_samples
+    source: |
+      WITH carson AS (
+        SELECT * FROM read_csv('lake/carson_beach_datasheet.csv', skip=3, header=false, all_varchar=true,
+          names=['Date', 'Rain1', 'Rain2', 'Rain3', 'Tag1', 'Val1', 'Tag2', 'Val2'])
+      ),
+      city_point AS (
+        SELECT * FROM read_csv('lake/city_point_beach_datasheet.csv', skip=3, header=false, all_varchar=true,
+          names=['Date', 'Rain1', 'Rain2', 'Rain3', 'Tag1', 'Val1'])
+      ),
+      constitution AS (
+        SELECT * FROM read_csv('lake/constitution_beach_datasheet.csv', skip=3, header=false, all_varchar=true,
+          names=['Date', 'Rain1', 'Rain2', 'Rain3', 'Tag1', 'Val1', 'Tag2', 'Val2', 'Tag3', 'Val3'])
+      ),
+      m_street AS (
+        SELECT * FROM read_csv('lake/m_street_beach_datasheet.csv', skip=3, header=false, all_varchar=true,
+          names=['Date', 'Rain1', 'Rain2', 'Rain3', 'Tag1', 'Val1'])
+      ),
+      malibu AS (
+        SELECT * FROM read_csv('lake/malibu_beach_datasheet.csv', skip=3, header=false, all_varchar=true,
+          names=['Date', 'Rain1', 'Rain2', 'Rain3', 'Tag1', 'Val1'])
+      ),
+      pleasure_bay AS (
+        SELECT * FROM read_csv('lake/pleasure_bay_and_castle_island_beach_datasheet.csv', skip=3, header=false, all_varchar=true,
+          names=['Date', 'Rain1', 'Rain2', 'Rain3', 'Tag1', 'Val1', 'Tag2', 'Val2', 'Tag3', 'Val3'])
+      ),
+      tenean AS (
+        SELECT * FROM read_csv('lake/tenean_beach_datasheet.csv', skip=3, header=false, all_varchar=true,
+          names=['Date', 'Rain1', 'Rain2', 'Rain3', 'Tag1', 'Val1'])
+      ),
+      wollaston AS (
+        SELECT * FROM read_csv('lake/wollaston_beach_datasheet.csv', skip=3, header=false, all_varchar=true,
+          names=['Date', 'Rain1', 'Rain2', 'Rain3', 'Tag1', 'Val1', 'Tag2', 'Val2', 'Tag3', 'Val3', 'Tag4', 'Val4'])
+      ),
+      raw AS (
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE AS SampleDate,
+               TRY_CAST(Rain1 AS DECIMAL(10,2)) AS Rain1Day,
+               TRY_CAST(Rain2 AS DECIMAL(10,2)) AS Rain2Day,
+               TRY_CAST(Rain3 AS DECIMAL(10,2)) AS Rain3Day,
+               'I Street' AS SiteName,
+               NULLIF(TRIM(Tag1), '') AS Qualifier,
+               TRY_CAST(Val1 AS DECIMAL(12,2)) AS Enterococcus,
+               'Carson Beach' AS BeachName,
+               'Carson Beach (DCR) @ I Street' AS BeachKey,
+               'Boston' AS Community
+        FROM carson
+        WHERE TRY_CAST(Val1 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'McCormack Bathhouse', NULLIF(TRIM(Tag2), ''), TRY_CAST(Val2 AS DECIMAL(12,2)),
+               'Carson Beach', 'Carson Beach (DCR) @ Bathhouse', 'Boston'
+        FROM carson WHERE TRY_CAST(Val2 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'City Point at Farragut Road', NULLIF(TRIM(Tag1), ''), TRY_CAST(Val1 AS DECIMAL(12,2)),
+               'City Point Beach', 'City Point Beach (DCR)', 'Boston'
+        FROM city_point WHERE TRY_CAST(Val1 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'North', NULLIF(TRIM(Tag1), ''), TRY_CAST(Val1 AS DECIMAL(12,2)),
+               'Constitution Beach', 'Constitution (DCR) @ North', 'Boston'
+        FROM constitution WHERE TRY_CAST(Val1 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'Middle', NULLIF(TRIM(Tag2), ''), TRY_CAST(Val2 AS DECIMAL(12,2)),
+               'Constitution Beach', 'Constitution (DCR) @ Middle', 'Boston'
+        FROM constitution WHERE TRY_CAST(Val2 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'South', NULLIF(TRIM(Tag3), ''), TRY_CAST(Val3 AS DECIMAL(12,2)),
+               'Constitution Beach', 'Constitution (DCR) @ South', 'Boston'
+        FROM constitution WHERE TRY_CAST(Val3 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'M. Street Beach', NULLIF(TRIM(Tag1), ''), TRY_CAST(Val1 AS DECIMAL(12,2)),
+               'M Street Beach', 'M Street Beach (DCR)', 'Boston'
+        FROM m_street WHERE TRY_CAST(Val1 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'Malibu Beach', NULLIF(TRIM(Tag1), ''), TRY_CAST(Val1 AS DECIMAL(12,2)),
+               'Malibu Beach', 'Malibu (DCR)', 'Boston'
+        FROM malibu WHERE TRY_CAST(Val1 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'Pleasure Bay @ Broadway', NULLIF(TRIM(Tag1), ''), TRY_CAST(Val1 AS DECIMAL(12,2)),
+               'Pleasure Bay Beach', 'Pleasure Bay (DCR) @ Broadway', 'Boston'
+        FROM pleasure_bay WHERE TRY_CAST(Val1 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'Pleasure Bay @ Flagpole', NULLIF(TRIM(Tag2), ''), TRY_CAST(Val2 AS DECIMAL(12,2)),
+               'Pleasure Bay Beach', 'Pleasure Bay (DCR) @ South flagpole', 'Boston'
+        FROM pleasure_bay WHERE TRY_CAST(Val2 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'Castle Island Playground', NULLIF(TRIM(Tag3), ''), TRY_CAST(Val3 AS DECIMAL(12,2)),
+               'Pleasure Bay Beach', 'Castle Island Beach (DCR)', 'Boston'
+        FROM pleasure_bay WHERE TRY_CAST(Val3 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'Middle', NULLIF(TRIM(Tag1), ''), TRY_CAST(Val1 AS DECIMAL(12,2)),
+               'Tenean Beach', 'Tenean (DCR)', 'Boston'
+        FROM tenean WHERE TRY_CAST(Val1 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'Milton Road', NULLIF(TRIM(Tag1), ''), TRY_CAST(Val1 AS DECIMAL(12,2)),
+               'Wollaston Beach', 'Wollaston @ Milton Street (DCR)', 'Quincy'
+        FROM wollaston WHERE TRY_CAST(Val1 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'Channing Street', NULLIF(TRIM(Tag2), ''), TRY_CAST(Val2 AS DECIMAL(12,2)),
+               'Wollaston Beach', 'Wollaston @ Channing Street (DCR)', 'Quincy'
+        FROM wollaston WHERE TRY_CAST(Val2 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'Sachem Street', NULLIF(TRIM(Tag3), ''), TRY_CAST(Val3 AS DECIMAL(12,2)),
+               'Wollaston Beach', 'Wollaston @ Sachem Street (DCR)', 'Quincy'
+        FROM wollaston WHERE TRY_CAST(Val3 AS DECIMAL(12,2)) IS NOT NULL
+        UNION ALL
+        SELECT TRY_STRPTIME(Date, '%B %d, %Y')::DATE, TRY_CAST(Rain1 AS DECIMAL(10,2)),
+               TRY_CAST(Rain2 AS DECIMAL(10,2)), TRY_CAST(Rain3 AS DECIMAL(10,2)),
+               'Rice Road', NULLIF(TRIM(Tag4), ''), TRY_CAST(Val4 AS DECIMAL(12,2)),
+               'Wollaston Beach', 'Wollaston @ Rice Road (DCR)', 'Quincy'
+        FROM wollaston WHERE TRY_CAST(Val4 AS DECIMAL(12,2)) IS NOT NULL
+      )
+      SELECT BeachName, Community, SiteName, BeachKey, SampleDate, Rain1Day, Rain2Day, Rain3Day,
+             Qualifier, Enterococcus,
+             CASE WHEN SiteName = 'Castle Island Playground' THEN 'Castle Island Beach' ELSE BeachName END AS HarborBeachName
+      FROM raw
+    primary_key: [Community, BeachKey, SampleDate]
+    unique_keys:
+      - [BeachKey, SampleDate]
+      - [BeachName, SiteName, SampleDate]
+    description: >-
+      Historical Enterococcus measurements from eight Boston Harbor beach datasheets, 2001-2024,
+      with the rainfall accumulated over the preceding one, two, and three days.
+    fields:
+      - name: BeachName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: BeachName}]}
+        datatype: String
+        description: Beach name taken from the datasheet title (for example, Carson Beach).
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Eight titles, all matching eight of the nine canonical names in boston_harbor_beaches. The Pleasure Bay file also contains a Castle Island Playground site.", "confidence": 0.99}'
+      - name: Community
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Community}]}
+        datatype: String
+        description: Municipality derived from the datasheet title location.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Boston for seven files; Quincy for Wollaston. South Boston, East Boston, and Dorchester in the titles are Boston neighborhoods.", "confidence": 0.95}'
+      - name: SiteName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SiteName}]}
+        datatype: String
+        description: Sampling-site label from the second header row of the datasheet.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "16 distinct site labels; the file-level beach and site label together identify a physical sampling location.", "confidence": 0.99}'
+      - name: BeachKey
+        expression: {dialects: [{dialect: ANSI_SQL, expression: BeachKey}]}
+        datatype: String
+        description: Normalized sampling-location key that matches the water-testing BeachName.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "16/16 site pairs map one-to-one to water-testing Beach Names; 17,491 of 21,986 datasheet rows find a same-site/date water-testing Enterococci row. Values agree exactly for 11,660 of 17,494 pairs, but censored < results are often 10 here versus 5 in the state file.", "confidence": 0.95}'
+      - name: SampleDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SampleDate}]}
+        datatype: Date
+        description: Date the datasheet sample was collected.
+      - name: Rain1Day
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Rain1Day}]}
+        datatype: Decimal
+        description: Cumulative rainfall over the one day preceding the sample, in inches.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "inch"}, "note": "1-Day <= 2-Day <= 3-Day holds for every one of the 10,956 source rows, confirming cumulative windows.", "confidence": 0.97}'
+      - name: Rain2Day
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Rain2Day}]}
+        datatype: Decimal
+        description: Cumulative rainfall over the two days preceding the sample, in inches.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "inch"}}'
+      - name: Rain3Day
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Rain3Day}]}
+        datatype: Decimal
+        description: Cumulative rainfall over the three days preceding the sample, in inches.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "inch"}}'
+      - name: Qualifier
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Qualifier}]}
+        datatype: String
+        description: >-
+          Reporting qualifier for the adjacent Enterococcus value: less-than or greater-than the
+          reporting limit; null means an exact count.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"<": "below the detection/reporting limit", ">": "above the upper reporting limit"},
+               "note": "17,166 '<' and 50 '>' rows; the rest are exact. '>' values concentrate at 1,000, 2,600, 3,000, and 24,200.",
+               "confidence": 0.99}
+      - name: Enterococcus
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Enterococcus}]}
+        datatype: Decimal
+        description: Enterococcus concentration in MPN per 100 mL, qualified by the Tag column.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "MPN/100 mL"}, "note": "21,986 non-null values, 0-24,200; the value is the reporting-limit number when Qualifier is < or >.", "confidence": 0.98}'
+      - name: HarborBeachName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: HarborBeachName}]}
+        datatype: String
+        description: Canonical Boston Harbor beach name for the sample.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "The file title is used except for the Castle Island Playground site, which is assigned to Castle Island Beach so that all nine catalog beaches are covered.", "confidence": 0.95}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"paths": ["lake/carson_beach_datasheet.csv", "lake/city_point_beach_datasheet.csv",
+                             "lake/constitution_beach_datasheet.csv", "lake/m_street_beach_datasheet.csv",
+                             "lake/malibu_beach_datasheet.csv",
+                             "lake/pleasure_bay_and_castle_island_beach_datasheet.csv",
+                             "lake/tenean_beach_datasheet.csv", "lake/wollaston_beach_datasheet.csv"]},
+           "parse": {"header_rows": 3, "title_row": 1, "site_row": 2, "column_header_row": 3,
+                     "delimiter": ",", "encoding": "utf-8", "skiprows": 3,
+                     "column_map": {"BeachName": "title row 1", "Community": "title location",
+                                    "SiteName": "row 2 site label", "BeachKey": "<derived 1:1 map>",
+                                    "SampleDate": "Date", "Rain1Day": "1-Day Rain", "Rain2Day": "2-Day Rain",
+                                    "Rain3Day": "3-Day Rain", "Qualifier": "Tag", "Enterococcus": "Enterococcus",
+                                    "HarborBeachName": "<derived title, Castle Island override>"},
+                     "files": [
+                       {"path": "lake/carson_beach_datasheet.csv", "beach": "Carson Beach", "community": "Boston", "columns": 8, "sites": ["I Street", "McCormack Bathhouse"]},
+                       {"path": "lake/city_point_beach_datasheet.csv", "beach": "City Point Beach", "community": "Boston", "columns": 6, "sites": ["City Point at Farragut Road"]},
+                       {"path": "lake/constitution_beach_datasheet.csv", "beach": "Constitution Beach", "community": "Boston", "columns": 10, "sites": ["North", "Middle", "South"]},
+                       {"path": "lake/m_street_beach_datasheet.csv", "beach": "M Street Beach", "community": "Boston", "columns": 6, "sites": ["M. Street Beach"]},
+                       {"path": "lake/malibu_beach_datasheet.csv", "beach": "Malibu Beach", "community": "Boston", "columns": 6, "sites": ["Malibu Beach"]},
+                       {"path": "lake/pleasure_bay_and_castle_island_beach_datasheet.csv", "beach": "Pleasure Bay Beach", "community": "Boston", "columns": 10, "sites": ["Pleasure Bay @ Broadway", "Pleasure Bay @ Flagpole", "Castle Island Playground"]},
+                       {"path": "lake/tenean_beach_datasheet.csv", "beach": "Tenean Beach", "community": "Boston", "columns": 6, "sites": ["Middle"]},
+                       {"path": "lake/wollaston_beach_datasheet.csv", "beach": "Wollaston Beach", "community": "Quincy", "columns": 12, "sites": ["Milton Road", "Channing Street", "Sachem Street", "Rice Road"]}
+                     ]},
+           "transforms": [
+             {"op": "unpivot", "description": "Each (Tag, Enterococcus) column pair becomes one row; the site label comes from header row 2."},
+             {"op": "parse_date", "description": "Date strings such as 'August 27, 2024' are parsed with the format %B %d, %Y."},
+             {"op": "drop_empty", "description": "Site-date combinations with no Enterococcus value are dropped (many later Pleasure Bay and Castle Island rows)."},
+             {"op": "derive", "description": "Community from the title location; BeachKey as the 1:1 water-testing sampling-location name; HarborBeachName with a Castle Island Playground override."}
+           ],
+           "grain": ["BeachName", "SiteName", "SampleDate"],
+           "note": "21,986 rows, 8 beaches, 16 sites, 2001-05-24 to 2024-09-01. Rows are stored newest-first. No duplicate site-date rows. 17,166 '<' and 50 '>' qualifiers.",
+           "confidence": 0.98}
+
+  - name: monthly_precipitation
+    source: |
+      WITH raw AS (
+        SELECT UPPER(SUBSTR(regexp_extract(filename, 'monthly_precipitations_(.*)\.csv$', 1), 1, 1))
+               || LOWER(SUBSTR(regexp_extract(filename, 'monthly_precipitations_(.*)\.csv$', 1), 2)) AS Community,
+               * EXCLUDE (filename)
+        FROM read_csv('lake/monthly_precipitations_*.csv', header = true, all_varchar = true, filename = true)
+        WHERE regexp_matches(Year, '^[0-9]{4}$')
+      ),
+      unp AS (
+        UNPIVOT raw ON Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec
+        INTO NAME MonthName VALUE RainfallInches
+      )
+      SELECT
+        Community,
+        CAST(Year AS INTEGER) AS Year,
+        CASE MonthName
+          WHEN 'Jan' THEN 1 WHEN 'Feb' THEN 2 WHEN 'Mar' THEN 3 WHEN 'Apr' THEN 4
+          WHEN 'May' THEN 5 WHEN 'Jun' THEN 6 WHEN 'Jul' THEN 7 WHEN 'Aug' THEN 8
+          WHEN 'Sep' THEN 9 WHEN 'Oct' THEN 10 WHEN 'Nov' THEN 11 WHEN 'Dec' THEN 12
+        END AS Month,
+        TRY_CAST(RainfallInches AS DECIMAL(10,2)) AS RainfallInches,
+        TRY_CAST(Annual AS DECIMAL(10,2)) AS AnnualRainfallInches
+      FROM unp
+    primary_key: [Community, Year, Month]
+    description: Monthly precipitation totals for four Massachusetts communities, 2000-2025.
+    fields:
+      - name: Community
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Community}]}
+        datatype: String
+        description: Municipality whose precipitation station supplies the monthly total.
+      - name: Year
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Year}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Calendar year of the monthly total.
+      - name: Month
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Month}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Calendar month number (1-12).
+      - name: RainfallInches
+        expression: {dialects: [{dialect: ANSI_SQL, expression: RainfallInches}]}
+        datatype: Decimal
+        description: Total precipitation for the month, in inches.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "inch"}, "note": "99 M values become null. Values range 0.04-17.18; annual totals 30.72-64.29 are consistent with inches.", "confidence": 0.97}'
+      - name: AnnualRainfallInches
+        expression: {dialects: [{dialect: ANSI_SQL, expression: AnnualRainfallInches}]}
+        datatype: Decimal
+        description: Calendar-year precipitation total in inches, repeated on every month row.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "inch"}, "note": "Equals the sum of the 12 monthly values whenever all 12 are present (verified to 1e-14); null when any month is missing, including all of 2025 after February.", "confidence": 0.98}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path_pattern": "lake/monthly_precipitations_*.csv",
+                   "paths": ["lake/monthly_precipitations_amherst.csv", "lake/monthly_precipitations_ashburnham.csv",
+                             "lake/monthly_precipitations_boston.csv", "lake/monthly_precipitations_chatham.csv"]},
+           "parse": {"header": true, "header_row": 1, "delimiter": ",", "encoding": "utf-8",
+                     "all_varchar": true, "skipfooter": 3, "na_values": ["M"],
+                     "column_map": {"Community": "file name", "Year": "Year", "Month": "Jan-Dec column name",
+                                    "RainfallInches": "Jan-Dec cell", "AnnualRainfallInches": "Annual"}},
+           "transforms": [
+             {"op": "derive", "description": "Community name from the file name, title-cased."},
+             {"op": "filter", "description": "Drop the three trailing summary rows Mean, Max, and Min; their Year cells are not four-digit years and their month cells mix values and years."},
+             {"op": "unpivot", "description": "The 12 month columns Jan-Dec become (Month, RainfallInches) rows."},
+             {"op": "cast", "description": "Cast Year and Month to integers and monthly/annual totals to DECIMAL; the literal M becomes null."}
+           ],
+           "grain": ["Community", "Year", "Month"],
+           "note": "1,248 rows = 4 communities x 26 years (2000-2025) x 12 months. 99 monthly values are M, concentrated in Chatham (2022-2025 entirely missing, 2021 only January-March); 18 community-years have an incomplete annual total. 2025 has only January and February.",
+           "confidence": 0.98}
+
+  - name: beach_type_community
+    source: |
+      SELECT
+        "Beach Type" AS BeachType,
+        TRIM(Community) AS Community
+      FROM read_csv('lake/precipitations_beaches_community.csv', header = true, all_varchar = true)
+    primary_key: [Community, BeachType]
+    description: Lookup of the beach types present in each community that has a precipitation series.
+    fields:
+      - name: BeachType
+        expression: {dialects: [{dialect: ANSI_SQL, expression: BeachType}]}
+        datatype: String
+        description: Beach type present in the community (Fresh or Marine).
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"Fresh": "freshwater", "Marine": "marine"}}'
+      - name: Community
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Community}]}
+        datatype: String
+        description: Massachusetts municipality name.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Raw values have a leading space after the comma (for example, ' Amherst'); they are trimmed here.", "confidence": 0.99}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/precipitations_beaches_community.csv"},
+           "parse": {"header": true, "header_row": 1, "delimiter": ",", "encoding": "utf-8", "trim": "Community",
+                     "column_map": {"BeachType": "Beach Type", "Community": "Community (trimmed)"}},
+           "transforms": [{"op": "trim", "description": "Strip the leading space from Community."}],
+           "grain": ["Community", "BeachType"],
+           "note": "Six rows. Amherst and Ashburnham have only Fresh; Boston and Chatham have both Fresh and Marine. Boston's Fresh row has no matching water-testing samples (Boston water-testing beaches are all Marine).",
+           "confidence": 0.95}
+
+  - name: environmental_justice_populations
+    source: |
+      SELECT
+        CAST(OBJECTID AS INTEGER) AS ObjectID,
+        Municipality,
+        "EJ criteria" AS EJCriterion,
+        CAST("Number of EJ block groups" AS INTEGER) AS EJBlockGroups,
+        CAST("Total number of block groups" AS INTEGER) AS TotalBlockGroups,
+        CAST("Percent of EJ block groups" AS DECIMAL(6,2)) AS PercentEJBlockGroups,
+        CAST("Population in EJ block groups" AS INTEGER) AS EJPopulation,
+        CAST("Total population" AS INTEGER) AS TotalPopulation,
+        CAST("Percent of population in EJ BGs" AS DECIMAL(6,2)) AS PercentEJPopulation
+      FROM read_csv('lake/environmental-justice-populations.csv', header = true, all_varchar = true)
+    primary_key: [Municipality]
+    unique_keys:
+      - [ObjectID]
+    description: Environmental-justice population statistics for Massachusetts municipalities.
+    fields:
+      - name: ObjectID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ObjectID}]}
+        datatype: Integer
+        description: Surrogate record identifier from the source.
+      - name: Municipality
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Municipality}]}
+        datatype: String
+        description: Massachusetts municipality name.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "187 unique names; 129 also occur in water testing and 58 EJ municipalities have no beach testing. Ashburnham is the one precipitation community without an EJ profile.", "confidence": 0.97}'
+      - name: EJCriterion
+        expression: {dialects: [{dialect: ANSI_SQL, expression: EJCriterion}]}
+        datatype: String
+        description: Combined code for the environmental-justice criteria met by the municipality.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"M": "minority criterion", "I": "income criterion", "E": "English language isolation criterion",
+                                 "MI": "minority + income", "IE": "income + English language isolation", "MIE": "all three criteria"},
+               "note": "Six codes occur: I (60), MI (46), M (41), MIE (38), E (1), IE (1). The letter meanings are inferred from Massachusetts EJ policy, not documented in the lake.",
+               "confidence": 0.7}
+      - name: EJBlockGroups
+        expression: {dialects: [{dialect: ANSI_SQL, expression: EJBlockGroups}]}
+        datatype: Integer
+        description: Number of census block groups meeting the EJ criteria.
+      - name: TotalBlockGroups
+        expression: {dialects: [{dialect: ANSI_SQL, expression: TotalBlockGroups}]}
+        datatype: Integer
+        description: Total number of census block groups in the municipality.
+      - name: PercentEJBlockGroups
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PercentEJBlockGroups}]}
+        datatype: Decimal
+        description: Percent of the municipality's block groups that meet the EJ criteria.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Recomputes from EJBlockGroups / TotalBlockGroups within 0.05 percentage points, consistent with one-decimal rounding.", "confidence": 0.98}'
+      - name: EJPopulation
+        expression: {dialects: [{dialect: ANSI_SQL, expression: EJPopulation}]}
+        datatype: Integer
+        description: Population living in EJ block groups.
+      - name: TotalPopulation
+        expression: {dialects: [{dialect: ANSI_SQL, expression: TotalPopulation}]}
+        datatype: Integer
+        description: Total population of the municipality.
+      - name: PercentEJPopulation
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PercentEJPopulation}]}
+        datatype: Decimal
+        description: Percent of the municipality's population living in EJ block groups.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Recomputes from EJPopulation / TotalPopulation within 0.05 percentage points.", "confidence": 0.98}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "csv",
+           "raw": {"path": "lake/environmental-justice-populations.csv"},
+           "parse": {"header": true, "header_row": 1, "delimiter": ",", "encoding": "utf-8", "all_varchar": true,
+                     "column_map": {"ObjectID": "OBJECTID", "Municipality": "Municipality",
+                                    "EJCriterion": "EJ criteria", "EJBlockGroups": "Number of EJ block groups",
+                                    "TotalBlockGroups": "Total number of block groups",
+                                    "PercentEJBlockGroups": "Percent of EJ block groups",
+                                    "EJPopulation": "Population in EJ block groups",
+                                    "TotalPopulation": "Total population",
+                                    "PercentEJPopulation": "Percent of population in EJ BGs"}},
+           "transforms": [{"op": "cast", "description": "Cast OBJECTID and population/block-group counts to INTEGER and percentages to DECIMAL(6,2)."}],
+           "grain": ["Municipality"],
+           "note": "187 rows, one per municipality; ObjectID runs 1-187. No nulls. Percentages are internally consistent with the counts. The reference year is not stated in the file.",
+           "confidence": 0.96}
+
+  - name: boston_harbor_beaches
+    source: |
+      SELECT TRIM(column0) AS BeachName
+      FROM read_csv('lake/boston-harbor-beaches.txt', header = false, all_varchar = true,
+        columns = {'column0': 'VARCHAR'})
+      WHERE TRIM(column0) <> ''
+    primary_key: [BeachName]
+    description: Canonical names of the nine DCR Boston Harbor beaches.
+    fields:
+      - name: BeachName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: BeachName}]}
+        datatype: String
+        description: Canonical DCR beach name.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Nine names, one per line. Eight match datasheet titles exactly; Castle Island Beach appears only as the Castle Island Playground site inside the Pleasure Bay datasheet.", "confidence": 0.97}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "txt",
+           "raw": {"path": "lake/boston-harbor-beaches.txt"},
+           "parse": {"header": false, "delimiter": "newline", "encoding": "utf-8", "trim": true,
+                     "column_map": {"BeachName": "line"}},
+           "grain": ["BeachName"],
+           "note": "Nine non-empty lines. The file has no header and no other attributes.",
+           "confidence": 0.99}
+
+relationships:
+  - name: water_testing_to_monthly_precipitation
+    from: water_body_testing
+    to: monthly_precipitation
+    from_columns: [Community, Year, Month]
+    to_columns: [Community, Year, Month]
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"join_type": "equi", "cardinality": "many_to_one",
+           "note": "19,048 water-testing rows are in the four precipitation communities and all 19,048 find a community-year-month key; 955 of those monthly values are M (null). The other 232 communities have no precipitation series.",
+           "confidence": 0.98}
+  - name: water_testing_to_ej_populations
+    from: water_body_testing
+    to: environmental_justice_populations
+    from_columns: [Community]
+    to_columns: [Municipality]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "129 of 236 water-testing communities have an EJ profile; 243,345 of 319,911 rows (76.1%) match. 58 EJ municipalities have no beach samples.", "confidence": 0.97}'
+  - name: water_testing_to_beach_type_community
+    from: water_body_testing
+    to: beach_type_community
+    from_columns: [Community, BeachType]
+    to_columns: [Community, BeachType]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "19,048 rows in Amherst, Ashburnham, Boston, and Chatham match a Community+BeachType row. Boston Fresh exists in the lookup but has no water-testing samples.", "confidence": 0.96}'
+  - name: beach_type_community_to_ej_populations
+    from: beach_type_community
+    to: environmental_justice_populations
+    from_columns: [Community]
+    to_columns: [Municipality]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Five of six lookup rows match; Ashburnham has no EJ profile.", "confidence": 0.97}'
+  - name: monthly_precipitation_to_ej_populations
+    from: monthly_precipitation
+    to: environmental_justice_populations
+    from_columns: [Community]
+    to_columns: [Municipality]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Three of four precipitation communities (Amherst, Boston, Chatham) have EJ profiles; 936 of 1,248 monthly rows match. Ashburnham does not.", "confidence": 0.97}'
+  - name: beach_datasheet_to_ej_populations
+    from: beach_datasheet_samples
+    to: environmental_justice_populations
+    from_columns: [Community]
+    to_columns: [Municipality]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Boston and Quincy both have EJ profiles; all 21,986 datasheet rows match. Both municipalities meet all three EJ criteria (MIE).", "confidence": 0.98}'
+  - name: water_testing_to_beach_datasheet
+    from: water_body_testing
+    to: beach_datasheet_samples
+    from_columns: [Community, BeachName, SampleDate]
+    to_columns: [Community, BeachKey, SampleDate]
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"join_type": "equi", "cardinality": "many_to_one",
+           "condition": "water_body_testing.Organism = 'Enterococci'",
+           "note": "17,494 water-testing rows match one of the 16 datasheet sites on community+site+date; 17,491 of 21,986 datasheet rows match. The datasheets start in 2001 and water testing in 2002, and 2024 datasheet rows have no state-file counterpart. The two sources often report different numbers for the same event, especially at < reporting limits.",
+           "confidence": 0.95}
+  - name: beach_datasheet_to_harbor_beaches
+    from: beach_datasheet_samples
+    to: boston_harbor_beaches
+    from_columns: [HarborBeachName]
+    to_columns: [BeachName]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "All 21,986 datasheet rows map to one of the nine catalog names after assigning Castle Island Playground to Castle Island Beach; 9/9 catalog names are covered.", "confidence": 0.98}'
+
+metrics:
+  - name: water_sample_count
+    expression: {dialects: [{dialect: ANSI_SQL, expression: COUNT(water_body_testing.SampleKey)}]}
+    datatype: Integer
+    description: Number of water-quality indicator results.
+  - name: violation_count
+    expression: {dialects: [{dialect: ANSI_SQL, expression: SUM(CASE WHEN water_body_testing.Violation = 'yes' THEN 1 ELSE 0 END)}]}
+    datatype: Integer
+    description: Number of samples that exceeded the applicable state standard.
+  - name: mean_indicator_level
+    expression: {dialects: [{dialect: ANSI_SQL, expression: AVG(water_body_testing.IndicatorLevel)}]}
+    datatype: Decimal
+    description: Mean indicator-organism concentration across samples.
+  - name: total_monthly_precipitation
+    expression: {dialects: [{dialect: ANSI_SQL, expression: SUM(monthly_precipitation.RainfallInches)}]}
+    datatype: Decimal
+    description: Sum of monthly precipitation totals in inches.

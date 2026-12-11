@@ -1,0 +1,351 @@
+version: 0.2.0.dev0
+name: superstore
+description: Line-level US Superstore retail sales for 2013-2018, with region-scoped customer and product dimensions.
+ai_context:
+  instructions: >-
+    The superstore dataset is one row per order line. Join it to people on both
+    Customer ID and Region and to product on both Product ID and Region; joining
+    on the ID alone fans out because both dimensions repeat IDs across regions.
+    Sales and Profit are USD line amounts, Discount is a 0-1 fraction, and one
+    Order ID can cover up to 14 lines.
+  synonyms: [Superstore, Retail sales, Orders]
+  examples:
+    - What were total sales and profit by region in 2018?
+    - Which product sub-categories had negative profit?
+    - How many orders used Same Day shipping?
+custom_extensions:
+  - vendor_name: EOB
+    data: |
+      {"eob_version": "0.2",
+       "source": {"dataset": "fdabench", "item": "superstore"},
+       "provenance": {"method": "llm", "author": "lead"}}
+datasets:
+  - name: superstore
+    source: >-
+      SELECT "Row ID", "Order ID", CAST("Order Date" AS DATE) AS "Order Date",
+      CAST("Ship Date" AS DATE) AS "Ship Date", "Ship Mode", "Customer ID",
+      "Region", "Product ID", CAST(Sales AS DECIMAL(18,4)) AS Sales, Quantity,
+      CAST(Discount AS DECIMAL(10,4)) AS Discount,
+      CAST(Profit AS DECIMAL(18,4)) AS Profit
+      FROM read_parquet(['lake/central_superstore.parquet',
+      'lake/east_superstore.parquet', 'lake/south_superstore.parquet',
+      'lake/west_superstore.parquet'], union_by_name = true)
+    primary_key: [Row ID]
+    description: One row per order line, unioned from the four regional Superstore shards.
+    fields:
+      - name: Row ID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: '"Row ID"'}]}
+        datatype: Integer
+        description: Surrogate identifier of an order line.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Distinct and continuous 1..19,988 across the four shards; the only column unique per row.",
+               "confidence": 0.99}
+      - name: Order ID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: '"Order ID"'}]}
+        datatype: String
+        description: Business identifier shared by all line items of one order.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "10,018 distinct orders with 1-14 lines each. Format is two letters, a four-digit segment and six digits. The embedded four-digit year disagrees with Order Date's year on 9,994 rows (5,009 orders), so it is not a reliable order year.",
+               "confidence": 0.97}
+      - name: Order Date
+        expression: {dialects: [{dialect: ANSI_SQL, expression: '"Order Date"'}]}
+        datatype: Date
+        dimension: {is_time: true}
+        description: Date on which the order was placed.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Stored as ISO text in parquet and cast to DATE in the dataset query. No nulls; range 2013-01-03 to 2018-12-30; constant within an Order ID.",
+               "confidence": 0.99}
+      - name: Ship Date
+        expression: {dialects: [{dialect: ANSI_SQL, expression: '"Ship Date"'}]}
+        datatype: Date
+        dimension: {is_time: true}
+        description: Date on which the order was shipped.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "No nulls; always on or after Order Date, with an observed lag of 0-7 days; range 2013-01-07 to 2019-01-05; constant within an Order ID.",
+               "confidence": 0.99}
+      - name: Ship Mode
+        expression: {dialects: [{dialect: ANSI_SQL, expression: '"Ship Mode"'}]}
+        datatype: String
+        description: Shipping service class selected for the order.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"Standard Class": "standard ground shipping", "Second Class": "two-day shipping", "First Class": "next-day shipping", "Same Day": "same-day delivery"},
+               "note": "Four observed classes, constant within an Order ID. Same Day records can still show a 1-day ship lag.",
+               "confidence": 0.98}
+      - name: Customer ID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: '"Customer ID"'}]}
+        datatype: String
+        description: Customer identifier; unique only in combination with Region.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "793 distinct values in 19,988 fact rows. Each ID occurs in 1-4 regions, so Customer ID alone is not a key for people.",
+               "confidence": 0.98}
+      - name: Region
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Region}]}
+        datatype: String
+        description: US sales region that partitioned the source data.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"Central": "Central United States", "East": "Eastern United States", "South": "Southern United States", "West": "Western United States"},
+               "note": "Constant within each source file and within an Order ID. Fact rows: West 6,406; East 5,696; Central 4,646; South 3,240.",
+               "confidence": 0.99}
+      - name: Product ID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: '"Product ID"'}]}
+        datatype: String
+        description: Product identifier; unique only in combination with Region.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "1,862 distinct values in 19,988 fact rows. The 15-character ID encodes category (first three characters) and sub-category (characters 5-6).",
+               "confidence": 0.98}
+      - name: Sales
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Sales}]}
+        datatype: Decimal
+        description: Line-level sales revenue in US dollars after discount.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "USD"},
+               "note": "Line total, not unit price. Physical parquet column is float64; values range 0.444 to 22,638.48 and include three-decimal artifacts, so the source query casts to DECIMAL(18,4).",
+               "confidence": 0.98}
+      - name: Quantity
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Quantity}]}
+        datatype: Integer
+        description: Number of units sold on the line.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "count"},
+               "note": "Integer 1-14 in the lake; no zero or negative quantities.",
+               "confidence": 0.99}
+      - name: Discount
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Discount}]}
+        datatype: Decimal
+        description: Fractional discount applied to the line, where 0.2 means 20 percent off.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "fraction"},
+               "note": "Range 0.0-0.8 with mean 0.156. Common values are 0, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7 and 0.8; rare off-grid values 0.32 (54 rows) and 0.45 (22 rows) also occur.",
+               "confidence": 0.98}
+      - name: Profit
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Profit}]}
+        datatype: Decimal
+        description: Line-level profit in US dollars; negative values represent losses.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "USD"},
+               "note": "Signed line amount ranging -6,599.978 to 8,399.976; 3,742 of 19,988 rows are negative. Physical parquet column is float64 and is cast to DECIMAL(18,4).",
+               "confidence": 0.98}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/*_superstore.parquet",
+                   "paths": ["lake/central_superstore.parquet",
+                             "lake/east_superstore.parquet",
+                             "lake/south_superstore.parquet",
+                             "lake/west_superstore.parquet"]},
+           "parse": {"format": "parquet", "header": false},
+           "transforms": [
+             {"op": "union", "description": "Concatenate the four regional shards; each shard has the same 12 columns and a constant Region, and Row ID is continuous across them."},
+             {"op": "cast", "description": "Cast the ISO date text to DATE and the float money/rate columns to DECIMAL."}
+           ],
+           "grain": ["Row ID"],
+           "note": "19,988 rows. Row ID is unique; Order ID repeats 1-14 times per order; 16 (Order ID, Product ID) pairs are split across multiple lines, so Row ID is required as the line key. No nulls. Each Order ID maps to exactly one customer, region, order date, ship date and ship mode.",
+           "confidence": 0.98}
+  - name: people
+    source: "SELECT * FROM read_parquet('lake/people.parquet')"
+    primary_key: [Customer ID, Region]
+    description: Customer records as maintained in each sales region, including region-specific location.
+    fields:
+      - name: Customer ID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: '"Customer ID"'}]}
+        datatype: String
+        description: Customer identifier printed on the customer record.
+      - name: Customer Name
+        expression: {dialects: [{dialect: ANSI_SQL, expression: '"Customer Name"'}]}
+        datatype: String
+        description: Display name of the customer.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "793 distinct names for 793 Customer IDs; the name is invariant across all regions in which an ID appears.",
+               "confidence": 0.98}
+      - name: Segment
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Segment}]}
+        datatype: String
+        description: Market segment to which the customer belongs.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"Consumer": "individual consumer", "Corporate": "corporate account", "Home Office": "home-office customer"},
+               "note": "Three values; invariant across regions for a given Customer ID.",
+               "confidence": 0.99}
+      - name: Country
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Country}]}
+        datatype: String
+        description: Country of the customer location.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Only 'United States' occurs (2,501 rows).", "confidence": 0.99}
+      - name: City
+        expression: {dialects: [{dialect: ANSI_SQL, expression: City}]}
+        datatype: String
+        description: City of the customer location in this region.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "434 distinct cities. 766 of 793 Customer IDs have different cities in different regions, so city belongs to the customer-region record, not to Customer ID alone.",
+               "confidence": 0.97}
+      - name: State
+        expression: {dialects: [{dialect: ANSI_SQL, expression: State}]}
+        datatype: String
+        description: State of the customer location in this region.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "45 states; every state maps to exactly one Region and 766 of 793 Customer IDs have different states across regions.",
+               "confidence": 0.97}
+      - name: Postal Code
+        expression: {dialects: [{dialect: ANSI_SQL, expression: '"Postal Code"'}]}
+        datatype: Integer
+        description: US ZIP code of the customer location, stored as an integer.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "523 distinct values. 96 East-region ZIPs are below 10000 because leading zeros were dropped in integer storage (for example 2908 represents 02908); treat as a zero-padded five-character code.",
+               "confidence": 0.95}
+      - name: Region
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Region}]}
+        datatype: String
+        description: Sales region in which this customer record is maintained.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/people.parquet"},
+           "parse": {"format": "parquet", "header": false},
+           "grain": ["Customer ID", "Region"],
+           "note": "2,501 rows but only 793 Customer IDs. Customer ID + Region is unique (2,501). Customers appear in 1-4 regions (27 in one, 125 in two, 340 in three, 301 in four); name and segment are constant for an ID, while city/state/postal are region-specific. All 2,501 customer-region pairs are present in the fact data. No nulls.",
+           "confidence": 0.97}
+  - name: product
+    source: "SELECT * FROM read_parquet('lake/product.parquet')"
+    primary_key: [Product ID, Region]
+    description: Product catalog entries as maintained in each sales region.
+    fields:
+      - name: Product ID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: '"Product ID"'}]}
+        datatype: String
+        description: Product identifier printed on the regional catalog entry.
+      - name: Product Name
+        expression: {dialects: [{dialect: ANSI_SQL, expression: '"Product Name"'}]}
+        datatype: String
+        description: Display name of the product in this region's catalog.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "1,844 distinct names for 1,862 Product IDs. 26 Product IDs carry different names in different regions (for example FUR-FU-10004091 is a Howard Miller clock in Central/South/West but an Eldon desk accessory in East), so name is not a function of Product ID alone.",
+               "confidence": 0.96}
+      - name: Category
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Category}]}
+        datatype: String
+        description: Top-level product category.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Three values (Furniture, Office Supplies, Technology); invariant across regions for a given Product ID and encoded by the first three characters of Product ID.",
+               "confidence": 0.99}
+      - name: Sub-Category
+        expression: {dialects: [{dialect: ANSI_SQL, expression: '"Sub-Category"'}]}
+        datatype: String
+        description: Product sub-category within the category.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "17 values; invariant across regions for a given Product ID and encoded by characters 5-6 of Product ID.",
+               "confidence": 0.99}
+      - name: Region
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Region}]}
+        datatype: String
+        description: Sales region in which this product catalog entry applies.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/product.parquet"},
+           "parse": {"format": "parquet", "header": false},
+           "grain": ["Product ID", "Region"],
+           "note": "5,298 rows but only 1,862 Product IDs. Product ID + Region is unique (5,298). Products appear in 1-4 regions (163 in one, 454 in two, 753 in three, 492 in four); category and sub-category are constant for an ID, but 26 IDs have region-specific names. All 5,298 product-region pairs are present in the fact data. No nulls.",
+           "confidence": 0.97}
+relationships:
+  - name: superstore_to_people
+    from: superstore
+    to: people
+    from_columns: [Customer ID, Region]
+    to_columns: [Customer ID, Region]
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"join_type": "equi",
+           "cardinality": "many_to_one",
+           "cross_filter": "single",
+           "active": true,
+           "note": "All 19,988 fact rows match exactly one people row on (Customer ID, Region). Joining on Customer ID alone would produce 67,000 rows (3.35x fan-out) because 766 of 793 customers occur in 2-4 regions.",
+           "confidence": 0.98}
+  - name: superstore_to_product
+    from: superstore
+    to: product
+    from_columns: [Product ID, Region]
+    to_columns: [Product ID, Region]
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"join_type": "equi",
+           "cardinality": "many_to_one",
+           "cross_filter": "single",
+           "active": true,
+           "note": "All 19,988 fact rows match exactly one product row on (Product ID, Region). Joining on Product ID alone would produce 63,260 rows (3.16x fan-out) because 1,699 of 1,862 products occur in 2-4 regions.",
+           "confidence": 0.98}
+metrics:
+  - name: total_sales
+    expression: {dialects: [{dialect: ANSI_SQL, expression: SUM(superstore.Sales)}]}
+    datatype: Decimal
+    description: Total line-level sales revenue in US dollars.
+  - name: total_profit
+    expression: {dialects: [{dialect: ANSI_SQL, expression: SUM(superstore.Profit)}]}
+    datatype: Decimal
+    description: Total line-level profit in US dollars.
+  - name: total_quantity
+    expression: {dialects: [{dialect: ANSI_SQL, expression: SUM(superstore.Quantity)}]}
+    datatype: Integer
+    description: Total units sold across all lines.
+  - name: line_count
+    expression: {dialects: [{dialect: ANSI_SQL, expression: COUNT(*)}]}
+    datatype: Integer
+    description: Number of order lines.
+  - name: order_count
+    expression: {dialects: [{dialect: ANSI_SQL, expression: COUNT(DISTINCT superstore."Order ID")}]}
+    datatype: Integer
+    description: Number of distinct orders.
+  - name: average_discount
+    expression: {dialects: [{dialect: ANSI_SQL, expression: AVG(superstore.Discount)}]}
+    datatype: Decimal
+    description: Average fractional discount across order lines.
+  - name: profit_margin
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(superstore.Profit) / NULLIF(SUM(superstore.Sales), 0)"}]}
+    datatype: Decimal
+    description: Total profit divided by total sales.

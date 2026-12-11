@@ -1,0 +1,250 @@
+# Semantic layer for the Google Play Store app/review lake.
+# Physical sources: lake/playstore.parquet and lake/user_reviews.parquet.
+version: 0.2.0.dev0
+name: app_store
+description: Google Play Store app listings and their user reviews.
+ai_context:
+  instructions: >-
+    playstore is a listing snapshot, not a unique app dimension: App repeats and
+    some listing attributes disagree across rows. Deduplicate by App before
+    app-level counts, and treat Rating, Reviews, Installs, Price and Size as
+    observed listing values. user_reviews joins on the exact App name; some
+    review apps have no listing and some apps have multiple listings, so
+    aggregate reviews at app level instead of joining row-to-row. Literal 'nan'
+    strings in user_reviews were parsed to NULL.
+  synonyms: [Google Play, Play Store, Android apps, app reviews]
+  examples:
+    - Which app category has the highest average rating?
+    - How does review sentiment polarity differ by app category?
+    - What share of paid apps cost more than five dollars?
+custom_extensions:
+  - vendor_name: EOB
+    data: |
+      {"eob_version": "0.2",
+       "source": {"dataset": "fdabench", "item": "app_store"},
+       "provenance": {"method": "llm", "author": "lead"},
+       "note": "Two parquet files: playstore (10,840 rows x 10 columns) and user_reviews (64,286 rows x 5 columns). Both were profiled for nulls, distinct values, duplicate rows, candidate keys, encoded units and cross-table key coverage.",
+       "confidence": 0.95}
+datasets:
+  - name: playstore
+    source: "SELECT * FROM read_parquet('lake/playstore.parquet')"
+    description: >-
+      One observed Google Play listing per row, covering app identity, category,
+      rating, review/install counts, price, size and content rating. App names
+      repeat because the same app can appear in several scraped listings.
+    fields:
+      - name: App
+        expression: {dialects: [{dialect: ANSI_SQL, expression: App}]}
+        datatype: String
+        description: Display title of the app as shown in the Play Store.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "9,659 distinct values over 10,840 rows; 798 apps occur more than once (1,181 extra rows, maximum 9 rows for one app), so App is not a key of this dataset.",
+               "confidence": 1.0}
+      - name: Category
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Category}]}
+        datatype: String
+        description: Play Store category code of the listing, such as ART_AND_DESIGN, GAME or TOOLS.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "33 distinct uppercase codes, no nulls; 85 apps appear under more than one category across their listing rows.",
+               "confidence": 1.0}
+      - name: Rating
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Rating}]}
+        datatype: Float
+        description: Average user star rating shown for the listing on a 1-5 scale; null when the app has no rating yet.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "stars", "scale": 1},
+               "note": "39 distinct values from 1.0 to 5.0 in 0.1 steps; 1,474 nulls (13.6%), of which 596 have Reviews = 0 and 878 have Reviews > 0. 17 apps show different ratings across duplicate listings.",
+               "confidence": 1.0}
+      - name: Reviews
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Reviews}]}
+        datatype: Integer
+        description: Number of user reviews/ratings reported for the listing; this is a store-level total, not the number of rows in user_reviews.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "count"},
+               "note": "Integer count from 0 to 78,158,306; 596 listings have 0 reviews.",
+               "confidence": 1.0}
+      - name: Size
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: "CASE WHEN Size = 'Varies with device' THEN NULL WHEN Size LIKE '%k' THEN CAST(REPLACE(Size, 'k', '') AS DOUBLE) / 1024.0 ELSE CAST(REPLACE(Size, 'M', '') AS DOUBLE) END"
+        datatype: Float
+        description: Download size in megabytes, parsed from the source's M (megabyte) and k (kilobyte) suffixes; null for 'Varies with device'.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "MB"},
+               "note": "8,829 M values and 316 k values converted with 1 MB = 1024 kB; 1,695 'Varies with device' rows become null; parsed range 0.0083 MB (8.5 kB) to 100 MB.",
+               "confidence": 0.95}
+      - name: Installs
+        expression: {dialects: [{dialect: ANSI_SQL, expression: "CAST(REPLACE(REPLACE(Installs, ',', ''), '+', '') AS INTEGER)"}]}
+        datatype: Integer
+        description: Lower bound of the install-count bucket; for example '10,000+' is stored as 10000 and true installs are at least that many.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "count"},
+               "note": "21 distinct buckets from 0 to 1,000,000,000+; one row uses '0' rather than '0+' (Command & Conquer: Rivals, which is also the Type='NaN' and Rating-null row), so 0 means an unknown/zero bucket lower bound.",
+               "confidence": 0.95}
+      - name: Type
+        expression: {dialects: [{dialect: ANSI_SQL, expression: "NULLIF(Type, 'NaN')"}]}
+        datatype: String
+        description: Whether the app is free to download or paid; null for the one incomplete listing whose source value is the literal string 'NaN'.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"Free": "free to download", "Paid": "paid app"},
+               "note": "10,039 Free, 800 Paid and 1 literal 'NaN' sentinel (row with App = 'Command & Conquer: Rivals') mapped to null.",
+               "confidence": 1.0}
+      - name: Price
+        expression: {dialects: [{dialect: ANSI_SQL, expression: "CAST(REPLACE(Price, '$', '') AS DECIMAL(10,2))"}]}
+        datatype: Decimal
+        description: Listing price in US dollars; 0 for free apps.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "USD"},
+               "note": "Raw values are strings such as '$0.99' or '0'. 10,040 rows are 0 (10,039 Free plus the one unknown-Type row), 800 rows are paid and range from $0.99 to $400.00; 92 distinct prices.",
+               "confidence": 1.0}
+      - name: Content Rating
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Content Rating"'
+        datatype: String
+        description: IARC content rating assigned to the app.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"Everyone": "suitable for all ages", "Everyone 10+": "suitable for ages 10 and up", "Teen": "suitable for ages 13 and up", "Mature 17+": "suitable for ages 17 and up", "Adults only 18+": "adults only", "Unrated": "no rating assigned"},
+               "note": "Six values: Everyone 8,714; Teen 1,208; Mature 17+ 499; Everyone 10+ 414; Adults only 18+ 3; Unrated 2. No nulls.",
+               "confidence": 1.0}
+      - name: Genres
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Genres}]}
+        datatype: String
+        description: Semicolon-delimited Play Store genre labels for the listing, usually one and sometimes two.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "53 distinct genre labels across 119 raw combinations; 498 rows contain two labels separated by ';', and 50 of those repeat the same label twice (for example 'Education;Education'). Kept as one string so the listing grain is preserved.",
+               "confidence": 1.0}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/playstore.parquet"},
+           "parse": {"format": "parquet", "engine": "pyarrow", "na_values": ["NaN"]},
+           "transforms": [
+             {"op": "other", "description": "Parse Price: strip the leading '$' and cast to DECIMAL(10,2) US dollars."},
+             {"op": "other", "description": "Parse Installs: remove thousands separators and the trailing '+' bucket marker, then cast to INTEGER as a lower bound."},
+             {"op": "other", "description": "Parse Size: 'M' values are megabytes, 'k' values are kilobytes divided by 1024, and 'Varies with device' becomes NULL."},
+             {"op": "other", "description": "Map the literal Type value 'NaN' to NULL."},
+             {"op": "other", "description": "Genres is a ';'-delimited multi-value field; it is kept as one string because the dataset has no key that would let split genre rows be linked back to a listing."}
+           ],
+           "note": "Grain is one observed app listing, but no column or column combination is unique: 485 exact duplicate rows remain and App+Reviews still has 491 duplicate rows. 798 apps have multiple listing rows; across those, 85 apps have more than one Category, 17 more than one Rating, 17 more than one Size, 15 more than one Installs value and 8 more than one Genres value. Treat this as an observation table, not a conformed App dimension.",
+           "confidence": 0.9}
+  - name: user_reviews
+    source: "SELECT * FROM read_parquet('lake/user_reviews.parquet')"
+    description: >-
+      One row per collected user-review record, with the app name, translated
+      text and three sentiment measures. The table has no review id, reviewer,
+      date or rating column.
+    fields:
+      - name: App
+        expression: {dialects: [{dialect: ANSI_SQL, expression: App}]}
+        datatype: String
+        description: Display title of the reviewed app; joins to playstore.App by exact string.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "1,074 distinct app names; 54 of them (2,739 rows, 4.3%) have no exact match in playstore. 1,020 apps and 61,547 rows (95.7%) match at least one listing.",
+               "confidence": 1.0}
+      - name: Translated_Review
+        expression: {dialects: [{dialect: ANSI_SQL, expression: "NULLIF(Translated_Review, 'nan')"}]}
+        datatype: String
+        description: English-translated text of the user review; null when the review text is missing.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "The source encodes missing review text as the literal string 'nan' (26,861 rows) and also contains 5 true nulls; 26,866 rows (41.8%) are therefore missing. 37,420 non-null texts remain, with lengths from 2 to 255 characters.",
+               "confidence": 1.0}
+      - name: Sentiment
+        expression: {dialects: [{dialect: ANSI_SQL, expression: "NULLIF(Sentiment, 'nan')"}]}
+        datatype: String
+        description: Sentiment label assigned to the review text (Positive, Negative or Neutral); null when sentiment was not computed.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"Positive": "positive sentiment", "Negative": "negative sentiment", "Neutral": "neutral sentiment"},
+               "note": "26,861 literal 'nan' rows become null. Of 37,425 labeled rows: Positive 23,992 (64.1%), Negative 8,271 (22.1%), Neutral 5,162 (13.8%).",
+               "confidence": 1.0}
+      - name: Sentiment_Polarity
+        expression: {dialects: [{dialect: ANSI_SQL, expression: "CAST(NULLIF(Sentiment_Polarity, 'nan') AS DOUBLE)"}]}
+        datatype: Float
+        description: Sentiment polarity score from -1 (most negative) to 1 (most positive); null when sentiment is missing.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "score"},
+               "note": "Stored as text; 37,425 non-null values after parsing, all numeric, range -1.0 to 1.0 with mean 0.182. The literal 'nan' rows coincide exactly with missing Sentiment.",
+               "confidence": 1.0}
+      - name: Sentiment_Subjectivity
+        expression: {dialects: [{dialect: ANSI_SQL, expression: "CAST(NULLIF(Sentiment_Subjectivity, 'nan') AS DOUBLE)"}]}
+        datatype: Float
+        description: Subjectivity score from 0 (objective) to 1 (subjective); null when sentiment is missing.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "score"},
+               "note": "Stored as text; 37,425 non-null values, range 0.0 to 1.0 with mean 0.493. The five rows with a true null text have Neutral sentiment and 0.0 polarity/subjectivity, an inconsistent sentinel.",
+               "confidence": 1.0}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/user_reviews.parquet"},
+           "parse": {"format": "parquet", "engine": "pyarrow", "na_values": ["nan"]},
+           "transforms": [
+             {"op": "other", "description": "Map the literal string 'nan' to NULL in Translated_Review, Sentiment, Sentiment_Polarity and Sentiment_Subjectivity."},
+             {"op": "other", "description": "Cast the sentiment score strings to DOUBLE after the null mapping."}
+           ],
+           "note": "No unique key: 64,286 rows contain 33,614 exact duplicate rows (52.3%), leaving 30,672 distinct full rows, equal to the number of distinct (App, Translated_Review) pairs. Every review app has 30-320 rows (median 40). Exact duplicates are indistinguishable review records, including 26,861 missing-text rows. The five rows with a true null text are a separate sentinel anomaly.",
+           "confidence": 0.9}
+relationships:
+  - name: user_reviews_to_playstore
+    from: user_reviews
+    to: playstore
+    from_columns: [App]
+    to_columns: [App]
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"join_type": "equi",
+           "cardinality": "many_to_many",
+           "note": "Exact case-sensitive join on App name. 1,020 of 1,074 review app names (95.0%) and 61,547 of 64,286 review rows (95.7%) find a listing; the 54 unmatched apps contribute 2,739 rows. In the other direction only 1,020 of 9,659 distinct playstore app names (10.6%) have any review. Both sides repeat App: 340 of the 1,020 matched apps have 2-8 playstore rows and every review app has 30-320 review rows, so the raw table join is many-to-many even though Review -> App is conceptually many-to-one.",
+           "confidence": 0.95}
+metrics:
+  - name: average_rating
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "AVG(playstore.Rating)"}]}
+    datatype: Float
+    description: Mean star rating across listings that have a rating.
+  - name: total_reviews
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(playstore.Reviews)"}]}
+    datatype: Integer
+    description: Sum of the review counts reported across listings.
+  - name: paid_app_share
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "AVG(CASE WHEN playstore.Type = 'Paid' THEN 1.0 ELSE 0.0 END)"}]}
+    datatype: Float
+    description: Share of listings that are paid apps.
+  - name: average_sentiment_polarity
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "AVG(user_reviews.Sentiment_Polarity)"}]}
+    datatype: Float
+    description: Mean sentiment polarity across reviews that have a sentiment score.

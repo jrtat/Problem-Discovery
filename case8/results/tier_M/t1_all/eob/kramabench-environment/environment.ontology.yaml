@@ -1,0 +1,363 @@
+version: 0.2.0.dev0
+name: BeachWaterQuality
+description: Concepts for Massachusetts beach water-quality monitoring, precipitation, and environmental-justice analysis.
+ontology:
+  # ---------------------------------------------------------------------------
+  # Value types
+  # ---------------------------------------------------------------------------
+  - concept: CommunityCode
+    type: ValueType
+    extends: [String]
+    description: Three-digit Massachusetts municipal code, preserved with leading zeros.
+  - concept: CommunityName
+    type: ValueType
+    extends: [String]
+    description: Name of a Massachusetts municipality.
+  - concept: CountyCode
+    type: ValueType
+    extends: [String]
+    description: Three-digit Massachusetts county code.
+  - concept: CountyName
+    type: ValueType
+    extends: [String]
+    description: Name of a Massachusetts county.
+  - concept: BeachName
+    type: ValueType
+    extends: [String]
+    description: Monitoring name of a beach or sampling location.
+  - concept: BeachTypeName
+    type: ValueType
+    extends: [String]
+    description: Freshwater or marine classification of a beach.
+    requires: ["BeachTypeName IN ('Fresh', 'Marine')"]
+  - concept: SiteLabel
+    type: ValueType
+    extends: [String]
+    description: Short label for a sampling site within a beach, such as North or I Street.
+  - concept: HarborBeachName
+    type: ValueType
+    extends: [String]
+    description: Canonical name of a DCR Boston Harbor beach.
+  - concept: SampleKey
+    type: ValueType
+    extends: [String]
+    description: Surrogate identifier for a water-quality sample.
+  - concept: SampleDate
+    type: ValueType
+    extends: [Date]
+    description: Calendar date on which a sample was collected.
+  - concept: CalendarYear
+    type: ValueType
+    extends: [Integer]
+    description: Calendar year.
+  - concept: MonthNumber
+    type: ValueType
+    extends: [Integer]
+    description: Calendar month number, with January equal to 1.
+    requires: ["MonthNumber >= 1", "MonthNumber <= 12"]
+  - concept: OrganismName
+    type: ValueType
+    extends: [String]
+    description: Name of the indicator organism measured in a water sample.
+    requires: ["OrganismName IN ('E. Coli', 'Enterococci')"]
+  - concept: EnterococciLevel
+    type: ValueType
+    extends: [Decimal]
+    description: Enterococcus concentration in MPN per 100 mL.
+    requires: ["EnterococciLevel >= 0"]
+  - concept: EcoliLevel
+    type: ValueType
+    extends: [Decimal]
+    description: Escherichia coli concentration in MPN per 100 mL.
+    requires: ["EcoliLevel >= 0"]
+  - concept: ViolationStatus
+    type: ValueType
+    extends: [String]
+    description: Whether a sample exceeded the applicable state standard (yes or no).
+    requires: ["ViolationStatus IN ('yes', 'no')"]
+  - concept: MeasurementQualifier
+    type: ValueType
+    extends: [String]
+    description: Reporting qualifier indicating that a value is below or above a reporting limit.
+    requires: ["MeasurementQualifier IN ('<', '>')"]
+  - concept: RainAmountInches
+    type: ValueType
+    extends: [Decimal]
+    description: Cumulative rainfall in inches over a preceding multi-day window.
+    requires: ["RainAmountInches >= 0"]
+  - concept: PrecipitationInches
+    type: ValueType
+    extends: [Decimal]
+    description: Monthly precipitation total in inches.
+    requires: ["PrecipitationInches >= 0"]
+  - concept: AnnualPrecipitationInches
+    type: ValueType
+    extends: [Decimal]
+    description: Calendar-year precipitation total in inches.
+    requires: ["AnnualPrecipitationInches >= 0"]
+  - concept: EJCriterionCode
+    type: ValueType
+    extends: [String]
+    description: Combined code for the environmental-justice criteria met by a municipality.
+  - concept: BlockGroupCount
+    type: ValueType
+    extends: [Integer]
+    description: Number of census block groups.
+    requires: ["BlockGroupCount >= 0"]
+  - concept: PopulationCount
+    type: ValueType
+    extends: [Integer]
+    description: Number of people.
+    requires: ["PopulationCount >= 0"]
+  - concept: Percentage
+    type: ValueType
+    extends: [Decimal]
+    description: A percentage value between 0 and 100.
+    requires: ["Percentage >= 0", "Percentage <= 100"]
+
+  # ---------------------------------------------------------------------------
+  # Event base
+  # ---------------------------------------------------------------------------
+  - concept: Event
+    type: EntityType
+    description: EOB convention for the root of all event concepts.
+
+  # ---------------------------------------------------------------------------
+  # Entities
+  # ---------------------------------------------------------------------------
+  - concept: County
+    type: EntityType
+    identify_by: [name]
+    description: A Massachusetts county.
+    relationships:
+      - name: name
+        roles: [{concept: CountyName}]
+        multiplicity: OneToOne
+        verbalizes: ['{County} is named {CountyName}']
+      - name: code
+        roles: [{concept: CountyCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{County} is coded {CountyCode}']
+
+  - concept: Community
+    type: EntityType
+    identify_by: [name]
+    description: A Massachusetts municipality (town or city).
+    relationships:
+      - name: name
+        roles: [{concept: CommunityName}]
+        multiplicity: OneToOne
+        verbalizes: ['{Community} is named {CommunityName}']
+      - name: code
+        roles: [{concept: CommunityCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{Community} is coded {CommunityCode}']
+      - name: county
+        roles: [{concept: County}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Community} is in {County}']
+
+  - concept: HarborBeach
+    type: EntityType
+    identify_by: [name]
+    description: A canonical DCR Boston Harbor beach from the beach catalog.
+    relationships:
+      - name: name
+        roles: [{concept: HarborBeachName}]
+        multiplicity: OneToOne
+        verbalizes: ['{HarborBeach} is named {HarborBeachName}']
+      - name: community
+        roles: [{concept: Community}]
+        multiplicity: ManyToOne
+        verbalizes: ['{HarborBeach} is in {Community}']
+
+  - concept: Beach
+    type: EntityType
+    identify_by: [community, name]
+    description: A named beach or sampling location at which water-quality samples are collected.
+    relationships:
+      - name: community
+        roles: [{concept: Community}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Beach} is in {Community}']
+      - name: name
+        roles: [{concept: BeachName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Beach} is named {BeachName}']
+      - name: beach_type
+        roles: [{concept: BeachTypeName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Beach} is a {BeachTypeName} beach']
+      - name: site_label
+        roles: [{concept: SiteLabel}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Beach} has site label {SiteLabel}']
+      - name: harbor_beach
+        roles: [{concept: HarborBeach}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Beach} belongs to {HarborBeach}']
+
+  - concept: MonthlyPrecipitation
+    type: EntityType
+    identify_by: [community, year, month]
+    description: Monthly precipitation total for one community.
+    relationships:
+      - name: community
+        roles: [{concept: Community}]
+        multiplicity: ManyToOne
+        verbalizes: ['{MonthlyPrecipitation} is recorded for {Community}']
+      - name: year
+        roles: [{concept: CalendarYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{MonthlyPrecipitation} is in year {CalendarYear}']
+      - name: month
+        roles: [{concept: MonthNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{MonthlyPrecipitation} is in month {MonthNumber}']
+      - name: rainfall
+        roles: [{concept: PrecipitationInches}]
+        multiplicity: ManyToOne
+        verbalizes: ['{MonthlyPrecipitation} totals {PrecipitationInches}']
+      - name: annual_rainfall
+        roles: [{concept: AnnualPrecipitationInches}]
+        multiplicity: ManyToOne
+        verbalizes: ['{MonthlyPrecipitation} belongs to a year totaling {AnnualPrecipitationInches}']
+
+  - concept: WaterSample
+    type: EntityType
+    extends: [Event]
+    identify_by: [sample_id]
+    description: A single indicator-organism result from the state beach monitoring program.
+    relationships:
+      - name: sample_id
+        roles: [{concept: SampleKey}]
+        multiplicity: OneToOne
+        verbalizes: ['{WaterSample} is identified by {SampleKey}']
+      - name: site
+        roles: [{concept: Beach}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WaterSample} is collected at {Beach}']
+      - name: sampled_on
+        roles: [{concept: SampleDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WaterSample} is collected on {SampleDate}']
+      - name: organism
+        roles: [{concept: OrganismName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WaterSample} measures {OrganismName}']
+      - name: enterococci_level
+        roles: [{concept: EnterococciLevel}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WaterSample} has enterococci level {EnterococciLevel}']
+      - name: ecoli_level
+        roles: [{concept: EcoliLevel}]
+        multiplicity: ManyToOne
+        verbalizes: ['{WaterSample} has E. coli level {EcoliLevel}']
+      - name: violation
+        roles: [{concept: ViolationStatus}]
+        multiplicity: ManyToOne
+        description: >-
+          Applicable standard is E. coli above 235 MPN/100 mL, freshwater enterococci above 61,
+          and marine enterococci above 104.
+        verbalizes: ['{WaterSample} has violation status {ViolationStatus}']
+      - name: precipitation
+        roles: [{concept: MonthlyPrecipitation}]
+        multiplicity: ManyToOne
+        description: Monthly precipitation for the sample's community and calendar month.
+        verbalizes: ['{WaterSample} occurred in the month of {MonthlyPrecipitation}']
+      - name: datasheet_sample
+        roles: [{concept: DatasheetSample}]
+        multiplicity: ManyToOne
+        description: Historical datasheet record for the same sampling location and date, when one exists.
+        verbalizes: ['{WaterSample} has matching datasheet record {DatasheetSample}']
+
+  - concept: DatasheetSample
+    type: EntityType
+    extends: [Event]
+    identify_by: [site, sampled_on]
+    description: A historical Enterococcus measurement from a Boston Harbor beach datasheet.
+    relationships:
+      - name: site
+        roles: [{concept: Beach}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DatasheetSample} is collected at {Beach}']
+      - name: sampled_on
+        roles: [{concept: SampleDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DatasheetSample} is collected on {SampleDate}']
+      - name: harbor_beach
+        roles: [{concept: HarborBeach}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DatasheetSample} belongs to {HarborBeach}']
+      - name: qualifier
+        roles: [{concept: MeasurementQualifier}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DatasheetSample} has qualifier {MeasurementQualifier}']
+      - name: enterococcus
+        roles: [{concept: EnterococciLevel}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DatasheetSample} has enterococcus level {EnterococciLevel}']
+      - name: rain_1day
+        roles: [{concept: RainAmountInches}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DatasheetSample} followed {RainAmountInches} of one-day rain']
+      - name: rain_2day
+        roles: [{concept: RainAmountInches}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DatasheetSample} followed {RainAmountInches} of two-day rain']
+      - name: rain_3day
+        roles: [{concept: RainAmountInches}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DatasheetSample} followed {RainAmountInches} of three-day rain']
+
+  - concept: EnvironmentalJusticeProfile
+    type: EntityType
+    identify_by: [municipality]
+    description: Environmental-justice population statistics for one Massachusetts municipality.
+    relationships:
+      - name: municipality
+        roles: [{concept: Community}]
+        multiplicity: OneToOne
+        verbalizes: ['{EnvironmentalJusticeProfile} profiles {Community}']
+      - name: criterion
+        roles: [{concept: EJCriterionCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{EnvironmentalJusticeProfile} meets criterion code {EJCriterionCode}']
+      - name: ej_block_groups
+        roles: [{concept: BlockGroupCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{EnvironmentalJusticeProfile} has {BlockGroupCount} EJ block groups']
+      - name: total_block_groups
+        roles: [{concept: BlockGroupCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{EnvironmentalJusticeProfile} has {BlockGroupCount} total block groups']
+      - name: percent_ej_block_groups
+        roles: [{concept: Percentage}]
+        multiplicity: ManyToOne
+        verbalizes: ['{EnvironmentalJusticeProfile} has {Percentage} of block groups meeting EJ criteria']
+      - name: ej_population
+        roles: [{concept: PopulationCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{EnvironmentalJusticeProfile} has {PopulationCount} people in EJ block groups']
+      - name: total_population
+        roles: [{concept: PopulationCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{EnvironmentalJusticeProfile} has {PopulationCount} total population']
+      - name: percent_ej_population
+        roles: [{concept: Percentage}]
+        multiplicity: ManyToOne
+        verbalizes: ['{EnvironmentalJusticeProfile} has {Percentage} of population in EJ block groups']
+
+  - concept: CommunityBeachType
+    type: EntityType
+    identify_by: [community, beach_type]
+    description: Association between a community and a beach type present there.
+    relationships:
+      - name: community
+        roles: [{concept: Community}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CommunityBeachType} belongs to {Community}']
+      - name: beach_type
+        roles: [{concept: BeachTypeName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CommunityBeachType} is of type {BeachTypeName}']

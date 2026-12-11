@@ -1,0 +1,181 @@
+# Domain concepts for the Google Play Store app/review lake.
+version: 0.2.0.dev0
+name: AppStore
+description: Apps, Play Store classifications, and user reviews with sentiment.
+ontology:
+  # ---- Value types ----
+  - concept: AppName
+    type: ValueType
+    extends: [String]
+    description: Display title of an app in the Play Store.
+  - concept: CategoryName
+    type: ValueType
+    extends: [String]
+    description: Play Store category code, such as ART_AND_DESIGN, GAME or TOOLS.
+  - concept: GenreName
+    type: ValueType
+    extends: [String]
+    description: Play Store genre label, such as Action, Tools or Pretend Play.
+  - concept: ContentRating
+    type: ValueType
+    extends: [String]
+    requires:
+      - "ContentRating IN ('Everyone', 'Everyone 10+', 'Teen', 'Mature 17+', 'Adults only 18+', 'Unrated')"
+    description: IARC content rating assigned to an app.
+  - concept: AppType
+    type: ValueType
+    extends: [String]
+    requires:
+      - "AppType IN ('Free', 'Paid')"
+    description: Whether an app is free to download or paid.
+  - concept: StarRating
+    type: ValueType
+    extends: [Float]
+    requires:
+      - "StarRating >= 1.0"
+      - "StarRating <= 5.0"
+    description: Average user star rating on a 1-5 scale.
+  - concept: ReviewCount
+    type: ValueType
+    extends: [Integer]
+    requires:
+      - "ReviewCount >= 0"
+    description: Number of user reviews or ratings counted for an app.
+  - concept: InstallCount
+    type: ValueType
+    extends: [Integer]
+    requires:
+      - "InstallCount >= 0"
+    description: Lower bound of an install-count bucket, expressed in installs.
+  - concept: MoneyUSD
+    type: ValueType
+    extends: [Decimal]
+    requires:
+      - "MoneyUSD >= 0"
+    description: Monetary amount in US dollars.
+  - concept: AppSizeMB
+    type: ValueType
+    extends: [Float]
+    requires:
+      - "AppSizeMB > 0"
+    description: App download size in megabytes.
+  - concept: ReviewText
+    type: ValueType
+    extends: [String]
+    description: English-translated text of a user review.
+  - concept: Sentiment
+    type: ValueType
+    extends: [String]
+    requires:
+      - "Sentiment IN ('Positive', 'Negative', 'Neutral')"
+    description: Sentiment label assigned to a review.
+  - concept: PolarityScore
+    type: ValueType
+    extends: [Float]
+    requires:
+      - "PolarityScore >= -1.0"
+      - "PolarityScore <= 1.0"
+    description: Sentiment polarity score from -1 (most negative) to 1 (most positive).
+  - concept: SubjectivityScore
+    type: ValueType
+    extends: [Float]
+    requires:
+      - "SubjectivityScore >= 0.0"
+      - "SubjectivityScore <= 1.0"
+    description: Subjectivity score from 0 (objective) to 1 (subjective).
+  # ---- Base event type ----
+  - concept: Event
+    type: EntityType
+    description: EOB convention root for concepts that represent events or observations.
+  # ---- Entity types ----
+  - concept: App
+    type: EntityType
+    identify_by: [name]
+    description: >-
+      A Google Play app, identified by its store title. Its category, genre,
+      type, content rating, price, size, rating, review count and install bucket
+      are observed store-listing values.
+    relationships:
+      - name: name
+        roles: [{concept: AppName}]
+        multiplicity: OneToOne
+        verbalizes:
+          - '{App} is named {AppName}'
+      - name: category
+        roles: [{concept: CategoryName}]
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{App} is listed in category {CategoryName}'
+      - name: genre
+        roles: [{concept: GenreName}]
+        verbalizes:
+          - '{App} is tagged with genre {GenreName}'
+        description: An app may carry more than one genre label.
+      - name: content_rating
+        roles: [{concept: ContentRating}]
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{App} has content rating {ContentRating}'
+      - name: app_type
+        roles: [{concept: AppType}]
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{App} is a {AppType} app'
+      - name: price
+        roles: [{concept: MoneyUSD}]
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{App} costs {MoneyUSD}'
+      - name: size
+        roles: [{concept: AppSizeMB}]
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{App} has download size {AppSizeMB}'
+      - name: rating
+        roles: [{concept: StarRating}]
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{App} has average rating {StarRating}'
+      - name: review_count
+        roles: [{concept: ReviewCount}]
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{App} has {ReviewCount} user reviews'
+      - name: install_count
+        roles: [{concept: InstallCount}]
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{App} has at least {InstallCount} installs'
+  - concept: Review
+    type: EntityType
+    extends: [Event]
+    identify_by: [app, text]
+    description: >-
+      A user review of an app, with its translated text and sentiment
+      measurements. There is no reviewer, date or review identifier.
+    relationships:
+      - name: app
+        roles: [{concept: App}]
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Review} is about {App}'
+      - name: text
+        roles: [{concept: ReviewText}]
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Review} has text {ReviewText}'
+      - name: sentiment
+        roles: [{concept: Sentiment}]
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Review} has sentiment {Sentiment}'
+      - name: polarity
+        roles: [{concept: PolarityScore}]
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Review} has polarity {PolarityScore}'
+      - name: subjectivity
+        roles: [{concept: SubjectivityScore}]
+        multiplicity: ManyToOne
+        verbalizes:
+          - '{Review} has subjectivity {SubjectivityScore}'

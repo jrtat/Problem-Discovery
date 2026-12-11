@@ -1,0 +1,655 @@
+version: 0.2.0.dev0
+name: wildfire_mapping
+description: Binds the wildfire semantic model to the Wildfire ontology.
+ontology_ref:
+  name: Wildfire
+  iri: ./wildfire.ontology.yaml
+semantic_model_ref:
+  name: wildfire
+  iri: ./wildfire.semantic_model.yaml
+concept_mappings:
+  - concept: WildfireIncident
+    object_mappings:
+      - referent_mappings:
+          - relationship: incident_number
+            expression: noaa_wildfire_incidents.incident_number
+          - relationship: discovery_date
+            expression: noaa_wildfire_incidents.start_date
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: incident_number
+              expression: noaa_wildfire_incidents.incident_number
+            - relationship: discovery_date
+              expression: noaa_wildfire_incidents.start_date
+        children:
+          - relationship: name
+            object_mapping:
+              concept: IncidentName
+              expression: noaa_wildfire_incidents.incident_name
+          - relationship: control_date
+            object_mapping:
+              concept: Date
+              expression: noaa_wildfire_incidents.controlled_date
+          - relationship: duration_days
+            object_mapping:
+              concept: DayCount
+              expression: noaa_wildfire_incidents.duration
+          - relationship: cause
+            object_mapping:
+              concept: FireCauseCode
+              expression: noaa_wildfire_incidents.cause
+          - relationship: region
+            object_mapping:
+              concept: NoaaRegionName
+              expression: noaa_wildfire_incidents.region
+          - relationship: state
+            object_mapping:
+              concept: State
+              referent_mappings:
+                - relationship: state_code
+                  expression: noaa_wildfire_incidents.state
+          - relationship: size_hectares
+            object_mapping:
+              concept: Hectares
+              expression: noaa_wildfire_incidents.hec
+          - relationship: size_acres
+            object_mapping:
+              concept: Acres
+              expression: noaa_wildfire_incidents.size_acres
+          - relationship: primary_structures_threatened
+            object_mapping:
+              concept: StructureCount
+              expression: noaa_wildfire_incidents.prim_threatened_aggregate
+          - relationship: commercial_structures_threatened
+            object_mapping:
+              concept: StructureCount
+              expression: noaa_wildfire_incidents.comm_threatened_aggregate
+          - relationship: other_structures_threatened
+            object_mapping:
+              concept: StructureCount
+              expression: noaa_wildfire_incidents.outb_threatened_aggregate
+          - relationship: injuries
+            object_mapping:
+              concept: PersonCount
+              expression: noaa_wildfire_incidents.injuries_to_date_last
+          - relationship: fatalities
+            object_mapping:
+              concept: PersonCount
+              expression: noaa_wildfire_incidents.fatalities_last
+          - relationship: latitude
+            object_mapping:
+              concept: Latitude
+              expression: noaa_wildfire_incidents.latitude
+          - relationship: longitude
+            object_mapping:
+              concept: Longitude
+              expression: noaa_wildfire_incidents.longitude
+          - relationship: average_relative_humidity
+            object_mapping:
+              concept: RelativeHumidity
+              expression: noaa_wildfire_incidents.avrh_mean
+          - relationship: median_wind_speed
+            object_mapping:
+              concept: WindSpeedMPH
+              expression: noaa_wildfire_incidents.wind_med
+          - relationship: median_energy_release_component
+            object_mapping:
+              concept: EnergyReleaseComponent
+              expression: noaa_wildfire_incidents.erc_med
+          - relationship: precipitation_total
+            object_mapping:
+              concept: PrecipitationInches
+              expression: noaa_wildfire_incidents.rain_sum
+          - relationship: strategy_25
+            object_mapping:
+              concept: SuppressionStrategyLabel
+              expression: noaa_wildfire_incidents.dominant_strategy_25_s
+          - relationship: strategy_50
+            object_mapping:
+              concept: SuppressionStrategyLabel
+              expression: noaa_wildfire_incidents.dominant_strategy_50_s
+          - relationship: strategy_75
+            object_mapping:
+              concept: SuppressionStrategyLabel
+              expression: noaa_wildfire_incidents.dominant_strategy_75_s
+          - relationship: sub_strategy
+            object_mapping:
+              concept: SuppressionStrategyLabel
+              expression: noaa_wildfire_incidents.subdom_strategy
+          - relationship: suppression_indicator_25
+            object_mapping:
+              concept: Boolean
+              expression: noaa_wildfire_incidents.dom_strat_ind_25
+          - relationship: suppression_indicator_50
+            object_mapping:
+              concept: Boolean
+              expression: noaa_wildfire_incidents.dom_strat_ind_50
+          - relationship: suppression_indicator_75
+            object_mapping:
+              concept: Boolean
+              expression: noaa_wildfire_incidents.dom_strat_ind_75
+          - relationship: exceeds_100_acres
+            object_mapping:
+              concept: Boolean
+              expression: noaa_wildfire_incidents.gt_100
+          - relationship: human_ignited
+            object_mapping:
+              concept: Boolean
+              expression: noaa_wildfire_incidents.cause_ind
+          - relationship: regional_incident_count
+            object_mapping:
+              concept: FireCount
+              expression: noaa_wildfire_incidents.total_fire_region
+          - relationship: western_incident_count
+            object_mapping:
+              concept: FireCount
+              expression: noaa_wildfire_incidents.total_fire_west
+          - relationship: weather_station
+            object_mapping:
+              concept: WeatherStation
+              referent_mappings:
+                - relationship: nws_id
+                  expression: noaa_wildfire_incidents.station_verified_in_psa
+  - concept: WeatherStation
+    object_mappings:
+      - referent_mappings:
+          - relationship: station_id
+            expression: raws_stations.Station ID
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: station_id
+              expression: raws_stations.Station ID
+        children:
+          - relationship: nws_id
+            object_mapping:
+              concept: NwsStationId
+              expression: raws_stations.NWS ID
+          - relationship: name
+            object_mapping:
+              concept: StationName
+              expression: raws_stations.Station Name
+          - relationship: state
+            object_mapping:
+              concept: State
+              referent_mappings:
+                - relationship: state_code
+                  expression: raws_stations.State
+          - relationship: county
+            object_mapping:
+              concept: County
+              referent_mappings:
+                - relationship: state
+                  referent_mappings:
+                    - relationship: state_code
+                      expression: raws_stations.State
+                - relationship: name
+                  expression: raws_stations.County
+          - relationship: elevation
+            object_mapping:
+              concept: ElevationFeet
+              expression: raws_stations.Elevation
+          - relationship: latitude
+            object_mapping:
+              concept: Latitude
+              expression: raws_stations.Latitude
+          - relationship: longitude
+            object_mapping:
+              concept: Longitude
+              expression: raws_stations.Longitude
+          - relationship: agency
+            object_mapping:
+              concept: AgencyName
+              expression: raws_stations.Agency
+          - relationship: status
+            object_mapping:
+              concept: StationStatusCode
+              expression: raws_stations.Status
+          - relationship: observation_time
+            object_mapping:
+              concept: DateTime
+              expression: raws_stations.Ob Time
+          - relationship: rain_accumulation
+            object_mapping:
+              concept: PrecipitationInches
+              expression: raws_stations.Rain Accumulation
+          - relationship: wind_speed
+            object_mapping:
+              concept: WindSpeedMPH
+              expression: raws_stations.Wind Speed MPH
+          - relationship: wind_direction
+            object_mapping:
+              concept: MeasurementDegrees
+              expression: raws_stations.Wind Direction Degrees
+          - relationship: air_temperature
+            object_mapping:
+              concept: TemperatureF
+              expression: raws_stations.Air Temperaturee, Standard Placement
+          - relationship: fuel_temperature
+            object_mapping:
+              concept: TemperatureF
+              expression: raws_stations.Fuel Temperature
+          - relationship: relative_humidity
+            object_mapping:
+              concept: Percentage
+              expression: raws_stations.Relative Humidity
+          - relationship: fuel_moisture
+            object_mapping:
+              concept: Percentage
+              expression: raws_stations.Fuel Moisture
+          - relationship: battery_voltage
+            object_mapping:
+              concept: Voltage
+              expression: raws_stations.Battery Voltage
+          - relationship: peak_wind_speed
+            object_mapping:
+              concept: WindSpeedMPH
+              expression: raws_stations.Wind Speed Peak MPH
+          - relationship: peak_wind_direction
+            object_mapping:
+              concept: MeasurementDegrees
+              expression: raws_stations.Wind Direction, Peak
+          - relationship: solar_radiation
+            object_mapping:
+              concept: SolarRadiation
+              expression: raws_stations.Solar Radiation
+  - concept: State
+    object_mappings:
+      - referent_mappings:
+          - relationship: state_code
+            expression: state_abbreviation_lookup.state_code
+      - referent_mappings:
+          - relationship: state_code
+            expression: democratic_votes_2020.usa_state_code
+      - referent_mappings:
+          - relationship: name
+            expression: state_fire_acres_2024.State
+      - referent_mappings:
+          - relationship: name
+            expression: state_population_estimates.StateName
+      - referent_mappings:
+          - relationship: name
+            expression: state_fire_counts_2024.State
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: state_code
+              expression: state_abbreviation_lookup.state_code
+        children:
+          - relationship: name
+            object_mapping:
+              concept: StateName
+              expression: state_abbreviation_lookup.state_name
+      - object_mapping:
+          referent_mappings:
+            - relationship: state_code
+              expression: democratic_votes_2020.usa_state_code
+        children:
+          - relationship: democratic_votes_2020
+            object_mapping:
+              concept: VoteCount
+              expression: democratic_votes_2020.DEM
+          - relationship: republican_votes_2020
+            object_mapping:
+              concept: VoteCount
+              expression: democratic_votes_2020.REP
+          - relationship: percent_democrat_2020
+            object_mapping:
+              concept: Percentage
+              expression: democratic_votes_2020.percent_democrat
+      - object_mapping:
+          referent_mappings:
+            - relationship: name
+              expression: state_fire_acres_2024.State
+        children:
+          - relationship: acres_burned_2024
+            object_mapping:
+              concept: Acres
+              expression: state_fire_acres_2024.Total Acres Burned
+      - object_mapping:
+          referent_mappings:
+            - relationship: name
+              expression: state_population_estimates.StateName
+        children:
+          - relationship: population_2020
+            object_mapping:
+              concept: PopulationCount
+              expression: state_population_estimates.pop_2020
+          - relationship: population_2021
+            object_mapping:
+              concept: PopulationCount
+              expression: state_population_estimates.pop_2021
+          - relationship: population_2022
+            object_mapping:
+              concept: PopulationCount
+              expression: state_population_estimates.pop_2022
+          - relationship: population_2023
+            object_mapping:
+              concept: PopulationCount
+              expression: state_population_estimates.pop_2023
+          - relationship: population_2024
+            object_mapping:
+              concept: PopulationCount
+              expression: state_population_estimates.pop_2024
+      - object_mapping:
+          referent_mappings:
+            - relationship: name
+              expression: state_fire_counts_2024.State
+        children:
+          - relationship: fires_2024
+            object_mapping:
+              concept: FireCount
+              expression: state_fire_counts_2024.Total Fires
+  - concept: County
+    object_mappings:
+      - referent_mappings:
+          - relationship: state
+            referent_mappings:
+              - relationship: name
+                expression: usa_counties.adm1_name
+          - relationship: name
+            expression: usa_counties.adm2_name
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: state
+              referent_mappings:
+                - relationship: name
+                  expression: usa_counties.adm1_name
+            - relationship: name
+              expression: usa_counties.adm2_name
+        children:
+          - relationship: name
+            object_mapping:
+              concept: CountyName
+              expression: usa_counties.adm2_name
+  - concept: GeographicArea
+    object_mappings:
+      - referent_mappings:
+          - relationship: gacc_abbreviation
+            expression: nifc_geographic_areas.GACCAbbreviation
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: gacc_abbreviation
+              expression: nifc_geographic_areas.GACCAbbreviation
+        children:
+          - relationship: name
+            object_mapping:
+              concept: GaccName
+              expression: nifc_geographic_areas.GACCName
+          - relationship: unit_id
+            object_mapping:
+              concept: GaccUnitId
+              expression: nifc_geographic_areas.GACCUnitID
+          - relationship: nifc_region_label
+            object_mapping:
+              concept: GaccRegionLabel
+              expression: nifc_geographic_areas.nifc_region_label
+          - relationship: location
+            object_mapping:
+              concept: LocationDescription
+              expression: nifc_geographic_areas.GACCLocation
+          - relationship: phone
+            object_mapping:
+              concept: PhoneNumber
+              expression: nifc_geographic_areas.ContactPhone
+          - relationship: polygon_count
+            object_mapping:
+              concept: PolygonCount
+              expression: nifc_geographic_areas.polygon_count
+  - concept: NationalFireYear
+    object_mappings:
+      - referent_mappings:
+          - relationship: year
+            expression: nifc_wildfires.Year
+      - referent_mappings:
+          - relationship: year
+            expression: nifc_suppression_costs.Year
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: year
+              expression: nifc_wildfires.Year
+        children:
+          - relationship: fires
+            object_mapping:
+              concept: FireCount
+              expression: nifc_wildfires.Fires
+          - relationship: acres_burned
+            object_mapping:
+              concept: Acres
+              expression: nifc_wildfires.Acres
+      - object_mapping:
+          referent_mappings:
+            - relationship: year
+              expression: nifc_suppression_costs.Year
+        children:
+          - relationship: forest_service_suppression_cost
+            object_mapping:
+              concept: MoneyUSD
+              expression: nifc_suppression_costs.Forest Service
+          - relationship: doi_suppression_cost
+            object_mapping:
+              concept: MoneyUSD
+              expression: nifc_suppression_costs.DOI Agencies
+          - relationship: total_suppression_cost
+            object_mapping:
+              concept: MoneyUSD
+              expression: nifc_suppression_costs.Total
+  - concept: HumanCausedRegionalYear
+    object_mappings:
+      - referent_mappings:
+          - relationship: year
+            expression: nifc_human_caused_wildfires.Year
+          - relationship: geographic_area
+            referent_mappings:
+              - relationship: nifc_region_label
+                expression: nifc_human_caused_wildfires.Region
+      - referent_mappings:
+          - relationship: year
+            expression: nifc_human_caused_acres.Year
+          - relationship: geographic_area
+            referent_mappings:
+              - relationship: nifc_region_label
+                expression: nifc_human_caused_acres.Region
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: year
+              expression: nifc_human_caused_wildfires.Year
+            - relationship: geographic_area
+              referent_mappings:
+                - relationship: nifc_region_label
+                  expression: nifc_human_caused_wildfires.Region
+        children:
+          - relationship: fires
+            object_mapping:
+              concept: FireCount
+              expression: nifc_human_caused_wildfires.Fires
+      - object_mapping:
+          referent_mappings:
+            - relationship: year
+              expression: nifc_human_caused_acres.Year
+            - relationship: geographic_area
+              referent_mappings:
+                - relationship: nifc_region_label
+                  expression: nifc_human_caused_acres.Region
+        children:
+          - relationship: acres_burned
+            object_mapping:
+              concept: Acres
+              expression: nifc_human_caused_acres.Acres
+  - concept: LightningCausedRegionalYear
+    object_mappings:
+      - referent_mappings:
+          - relationship: year
+            expression: nifc_lightning_caused_wildfires.Year
+          - relationship: geographic_area
+            referent_mappings:
+              - relationship: nifc_region_label
+                expression: nifc_lightning_caused_wildfires.Region
+      - referent_mappings:
+          - relationship: year
+            expression: nifc_lightning_caused_acres.Year
+          - relationship: geographic_area
+            referent_mappings:
+              - relationship: nifc_region_label
+                expression: nifc_lightning_caused_acres.Region
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: year
+              expression: nifc_lightning_caused_wildfires.Year
+            - relationship: geographic_area
+              referent_mappings:
+                - relationship: nifc_region_label
+                  expression: nifc_lightning_caused_wildfires.Region
+        children:
+          - relationship: fires
+            object_mapping:
+              concept: FireCount
+              expression: nifc_lightning_caused_wildfires.Fires
+      - object_mapping:
+          referent_mappings:
+            - relationship: year
+              expression: nifc_lightning_caused_acres.Year
+            - relationship: geographic_area
+              referent_mappings:
+                - relationship: nifc_region_label
+                  expression: nifc_lightning_caused_acres.Region
+        children:
+          - relationship: acres_burned
+            object_mapping:
+              concept: Acres
+              expression: nifc_lightning_caused_acres.Acres
+  - concept: MonthlyFireStatistic
+    object_mappings:
+      - referent_mappings:
+          - relationship: year_month
+            expression: noaa_wildfires_monthly_stats.Date
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: year_month
+              expression: noaa_wildfires_monthly_stats.Date
+        children:
+          - relationship: acres_burned
+            object_mapping:
+              concept: Acres
+              expression: noaa_wildfires_monthly_stats.Acres Burned
+          - relationship: fires
+            object_mapping:
+              concept: FireCount
+              expression: noaa_wildfires_monthly_stats.Number of Fires
+          - relationship: acres_per_fire
+            object_mapping:
+              concept: AcresPerFire
+              expression: noaa_wildfires_monthly_stats.Acres Burned per Fire
+  - concept: AirQualityReport
+    object_mappings:
+      - referent_mappings:
+          - relationship: county
+            referent_mappings:
+              - relationship: state
+                referent_mappings:
+                  - relationship: name
+                    expression: annual_aqi_by_county_2024.State
+              - relationship: name
+                expression: annual_aqi_by_county_2024.County
+          - relationship: year
+            expression: annual_aqi_by_county_2024.Year
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: county
+              referent_mappings:
+                - relationship: state
+                  referent_mappings:
+                    - relationship: name
+                      expression: annual_aqi_by_county_2024.State
+                - relationship: name
+                  expression: annual_aqi_by_county_2024.County
+            - relationship: year
+              expression: annual_aqi_by_county_2024.Year
+        children:
+          - relationship: days_with_aqi
+            object_mapping:
+              concept: DayCount
+              expression: annual_aqi_by_county_2024.Days with AQI
+          - relationship: good_days
+            object_mapping:
+              concept: DayCount
+              expression: annual_aqi_by_county_2024.Good Days
+          - relationship: moderate_days
+            object_mapping:
+              concept: DayCount
+              expression: annual_aqi_by_county_2024.Moderate Days
+          - relationship: unhealthy_sensitive_days
+            object_mapping:
+              concept: DayCount
+              expression: annual_aqi_by_county_2024.Unhealthy for Sensitive Groups Days
+          - relationship: unhealthy_days
+            object_mapping:
+              concept: DayCount
+              expression: annual_aqi_by_county_2024.Unhealthy Days
+          - relationship: very_unhealthy_days
+            object_mapping:
+              concept: DayCount
+              expression: annual_aqi_by_county_2024.Very Unhealthy Days
+          - relationship: hazardous_days
+            object_mapping:
+              concept: DayCount
+              expression: annual_aqi_by_county_2024.Hazardous Days
+          - relationship: max_aqi
+            object_mapping:
+              concept: AqiValue
+              expression: annual_aqi_by_county_2024.Max AQI
+          - relationship: percentile_90_aqi
+            object_mapping:
+              concept: AqiValue
+              expression: annual_aqi_by_county_2024.90th Percentile AQI
+          - relationship: median_aqi
+            object_mapping:
+              concept: AqiValue
+              expression: annual_aqi_by_county_2024.Median AQI
+          - relationship: days_co
+            object_mapping:
+              concept: DayCount
+              expression: annual_aqi_by_county_2024.Days CO
+          - relationship: days_no2
+            object_mapping:
+              concept: DayCount
+              expression: annual_aqi_by_county_2024.Days NO2
+          - relationship: days_ozone
+            object_mapping:
+              concept: DayCount
+              expression: annual_aqi_by_county_2024.Days Ozone
+          - relationship: days_pm25
+            object_mapping:
+              concept: DayCount
+              expression: annual_aqi_by_county_2024.Days PM2.5
+          - relationship: days_pm10
+            object_mapping:
+              concept: DayCount
+              expression: annual_aqi_by_county_2024.Days PM10
+  - concept: RegionalResponseSummary
+    object_mappings:
+      - referent_mappings:
+          - relationship: region_label
+            expression: helicopter_requests_by_region.Region
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: region_label
+              expression: helicopter_requests_by_region.Region
+        children:
+          - relationship: helicopter_requests
+            object_mapping:
+              concept: RequestCount
+              expression: helicopter_requests_by_region.Total Helicopter Requests
+custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"eob_version": "0.2", "provenance": {"method": "llm", "author": "ontology-builder"}, "conditional_mappings": [{"target": "State.name", "when": "state_abbreviation_lookup.state_code <> 'NA'", "roles": {"State": "state_abbreviation_lookup.state_code", "StateName": "state_abbreviation_lookup.state_name"}, "description": "The lookup's 'NA' entry maps to 'National' and is not a state; all other 56 codes are states, DC or territories.", "confidence": 0.95}, {"target": "State.population_2020", "when": "state_population_estimates.GeoLevel = 'state'", "roles": {"State": "state_population_estimates.StateName", "PopulationCount": "state_population_estimates.pop_2020"}, "description": "Only state-level rows of the census sheet populate State population; national and census-region aggregate rows are excluded.", "confidence": 0.95}, {"target": "State.population_2021", "when": "state_population_estimates.GeoLevel = 'state'", "roles": {"State": "state_population_estimates.StateName", "PopulationCount": "state_population_estimates.pop_2021"}, "description": "Only state-level rows of the census sheet populate State population; national and census-region aggregate rows are excluded.", "confidence": 0.95}, {"target": "State.population_2022", "when": "state_population_estimates.GeoLevel = 'state'", "roles": {"State": "state_population_estimates.StateName", "PopulationCount": "state_population_estimates.pop_2022"}, "description": "Only state-level rows of the census sheet populate State population; national and census-region aggregate rows are excluded.", "confidence": 0.95}, {"target": "State.population_2023", "when": "state_population_estimates.GeoLevel = 'state'", "roles": {"State": "state_population_estimates.StateName", "PopulationCount": "state_population_estimates.pop_2023"}, "description": "Only state-level rows of the census sheet populate State population; national and census-region aggregate rows are excluded.", "confidence": 0.95}, {"target": "State.population_2024", "when": "state_population_estimates.GeoLevel = 'state'", "roles": {"State": "state_population_estimates.StateName", "PopulationCount": "state_population_estimates.pop_2024"}, "description": "Only state-level rows of the census sheet populate State population; national and census-region aggregate rows are excluded.", "confidence": 0.95}], "annotations": [{"target": "State", "nl_only": true, "description": "Population links come from the census sheet filtered to GeoLevel = 'state'. The sheet also contains one national and four census-region aggregate rows, which are not State instances.", "note": "The State concept covers 50 states plus DC, Puerto Rico and other territories; the 'NA'/National code in state_abbreviation_lookup is not a state.", "confidence": 0.95}, {"target": "State.fires_2024", "nl_only": true, "description": "Use wildfire_total_fires_p45_54.csv (dataset state_fire_counts_2024) for the complete 50-state 2024 fire counts; Wildfire_Fires_by_State.csv is a 37-state subset with identical values.", "confidence": 0.95}, {"target": "WildfireIncident.region", "nl_only": true, "description": "NOAA 'region' is a six-region western-US scheme (California, Great Basin, Inland Empire, Northwest, Rocky Mountain Front, Southwest) and must not be joined to GACC areas. The GACC crosswalk applies only to the NIFC annual tables.", "confidence": 0.98}, {"target": "WildfireIncident.weather_station", "nl_only": true, "description": "station_verified_in_psa has lost its leading zeros; join to WeatherStation.nws_id with LPAD(...,6,'0'). NWS ID repeats in the station snapshot, so the relationship is many-to-one by intent but not key-unique in the source.", "confidence": 0.9}, {"target": "WeatherStation.nws_id", "nl_only": true, "description": "NWS ID is not a unique station key (829 duplicate occurrences); only Station ID (2916 non-null unique values) and OBJECTID are reliable identifiers.", "confidence": 0.95}, {"target": "WeatherStation", "nl_only": true, "description": "49 stations have no Station ID and therefore cannot be instantiated from the declared identifier; OBJECTID remains the physical row key for those records.", "confidence": 0.9}, {"target": "County", "nl_only": true, "description": "Six (state, county) names are shared by an independent city and its surrounding county (Baltimore, St. Louis, Fairfax, Franklin, Richmond, Roanoke); joins on names fan out for those pairs.", "confidence": 0.9}, {"target": "AirQualityReport", "nl_only": true, "description": "The AQI file includes a cross-border 'Country Of Mexico'/SONORA row and spells the district 'District Of Columbia'. Normalize state names and exclude non-US rows when joining to County.", "confidence": 0.9}, {"target": "GeographicArea.nifc_region_label", "nl_only": true, "description": "The 2025 GACC layer has no 'Western Great Basin' area; that NIFC column is N/A from 2015 onward, so only the 10 current labels join.", "confidence": 0.9}, {"target": "NationalFireYear", "nl_only": true, "description": "Fire totals cover 1983-2024 but suppression costs cover only 1985-2023, so cost attributes are null outside that overlap.", "confidence": 0.95}, {"target": "RegionalResponseSummary", "nl_only": true, "description": "Ten of the 13 helicopter-request regions map to a GACC by name; 'National Interagency Coordination Center', 'Other' and 'Canada' have no GeographicArea instance.", "confidence": 0.85}, {"target": "HumanCausedRegionalYear", "nl_only": true, "description": "NIFC human- and lightning-caused tables use 'N/A' for the Western Great Basin in 2015-2024; those region-years have no measure and no GACC row.", "confidence": 0.9}, {"target": "WildfireIncident.suppression_indicator_75", "nl_only": true, "description": "The dom_strat_ind_* columns are coded opposite to the published dictionary: observed 1 means the strategy was Other, not full suppression. Treat them as 'other strategy' indicators unless the source is corrected.", "confidence": 0.8}]}

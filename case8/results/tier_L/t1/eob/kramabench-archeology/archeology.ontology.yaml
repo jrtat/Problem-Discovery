@@ -1,0 +1,878 @@
+version: 0.2.0.dev0
+name: Archeology
+description: 'Concepts for an archaeology and paleoclimate lake: archaeological sites and radiocarbon determinations, Roman cities and modern cities, medieval conflicts, and a marine sediment record of North African humidity.'
+ai_context:
+  instructions: Use the spatial relationships for place matching (near_modern_city, near_roman_city, modern_counterpart) and the range/asof relationships (contemporary_climate, sample) for time alignment. Ages in the climate record are ka BP; radiocarbon ages are uncalibrated 14C years BP.
+  synonyms:
+  - archaeology
+  - palaeoclimate
+  - Roman Empire
+  - radiocarbon dating
+ontology:
+- concept: Event
+  type: EntityType
+  description: A dated happening or observation in the past that can be located in time.
+- concept: ArchaeologicalSite
+  type: EntityType
+  description: A place where archaeological samples were recovered, located by coordinates and grouped by region.
+  identify_by:
+  - name
+  relationships:
+  - name: name
+    roles:
+    - concept: SiteName
+    multiplicity: OneToOne
+    verbalizes:
+    - '{ArchaeologicalSite} is named {SiteName}'
+  - name: located_in
+    roles:
+    - concept: RegionName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ArchaeologicalSite} is located in {RegionName}'
+  - name: latitude
+    roles:
+    - concept: LatitudeDegrees
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ArchaeologicalSite} has latitude {LatitudeDegrees}'
+  - name: longitude
+    roles:
+    - concept: LongitudeDegrees
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ArchaeologicalSite} has longitude {LongitudeDegrees}'
+  - name: date_count
+    roles:
+    - concept: RecordCount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ArchaeologicalSite} has {RecordCount} radiocarbon determinations'
+  - name: near_modern_city
+    roles:
+    - concept: ModernCity
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ArchaeologicalSite} is located near {ModernCity}'
+  - name: near_roman_city
+    roles:
+    - concept: RomanCity
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ArchaeologicalSite} is located near {RomanCity}'
+- concept: RadiocarbonDate
+  type: EntityType
+  description: A radiocarbon determination on an archaeological sample, with its laboratory age, uncertainty, material and published calibrated calendar ranges.
+  extends:
+  - Event
+  identify_by:
+  - proj_code
+  relationships:
+  - name: proj_code
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{RadiocarbonDate} has project code {Integer}'
+  - name: at_site
+    roles:
+    - concept: ArchaeologicalSite
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} was measured at {ArchaeologicalSite}'
+  - name: lab_code
+    roles:
+    - concept: LabCode
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} has laboratory code {LabCode}'
+  - name: uncalibrated_age
+    roles:
+    - concept: RadiocarbonYearsBP
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} has uncalibrated age {RadiocarbonYearsBP}'
+  - name: age_error
+    roles:
+    - concept: LaboratoryErrorYears
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} has one-sigma error {LaboratoryErrorYears}'
+  - name: material
+    roles:
+    - concept: MaterialName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} was measured on {MaterialName}'
+  - name: species
+    roles:
+    - concept: SpeciesName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} was measured on {SpeciesName}'
+  - name: marine
+    roles:
+    - concept: MarineFlag
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} has marine status {MarineFlag}'
+  - name: delta_r
+    roles:
+    - concept: DeltaRYears
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} has reservoir offset {DeltaRYears}'
+  - name: delta_r_error
+    roles:
+    - concept: DeltaRYears
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} has reservoir offset error {DeltaRYears}'
+  - name: percent_marine
+    roles:
+    - concept: PercentMarine
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} has marine contribution {PercentMarine}'
+  - name: calibrated_1sigma
+    roles:
+    - concept: CalibratedDateRange
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} has one-sigma calibrated range {CalibratedDateRange}'
+  - name: calibrated_1sigma_second
+    roles:
+    - concept: CalibratedDateRange
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} has a second one-sigma calibrated range {CalibratedDateRange}'
+  - name: calibrated_2sigma
+    roles:
+    - concept: CalibratedDateRange
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} has two-sigma calibrated range {CalibratedDateRange}'
+  - name: calibrated_2sigma_second
+    roles:
+    - concept: CalibratedDateRange
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} has a second two-sigma calibrated range {CalibratedDateRange}'
+  - name: layer_context
+    roles:
+    - concept: LayerContext
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} comes from context {LayerContext}'
+  - name: reference
+    roles:
+    - concept: ReferenceCitation
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RadiocarbonDate} is documented by {ReferenceCitation}'
+  - name: contemporary_climate
+    roles:
+    - concept: ClimateSample
+    verbalizes:
+    - '{RadiocarbonDate} is approximately contemporary with {ClimateSample}'
+- concept: RomanCity
+  type: EntityType
+  description: A Roman-era city or settlement recorded in the Barrington Atlas-derived gazetteer, with its ancient and modern names, province, occupation dates and coordinates.
+  identify_by:
+  - hanson_id
+  relationships:
+  - name: hanson_id
+    roles:
+    - concept: RomanCityKey
+    multiplicity: OneToOne
+    verbalizes:
+    - '{RomanCity} has identifier {RomanCityKey}'
+  - name: ancient_toponym
+    roles:
+    - concept: AncientToponym
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RomanCity} was called {AncientToponym}'
+  - name: modern_toponym
+    roles:
+    - concept: ModernToponym
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RomanCity} corresponds to modern {ModernToponym}'
+  - name: located_in_province
+    roles:
+    - concept: RomanProvinceName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RomanCity} lay in {RomanProvinceName}'
+  - name: located_in_country
+    roles:
+    - concept: CountryName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RomanCity} is in modern {CountryName}'
+  - name: barrington_rank
+    roles:
+    - concept: BarringtonAtlasRank
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RomanCity} has Barrington Atlas rank {BarringtonAtlasRank}'
+  - name: barrington_reference
+    roles:
+    - concept: BarringtonAtlasReference
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RomanCity} is mapped at {BarringtonAtlasReference}'
+  - name: founded_in
+    roles:
+    - concept: CalendarYear
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RomanCity} was founded in {CalendarYear}'
+  - name: abandoned_in
+    roles:
+    - concept: CalendarYear
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RomanCity} was abandoned in {CalendarYear}'
+  - name: longitude
+    roles:
+    - concept: LongitudeDegrees
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RomanCity} has longitude {LongitudeDegrees}'
+  - name: latitude
+    roles:
+    - concept: LatitudeDegrees
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RomanCity} has latitude {LatitudeDegrees}'
+  - name: bibliography
+    roles:
+    - concept: Bibliography
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RomanCity} is documented by {Bibliography}'
+  - name: modern_counterpart
+    roles:
+    - concept: ModernCity
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{RomanCity} is the ancient counterpart of {ModernCity}'
+- concept: ModernCity
+  type: EntityType
+  description: A modern city in the global gazetteer, with coordinates, country codes, administrative area, capital status and population.
+  identify_by:
+  - city_id
+  relationships:
+  - name: city_id
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{ModernCity} has identifier {Integer}'
+  - name: name
+    roles:
+    - concept: CityName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ModernCity} is named {CityName}'
+  - name: ascii_name
+    roles:
+    - concept: CityName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ModernCity} has ASCII name {CityName}'
+  - name: latitude
+    roles:
+    - concept: LatitudeDegrees
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ModernCity} has latitude {LatitudeDegrees}'
+  - name: longitude
+    roles:
+    - concept: LongitudeDegrees
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ModernCity} has longitude {LongitudeDegrees}'
+  - name: located_in_country
+    roles:
+    - concept: CountryName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ModernCity} is in {CountryName}'
+  - name: iso2
+    roles:
+    - concept: Iso2Code
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ModernCity} has ISO 3166-1 alpha-2 code {Iso2Code}'
+  - name: iso3
+    roles:
+    - concept: Iso3Code
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ModernCity} has ISO 3166-1 alpha-3 code {Iso3Code}'
+  - name: admin_area
+    roles:
+    - concept: AdminAreaName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ModernCity} is in administrative area {AdminAreaName}'
+  - name: capital_status
+    roles:
+    - concept: CapitalStatus
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ModernCity} has capital status {CapitalStatus}'
+  - name: population
+    roles:
+    - concept: PopulationCount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ModernCity} has population {PopulationCount}'
+- concept: Conflict
+  type: EntityType
+  description: A conflict event in the Brecke catalogue of medieval conflict, with its duration and estimated fatalities.
+  extends:
+  - Event
+  identify_by:
+  - conflict_id
+  relationships:
+  - name: conflict_id
+    roles:
+    - concept: Integer
+    multiplicity: OneToOne
+    verbalizes:
+    - '{Conflict} has identifier {Integer}'
+  - name: name
+    roles:
+    - concept: ConflictName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Conflict} is named {ConflictName}'
+  - name: started_in
+    roles:
+    - concept: CalendarYear
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Conflict} started in {CalendarYear}'
+  - name: ended_in
+    roles:
+    - concept: CalendarYear
+    multiplicity: ManyToOne
+    requires:
+    - Conflict.ended_in >= Conflict.started_in
+    verbalizes:
+    - '{Conflict} ended in {CalendarYear}'
+  - name: fatalities
+    roles:
+    - concept: FatalitiesCount
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Conflict} recorded {FatalitiesCount} fatalities'
+  - name: century
+    roles:
+    - concept: CenturyStartYear
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Conflict} is assigned to the century starting {CenturyStartYear}'
+  - name: decade
+    roles:
+    - concept: DecadeStartYear
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{Conflict} is assigned to the decade starting {DecadeStartYear}'
+  - name: contemporary_climate
+    roles:
+    - concept: ClimateSample
+    verbalizes:
+    - '{Conflict} is approximately contemporary with {ClimateSample}'
+- concept: ClimateSample
+  type: EntityType
+  description: A sediment sample from a marine drill core, with its splice depth, age and elemental composition.
+  identify_by:
+  - splice_depth
+  relationships:
+  - name: splice_depth
+    roles:
+    - concept: DepthMeters
+    multiplicity: OneToOne
+    verbalizes:
+    - '{ClimateSample} has splice depth {DepthMeters}'
+  - name: site_name
+    roles:
+    - concept: DrillSiteName
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} was drilled at {DrillSiteName}'
+  - name: hole
+    roles:
+    - concept: HoleCode
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} comes from hole {HoleCode}'
+  - name: core
+    roles:
+    - concept: CoreNumber
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} comes from core {CoreNumber}'
+  - name: section
+    roles:
+    - concept: SectionNumber
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} comes from section {SectionNumber}'
+  - name: interval
+    roles:
+    - concept: CoreIntervalCm
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} was sampled at interval {CoreIntervalCm}'
+  - name: depth_below_seafloor
+    roles:
+    - concept: DepthMeters
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} lies {DepthMeters} below the seafloor'
+  - name: age
+    roles:
+    - concept: AgeKyrBP
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} has age {AgeKyrBP}'
+  - name: al
+    roles:
+    - concept: ElementConcentrationPPM
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} contains aluminium at {ElementConcentrationPPM}'
+  - name: si
+    roles:
+    - concept: ElementConcentrationPPM
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} contains silicon at {ElementConcentrationPPM}'
+  - name: s
+    roles:
+    - concept: ElementConcentrationPPM
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} contains sulphur at {ElementConcentrationPPM}'
+  - name: k
+    roles:
+    - concept: ElementConcentrationPPM
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} contains potassium at {ElementConcentrationPPM}'
+  - name: ca
+    roles:
+    - concept: ElementConcentrationPPM
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} contains calcium at {ElementConcentrationPPM}'
+  - name: ti
+    roles:
+    - concept: ElementConcentrationPPM
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} contains titanium at {ElementConcentrationPPM}'
+  - name: mn
+    roles:
+    - concept: ElementConcentrationPPM
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} contains manganese at {ElementConcentrationPPM}'
+  - name: fe
+    roles:
+    - concept: ElementConcentrationPPM
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} contains iron at {ElementConcentrationPPM}'
+  - name: rb
+    roles:
+    - concept: ElementConcentrationPPM
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} contains rubidium at {ElementConcentrationPPM}'
+  - name: sr
+    roles:
+    - concept: ElementConcentrationPPM
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} contains strontium at {ElementConcentrationPPM}'
+  - name: zr
+    roles:
+    - concept: ElementConcentrationPPM
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} contains zirconium at {ElementConcentrationPPM}'
+  - name: ba
+    roles:
+    - concept: ElementConcentrationPPM
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{ClimateSample} contains barium at {ElementConcentrationPPM}'
+- concept: PcaObservation
+  type: EntityType
+  description: A principal-component summary of the geochemical composition of a climate sample at a given age.
+  extends:
+  - Event
+  identify_by:
+  - age
+  relationships:
+  - name: age
+    roles:
+    - concept: AgeKyrBP
+    multiplicity: OneToOne
+    verbalizes:
+    - '{PcaObservation} has age {AgeKyrBP}'
+  - name: pc1
+    roles:
+    - concept: PrincipalComponentScore
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PcaObservation} has first component score {PrincipalComponentScore}'
+  - name: pc2
+    roles:
+    - concept: PrincipalComponentScore
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{PcaObservation} has second component score {PrincipalComponentScore}'
+  - name: sample
+    roles:
+    - concept: ClimateSample
+    multiplicity: OneToOne
+    verbalizes:
+    - '{PcaObservation} summarises {ClimateSample}'
+- concept: DustProxyObservation
+  type: EntityType
+  description: A rescaled aeolian dust proxy measurement at a given age in the drill-core record.
+  extends:
+  - Event
+  identify_by:
+  - age
+  - dust_value
+  relationships:
+  - name: age
+    roles:
+    - concept: AgeKyrBP
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DustProxyObservation} has age {AgeKyrBP}'
+  - name: dust_value
+    roles:
+    - concept: DustProxyIndex
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DustProxyObservation} has dust proxy {DustProxyIndex}'
+  - name: sample
+    roles:
+    - concept: ClimateSample
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{DustProxyObservation} is aligned to {ClimateSample}'
+- concept: WetDryObservation
+  type: EntityType
+  description: A standardised wet-dry index value at a given age in the drill-core record.
+  extends:
+  - Event
+  identify_by:
+  - age
+  relationships:
+  - name: age
+    roles:
+    - concept: AgeKyrBP
+    multiplicity: OneToOne
+    verbalizes:
+    - '{WetDryObservation} has age {AgeKyrBP}'
+  - name: index_value
+    roles:
+    - concept: WetDryIndex
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{WetDryObservation} has index value {WetDryIndex}'
+  - name: sample
+    roles:
+    - concept: ClimateSample
+    multiplicity: ManyToOne
+    verbalizes:
+    - '{WetDryObservation} is aligned to {ClimateSample}'
+- concept: SiteName
+  type: ValueType
+  extends:
+  - String
+  description: The published name of an archaeological site.
+- concept: DrillSiteName
+  type: ValueType
+  extends:
+  - String
+  description: The name of a marine drill site.
+- concept: RegionName
+  type: ValueType
+  extends:
+  - String
+  description: A macro-region used to group Italian archaeological sites.
+- concept: AncientToponym
+  type: ValueType
+  extends:
+  - String
+  description: The name of a place as recorded in antiquity.
+- concept: ModernToponym
+  type: ValueType
+  extends:
+  - String
+  description: The modern name of a place; the code 'Unknown' means that no counterpart has been identified.
+- concept: CityName
+  type: ValueType
+  extends:
+  - String
+  description: The name of a modern city, with or without diacritics.
+- concept: CountryName
+  type: ValueType
+  extends:
+  - String
+  description: The name of a modern country.
+- concept: RomanProvinceName
+  type: ValueType
+  extends:
+  - String
+  description: The name of a Roman province.
+- concept: BarringtonAtlasRank
+  type: ValueType
+  extends:
+  - String
+  description: A categorical importance rank from the Barrington Atlas.
+  requires:
+  - BarringtonAtlasRank IN ('1', '2', '3', '4 or 5', '-')
+- concept: BarringtonAtlasReference
+  type: ValueType
+  extends:
+  - String
+  description: A Barrington Atlas map sheet and grid reference, such as '55 D3'.
+- concept: Bibliography
+  type: ValueType
+  extends:
+  - String
+  description: A semicolon-separated list of bibliographic references.
+- concept: ReferenceCitation
+  type: ValueType
+  extends:
+  - String
+  description: A bibliographic citation for a measurement or observation.
+- concept: LayerContext
+  type: ValueType
+  extends:
+  - String
+  description: An archaeological layer, assemblage or excavation context.
+- concept: CultureName
+  type: ValueType
+  extends:
+  - String
+  description: The archaeological period attributed to a sample.
+  requires:
+  - CultureName IN ('Neolithic', 'Mesolithic')
+- concept: MaterialName
+  type: ValueType
+  extends:
+  - String
+  description: The material that was dated or analysed.
+- concept: SpeciesName
+  type: ValueType
+  extends:
+  - String
+  description: The species or genus of a biological sample.
+- concept: LabCode
+  type: ValueType
+  extends:
+  - String
+  description: A laboratory code for a radiocarbon determination.
+- concept: Iso2Code
+  type: ValueType
+  extends:
+  - String
+  description: A two-letter ISO 3166-1 country code.
+  requires:
+  - LENGTH(Iso2Code) = 2
+- concept: Iso3Code
+  type: ValueType
+  extends:
+  - String
+  description: A three-letter ISO 3166-1 country code.
+  requires:
+  - LENGTH(Iso3Code) = 3
+- concept: AdminAreaName
+  type: ValueType
+  extends:
+  - String
+  description: The name of a first-order administrative division.
+- concept: CapitalStatus
+  type: ValueType
+  extends:
+  - String
+  description: The capital status of a city.
+  requires:
+  - CapitalStatus IN ('primary', 'admin', 'minor')
+- concept: MarineFlag
+  type: ValueType
+  extends:
+  - String
+  description: Whether a sample is marine or only partly marine.
+  requires:
+  - MarineFlag IN ('yes', 'partly')
+- concept: CalibratedDateRange
+  type: ValueType
+  extends:
+  - String
+  description: A calibrated calendar age interval expressed as a recorded 'start-end' range in years cal BC.
+- concept: HoleCode
+  type: ValueType
+  extends:
+  - String
+  description: The identifier of a drill hole at a marine site.
+- concept: ConflictName
+  type: ValueType
+  extends:
+  - String
+  description: The name of a conflict, usually identifying the actors and campaign.
+- concept: CalendarYear
+  type: ValueType
+  extends:
+  - Integer
+  description: 'A signed calendar year: positive values are CE and negative values are BCE; there is no year zero.'
+- concept: CenturyStartYear
+  type: ValueType
+  extends:
+  - Integer
+  description: The CE year that starts a century bucket, e.g. 1300 for the 14th century.
+- concept: DecadeStartYear
+  type: ValueType
+  extends:
+  - Integer
+  description: The CE year that starts a decade bucket, e.g. 1390 for the 1390s.
+- concept: LatitudeDegrees
+  type: ValueType
+  extends:
+  - Float
+  description: A latitude in decimal degrees, positive north.
+  requires:
+  - LatitudeDegrees >= -90
+  - LatitudeDegrees <= 90
+- concept: LongitudeDegrees
+  type: ValueType
+  extends:
+  - Float
+  description: A longitude in decimal degrees, positive east.
+  requires:
+  - LongitudeDegrees >= -180
+  - LongitudeDegrees <= 180
+- concept: RadiocarbonYearsBP
+  type: ValueType
+  extends:
+  - Integer
+  description: An uncalibrated radiocarbon age in years before present.
+  requires:
+  - RadiocarbonYearsBP > 0
+- concept: LaboratoryErrorYears
+  type: ValueType
+  extends:
+  - Integer
+  description: A one-sigma laboratory uncertainty in years.
+  requires:
+  - LaboratoryErrorYears > 0
+- concept: DeltaRYears
+  type: ValueType
+  extends:
+  - Float
+  description: A marine reservoir age offset in years.
+- concept: PercentMarine
+  type: ValueType
+  extends:
+  - Float
+  description: A percentage of marine contribution to a mixed sample.
+  requires:
+  - PercentMarine >= 0
+  - PercentMarine <= 100
+- concept: ElementConcentrationPPM
+  type: ValueType
+  extends:
+  - Float
+  description: An elemental concentration in parts per million.
+  requires:
+  - ElementConcentrationPPM >= 0
+- concept: AgeKyrBP
+  type: ValueType
+  extends:
+  - Float
+  description: An age in thousands of years before present (ka BP).
+  requires:
+  - AgeKyrBP >= 0
+- concept: DepthMeters
+  type: ValueType
+  extends:
+  - Float
+  description: A depth in metres.
+  requires:
+  - DepthMeters >= 0
+- concept: CoreIntervalCm
+  type: ValueType
+  extends:
+  - Integer
+  description: A sampling interval within a core section, in centimetres.
+  requires:
+  - CoreIntervalCm >= 0
+- concept: PrincipalComponentScore
+  type: ValueType
+  extends:
+  - Float
+  description: A dimensionless score on a principal component of a geochemical record.
+- concept: DustProxyIndex
+  type: ValueType
+  extends:
+  - Float
+  description: A dimensionless rescaled aeolian dust proxy.
+  requires:
+  - DustProxyIndex >= 0
+  - DustProxyIndex <= 1
+- concept: WetDryIndex
+  type: ValueType
+  extends:
+  - Float
+  description: A dimensionless standardised wet-dry index; the source does not document the sign convention.
+- concept: FatalitiesCount
+  type: ValueType
+  extends:
+  - Integer
+  description: A count of conflict fatalities in persons.
+  requires:
+  - FatalitiesCount > 0
+- concept: PopulationCount
+  type: ValueType
+  extends:
+  - Integer
+  description: A population count in persons.
+  requires:
+  - PopulationCount >= 0
+- concept: RecordCount
+  type: ValueType
+  extends:
+  - Integer
+  description: A count of records.
+  requires:
+  - RecordCount >= 0
+- concept: RomanCityKey
+  type: ValueType
+  extends:
+  - String
+  description: A stable identifier for a Roman city record.
+- concept: CoreNumber
+  type: ValueType
+  extends:
+  - Float
+  description: A core number within a drill hole; a label, not a measured quantity.
+- concept: SectionNumber
+  type: ValueType
+  extends:
+  - Float
+  description: A section number within a core; a label, not a measured quantity.

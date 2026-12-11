@@ -1,0 +1,379 @@
+version: 0.2.0.dev0
+name: movielens
+description: MovieLens-style catalogue of movies, users, actors, directors, cast and directing credits, and 1-5 star ratings.
+ai_context:
+  instructions: >-
+    Only identifiers are raw integers; year, runningtime, a_quality, d_quality, avg_revenue
+    and cast_num are coded ordinal bands. rating is a 1-5 star score. A 0 in runningtime,
+    a_quality, d_quality or avg_revenue is an unknown/unrated sentinel, not a measured zero.
+  synonyms: [movies, film catalogue, movie ratings, movielens]
+  examples:
+    - What is the average rating of each movie genre?
+    - Which actors appear in the most movies?
+custom_extensions:
+  - vendor_name: EOB
+    data: |
+      {"eob_version": "0.2",
+       "source": {"dataset": "fdabench", "item": "movielens"},
+       "provenance": {"method": "llm", "author": "lead"},
+       "note": "Seven parquet files. Every key, join, code domain and sentinel below was verified directly against the lake."}
+datasets:
+  - name: movies
+    source: "SELECT * FROM read_parquet('lake/movies.parquet')"
+    primary_key: [movieid]
+    description: Movie catalogue, one row per movie with coded era, language, country and runtime attributes.
+    fields:
+      - name: movieid
+        expression: {dialects: [{dialect: ANSI_SQL, expression: movieid}]}
+        datatype: Integer
+        description: Unique movie identifier.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "3,832 distinct values for 3,832 rows, so movieid is a complete primary key.", "confidence": 1.0}'
+      - name: year
+        expression: {dialects: [{dialect: ANSI_SQL, expression: year}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Coded release-era band for the movie (1 = earliest, 4 = latest); this is an ordinal code, not a calendar year.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Only four values (50/310/749/2723). Treated as a release-era band with 4 = latest: band 4 holds 71% of titles and band 1 has 48% missing runtime. Exact cutpoints are not recoverable from the lake.",
+               "confidence": 0.8}
+      - name: isEnglish
+        expression: {dialects: [{dialect: ANSI_SQL, expression: isEnglish}]}
+        datatype: String
+        description: T/F flag indicating whether the movie is English-language.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"T": "English-language", "F": "not English-language"}, "note": "Only T (3,411) and F (421) occur, with no nulls.", "confidence": 0.95}'
+      - name: country
+        expression: {dialects: [{dialect: ANSI_SQL, expression: country}]}
+        datatype: String
+        description: Country of production, with "other" as a catch-all for countries outside USA, UK and France.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"other": "any country outside USA, UK and France"}, "note": "Four values only: USA 2,725, other 531, UK 384, France 192.", "confidence": 0.9}'
+      - name: runningtime
+        expression: {dialects: [{dialect: ANSI_SQL, expression: runningtime}]}
+        datatype: Integer
+        description: Coded runtime band (1 = shortest, 3 = longest); 0 marks an unknown runtime.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"0": "unknown runtime"},
+               "note": "0 occurs 53 times and is over-represented in the oldest era band (24 of 50 band-1 movies). Bands 1-3 are runtime terciles (Animation averages 1.11 vs Action 2.20), so 1 = shortest and 3 = longest.",
+               "confidence": 0.8}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/movies.parquet"},
+           "parse": {"format": "parquet", "header": false, "na_values": {"runningtime": [0]}},
+           "transforms": [],
+           "grain": ["movieid"],
+           "confidence": 1.0,
+           "note": "3,832 rows and 3,832 distinct movieid. 171 movies have no rating, 34 no cast credit and 18 no director credit; movieid ranges 1,672,052-2,593,313."}
+  - name: users
+    source: "SELECT * FROM read_parquet('lake/users.parquet')"
+    primary_key: [userid]
+    description: User dimension, one row per user with coded age, gender and occupation.
+    fields:
+      - name: userid
+        expression: {dialects: [{dialect: ANSI_SQL, expression: userid}]}
+        datatype: Integer
+        description: Unique user identifier.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "6,039 distinct values for 6,039 rows; ids run 1-6,040 with 4,444 absent, so userid is a complete primary key over the surviving rows.", "confidence": 1.0}'
+      - name: age
+        expression: {dialects: [{dialect: ANSI_SQL, expression: age}]}
+        datatype: String
+        description: User age band coded in MovieLens buckets (1 = under 18, 18 = 18-24, 25 = 25-34, 35 = 35-44, 45 = 45-49, 50 = 50-55, 56 = 56 and over).
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"1": "under 18", "18": "18-24", "25": "25-34", "35": "35-44", "45": "45-49", "50": "50-55", "56": "56 and over"},
+               "note": "The seven codes 1/18/25/35/45/50/56 match the MovieLens age buckets; code 1 is the under-18 bucket, not age 1. Codes are stored as text.",
+               "confidence": 0.9}
+      - name: u_gender
+        expression: {dialects: [{dialect: ANSI_SQL, expression: u_gender}]}
+        datatype: String
+        description: User gender (M = male, F = female).
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"M": "male", "F": "female"}, "note": "Only M (4,331) and F (1,708) occur, with no nulls.", "confidence": 0.95}'
+      - name: occupation
+        expression: {dialects: [{dialect: ANSI_SQL, expression: occupation}]}
+        datatype: String
+        description: Coded occupation group of the user (1-5); the code meanings are not documented in the lake.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Only five codes 1-5 occur (1,132/1,614/789/1,051/1,453). The original occupation labels are absent, so the codes are retained as an unlabelled categorical group.",
+               "confidence": 0.4}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/users.parquet"},
+           "parse": {"format": "parquet", "header": false},
+           "transforms": [],
+           "grain": ["userid"],
+           "confidence": 1.0,
+           "note": "6,039 rows and 6,039 distinct userid; every user has at least 19 ratings (median 95, max 2,305)."}
+  - name: actors
+    source: "SELECT * FROM read_parquet('lake/actors.parquet')"
+    primary_key: [actorid]
+    description: Actor dimension, one row per actor with gender and a coded quality tier.
+    fields:
+      - name: actorid
+        expression: {dialects: [{dialect: ANSI_SQL, expression: actorid}]}
+        datatype: Integer
+        description: Unique actor identifier.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "98,690 distinct values for 98,690 rows, so actorid is a complete primary key.", "confidence": 1.0}'
+      - name: a_gender
+        expression: {dialects: [{dialect: ANSI_SQL, expression: a_gender}]}
+        datatype: String
+        description: Actor gender (M = male, F = female).
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"M": "male", "F": "female"}, "note": "Only M (65,794) and F (32,896) occur, with no nulls.", "confidence": 0.95}'
+      - name: a_quality
+        expression: {dialects: [{dialect: ANSI_SQL, expression: a_quality}]}
+        datatype: Integer
+        description: Coded quality tier for the actor (0-5), where 0 is an unknown or unrated sentinel.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"0": "unknown / unrated"},
+               "note": "0 has 14,171 actors, of whom 13,994 never appear in any cast credit and 14,069 have no rated film. Tiers 1-5 track mean audience rating of the actor's films (1.71/2.14/2.95/3.63/4.30), so 0 is treated as unknown rather than worst.",
+               "confidence": 0.8}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/actors.parquet"},
+           "parse": {"format": "parquet", "header": false, "na_values": {"a_quality": [0]}},
+           "transforms": [],
+           "grain": ["actorid"],
+           "confidence": 1.0,
+           "note": "98,690 rows, 98,690 distinct actorid. 84,696 actors appear in at least one cast credit; the 13,994 never credited all have a_quality = 0."}
+  - name: directors
+    source: "SELECT * FROM read_parquet('lake/directors.parquet')"
+    primary_key: [directorid]
+    description: Director dimension, one row per director with a coded quality tier and revenue band.
+    fields:
+      - name: directorid
+        expression: {dialects: [{dialect: ANSI_SQL, expression: directorid}]}
+        datatype: Integer
+        description: Unique director identifier.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "2,201 distinct values for 2,201 rows, so directorid is a complete primary key.", "confidence": 1.0}'
+      - name: d_quality
+        expression: {dialects: [{dialect: ANSI_SQL, expression: d_quality}]}
+        datatype: Integer
+        description: Coded quality tier for the director (0-5), where 0 is an unknown or unrated sentinel.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"0": "unknown / unrated"},
+               "note": "Only 48 directors have 0 and all 48 have exactly one film; 47 of them also have avg_revenue = 0. Tiers 1-5 track mean audience rating of the director's films (1.75/2.14/2.92/3.59/4.29), so 0 is treated as unknown.",
+               "confidence": 0.75}
+      - name: avg_revenue
+        expression: {dialects: [{dialect: ANSI_SQL, expression: avg_revenue}]}
+        datatype: Integer
+        description: Coded band of the director's average film revenue (1 = lowest quartile, 4 = highest); 0 means no or unknown revenue.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"0": "no / unknown revenue", "1": "lowest revenue quartile", "2": "second revenue quartile", "3": "third revenue quartile", "4": "highest revenue quartile"},
+               "note": "Among known bands, values 1-4 form exact equal-size quartiles (412/412/412/413); 0 has 552 and is outside that partition. Action/Adventure share rises from 8%/6% in bands 0-1 to 24%/13% in band 4 while Documentary falls, supporting 1 = low and 4 = high.",
+               "confidence": 0.8}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/directors.parquet"},
+           "parse": {"format": "parquet", "header": false, "na_values": {"d_quality": [0], "avg_revenue": [0]}},
+           "transforms": [],
+           "grain": ["directorid"],
+           "confidence": 1.0,
+           "note": "2,201 rows, 2,201 distinct directorid; every director appears in at least one directing credit. Revenue bands 1-4 hold 1,649 directors in four equal groups."}
+  - name: movies2actors
+    source: "SELECT * FROM read_parquet('lake/movies2actors.parquet')"
+    primary_key: [movieid, actorid]
+    description: Cast credit bridge, one row per actor credited in a movie, with a coded billing band.
+    fields:
+      - name: movieid
+        expression: {dialects: [{dialect: ANSI_SQL, expression: movieid}]}
+        datatype: Integer
+        description: Movie identifier of the cast credit.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "3,798 distinct movies are credited; all 138,349 values match movies.movieid (34 movies have no cast credit).", "confidence": 1.0}'
+      - name: actorid
+        expression: {dialects: [{dialect: ANSI_SQL, expression: actorid}]}
+        datatype: Integer
+        description: Actor identifier of the cast credit.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "84,696 distinct actors are credited; all 138,349 values match actors.actorid (13,994 actors are never credited).", "confidence": 1.0}'
+      - name: cast_num
+        expression: {dialects: [{dialect: ANSI_SQL, expression: cast_num}]}
+        datatype: Integer
+        description: Coded billing band of the actor within the movie cast (0 = top billing, 3 = background); several actors can share a band.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "For casts of 25+ actors the counts are almost always exactly 5 in band 1 and 15 in band 2 with the rest in band 3, consistent with billing-rank cutpoints (1-5 / 6-20 / 21+). Band 0 normally holds only the top-billed slot but also absorbs casts with no billing order (one movie has all 150 credits in band 0). Band 0 actors have higher mean quality (3.56 vs 3.37 for band 3).",
+               "confidence": 0.65}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/movies2actors.parquet"},
+           "parse": {"format": "parquet", "header": false},
+           "transforms": [],
+           "grain": ["movieid", "actorid"],
+           "confidence": 1.0,
+           "note": "138,349 rows and 138,349 distinct (movieid, actorid), so the pair is the primary key; 3,798 movies and 84,696 actors are covered. cast_num counts are 6,354/18,301/47,830/65,864 for bands 0-3."}
+  - name: movies2directors
+    source: "SELECT * FROM read_parquet('lake/movies2directors.parquet')"
+    primary_key: [movieid, directorid]
+    description: Directing credit bridge, one row per director credited on a movie, carrying the movie's genre.
+    fields:
+      - name: movieid
+        expression: {dialects: [{dialect: ANSI_SQL, expression: movieid}]}
+        datatype: Integer
+        description: Movie identifier of the directing credit.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "3,814 distinct movies are credited; all 4,141 values match movies.movieid (18 movies have no directing credit).", "confidence": 1.0}'
+      - name: directorid
+        expression: {dialects: [{dialect: ANSI_SQL, expression: directorid}]}
+        datatype: Integer
+        description: Director identifier of the directing credit.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "All 2,201 directors are credited and all 4,141 values match directors.directorid.", "confidence": 1.0}'
+      - name: genre
+        expression: {dialects: [{dialect: ANSI_SQL, expression: genre}]}
+        datatype: String
+        description: Movie genre label; it is constant per movie and repeated on each director credit.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "genre is functionally determined by movieid: 0 of 3,814 movies have more than one genre. Nine values occur (Comedy 1,257, Drama 955, Action 593, Adventure 342, Crime 299, Documentary 257, Horror 231, Animation 104, Other 103).",
+               "confidence": 0.95}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/movies2directors.parquet"},
+           "parse": {"format": "parquet", "header": false},
+           "transforms": [],
+           "grain": ["movieid", "directorid"],
+           "confidence": 1.0,
+           "note": "4,141 rows and 4,141 distinct (movieid, directorid), so the pair is the primary key. genre is stored once per director credit even though it belongs to the movie; de-duplicate by movieid before aggregating genre."}
+  - name: u2base
+    source: "SELECT * FROM read_parquet('lake/u2base.parquet')"
+    primary_key: [userid, movieid]
+    description: Rating fact, one row per user-movie pair with a 1-5 star rating.
+    fields:
+      - name: userid
+        expression: {dialects: [{dialect: ANSI_SQL, expression: userid}]}
+        datatype: Integer
+        description: User who gave the rating.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "All 996,159 values match users.userid and all 6,039 users have ratings.", "confidence": 1.0}'
+      - name: movieid
+        expression: {dialects: [{dialect: ANSI_SQL, expression: movieid}]}
+        datatype: Integer
+        description: Movie that was rated.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "3,661 distinct movies are rated; all 996,159 values match movies.movieid (171 of 3,832 movies are unrated).", "confidence": 1.0}'
+      - name: rating
+        expression: {dialects: [{dialect: ANSI_SQL, expression: "CAST(rating AS INTEGER)"}]}
+        datatype: Integer
+        description: User's star rating of the movie on a 1-5 ordinal scale.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "star", "scale": 1},
+               "value_labels": {"1": "1 star (lowest)", "5": "5 stars (highest)"},
+               "note": "Stored as text digits 1-5 with no nulls; the field expression casts to Integer. Distribution 55,607/107,114/260,180/348,150/225,108 is right-skewed, typical of star ratings.",
+               "confidence": 0.95}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/u2base.parquet"},
+           "parse": {"format": "parquet", "header": false},
+           "transforms": [{"op": "cast", "description": "rating is stored as text digits and cast to Integer in the field expression"}],
+           "grain": ["userid", "movieid"],
+           "confidence": 1.0,
+           "note": "996,159 rows and 996,159 distinct (userid, movieid), so the pair is the primary key. Users have 19-2,305 ratings each (mean 165); movies have 1-3,427 ratings each."}
+relationships:
+  - name: movies2actors_to_movies
+    from: movies2actors
+    to: movies
+    from_columns: [movieid]
+    to_columns: [movieid]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Every cast credit matches a movie; 34 movies have no cast credit.", "confidence": 1.0}'
+  - name: movies2actors_to_actors
+    from: movies2actors
+    to: actors
+    from_columns: [actorid]
+    to_columns: [actorid]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Every cast credit matches an actor; 13,994 actors have no cast credit.", "confidence": 1.0}'
+  - name: movies2directors_to_movies
+    from: movies2directors
+    to: movies
+    from_columns: [movieid]
+    to_columns: [movieid]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Every directing credit matches a movie; 18 movies have no directing credit.", "confidence": 1.0}'
+  - name: movies2directors_to_directors
+    from: movies2directors
+    to: directors
+    from_columns: [directorid]
+    to_columns: [directorid]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Every directing credit matches a director and every director is credited at least once.", "confidence": 1.0}'
+  - name: u2base_to_users
+    from: u2base
+    to: users
+    from_columns: [userid]
+    to_columns: [userid]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Every rating matches a user and every user has at least one rating.", "confidence": 1.0}'
+  - name: u2base_to_movies
+    from: u2base
+    to: movies
+    from_columns: [movieid]
+    to_columns: [movieid]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Every rating matches a movie; 171 movies are unrated. No non-equality conditions are needed anywhere in this lake.", "confidence": 1.0}'
+metrics:
+  - name: rating_count
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "COUNT(u2base.rating)"}]}
+    datatype: Integer
+    description: Number of user ratings.
+  - name: average_rating
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "AVG(u2base.rating)"}]}
+    datatype: Float
+    description: Mean star rating across the included ratings (1-5 scale).

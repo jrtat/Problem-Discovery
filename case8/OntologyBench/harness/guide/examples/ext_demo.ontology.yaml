@@ -1,0 +1,55 @@
+version: 0.2.0.dev0
+name: ExtDemo
+prefixes:
+  us-gaap: http://fasb.org/us-gaap/2024#
+ontology:
+  - concept: SegmentName
+    type: ValueType
+    extends: [String]
+  - concept: FiscalPeriod
+    type: ValueType
+    extends: [String]
+  - concept: MoneyUSDMillions
+    type: ValueType
+    description: Monetary amount in millions of US dollars
+    extends: [Decimal]
+  - concept: Revenues
+    type: ValueType
+    extends: [MoneyUSDMillions]
+    iri: us-gaap:Revenues
+  - concept: OperatingIncomeLoss
+    type: ValueType
+    extends: [MoneyUSDMillions]
+    iri: us-gaap:OperatingIncomeLoss
+  - concept: Segment
+    type: EntityType
+    identify_by: [name]
+    relationships:
+      - name: name
+        roles: [{concept: SegmentName}]
+        multiplicity: OneToOne
+        verbalizes: ['{Segment} is named {SegmentName}']
+      - name: revenue_in
+        roles: [{concept: FiscalPeriod}, {concept: Revenues}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Segment} earned {Revenues} in {FiscalPeriod}']
+      - name: operating_income_in
+        roles: [{concept: FiscalPeriod}, {concept: OperatingIncomeLoss}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Segment} had operating income {OperatingIncomeLoss} in {FiscalPeriod}']
+  - concept: Sex
+    type: ValueType
+    extends: [String]
+    requires: [ "Sex == 'M' OR Sex == 'F'" ]
+  - concept: Patient
+    type: EntityType
+    identify_by: [id]
+    relationships:
+      - name: id
+        roles: [{concept: Integer}]
+        multiplicity: OneToOne
+        verbalizes: ['{Patient} is identified by {Integer}']
+      - name: sex
+        roles: [{concept: Sex}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Patient} has {Sex}']

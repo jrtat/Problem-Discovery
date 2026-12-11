@@ -1,0 +1,4472 @@
+version: 0.2.0.dev0
+name: cptac3_ucec
+description: 'CPTAC3 uterine corpus endometrial carcinoma (UCEC) proteogenomic cohort: sample annotation, global and phospho proteomics, MSI, variant peptides, splice junctions, circRNA-RBP correlations, differential expression, drug claims and predicted neoantigens.'
+custom_extensions:
+- vendor_name: EOB
+  data: '{"eob_version": "0.2", "source": {"dataset": "kramabench", "item": "cptac3-ucec-proteogenomics"}, "provenance": {"method": "llm", "author": "ontology-bench-agent"}, "note": "Files are the supplementary tables of a single CPTAC3 UCEC proteogenomic study. All tables are read from lake/; no external annotation is used. The mmc2 README advertises sheets C-I (acetyl proteomics, gene expression, circRNA, gene CNV, miRNA, methylation and somatic mutation), but the workbook contains only sheets A and B; those assays are therefore absent from the lake.", "confidence": 0.95}'
+datasets:
+- name: ucec_sample_meta
+  source: raw.ucec_cptac3_meta
+  description: One row per CPTAC3 UCEC proteomics sample with clinical, pathological, immune-deconvolution, pathway, copy-number and mutation-summary attributes.
+  primary_key:
+  - idx
+  unique_keys:
+  - - Proteomics_Parent_Sample_IDs
+  - - Proteomics_Aliquot_ID
+  fields:
+  - name: idx
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: idx
+    datatype: String
+    description: Proteomics sample identifier (S001-S153) used as the sample key.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "153 unique non-null values; joins 1:1 to the column headers of the mmc2 matrices.", "confidence": 1.0}'
+  - name: Proteomics_Participant_ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Proteomics_Participant_ID
+    datatype: String
+    description: Participant (case) identifier; repeated when one participant contributed more than one biospecimen.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "123 distinct participants for 153 samples; 30 participants have a tumour and a normal sample.", "confidence": 1.0}'
+  - name: Case_excluded
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Case_excluded
+    datatype: String
+    description: Whether the case was excluded from the analysis cohort.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"No": "included", "Yes": "excluded"}, "confidence": 1.0}'
+  - name: Proteomics_TMT_batch
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Proteomics_TMT_batch
+    datatype: Integer
+    description: TMT experiment batch number.
+  - name: Proteomics_TMT_plex
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Proteomics_TMT_plex
+    datatype: Integer
+    description: TMT plex number within the batch.
+  - name: Proteomics_TMT_channel
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Proteomics_TMT_channel
+    datatype: String
+    description: TMT channel label assigned to the sample (for example 128N).
+  - name: Proteomics_Parent_Sample_IDs
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Proteomics_Parent_Sample_IDs
+    datatype: String
+    description: Parent biospecimen identifier from which the analysed aliquot was derived.
+  - name: Proteomics_Aliquot_ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Proteomics_Aliquot_ID
+    datatype: String
+    description: CPTAC aliquot identifier for the analysed specimen.
+  - name: Proteomics_Tumor_Normal
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Proteomics_Tumor_Normal
+    datatype: String
+    description: 'Biospecimen type: tumour or one of three normal tissue types.'
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Tumor": "tumour", "Adjacent_normal": "adjacent normal", "Myometrium_normal": "myometrium normal", "Enriched_normal": "enriched normal"}, "note": "104 tumours, 25 adjacent-normal, 18 enriched-normal and 6 myometrium-normal samples.", "confidence": 1.0}'
+  - name: Proteomics_OCT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Proteomics_OCT
+    datatype: String
+    description: Whether the specimen was embedded in OCT compound.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"No": "not OCT-embedded", "Yes": "OCT-embedded"}}'
+  - name: Country
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Country
+    datatype: String
+    description: Country of the participant.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "''Other_specify'' is a coded category; 51 blanks.", "value_labels": {"United States": "United States", "Other_specify": "other country (unspecified)", "Ukraine": "Ukraine", "Poland": "Poland"}}'
+  - name: Histologic_Grade_FIGO
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Histologic_Grade_FIGO
+    datatype: String
+    description: FIGO histologic grade of the tumour.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"FIGO grade 1": "grade 1", "FIGO grade 2": "grade 2", "FIGO grade 3": "grade 3"}}'
+  - name: Myometrial_invasion_Specify
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Myometrial_invasion_Specify
+    datatype: String
+    description: Degree of myometrial invasion recorded by pathology.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"under 50 %": "less than 50 percent", "50 % or more": "50 percent or more", "Not identified": "not identified"}}'
+  - name: Histologic_type
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Histologic_type
+    datatype: String
+    description: Histologic subtype of the tumour (endometrioid, serous, clear cell or carcinosarcoma).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Endometrioid": "endometrioid", "Serous": "serous", "Clear cell": "clear cell", "Carcinosarcoma": "carcinosarcoma"}}'
+  - name: Treatment_naive
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Treatment_naive
+    datatype: String
+    description: Whether the tumour was treatment-naive.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"YES": "treatment-naive", "NO": "previously treated"}}'
+  - name: Tumor_purity
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Tumor_purity
+    datatype: String
+    description: Pathologist-assessed tumour purity category recorded as Normal or Low.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Only two observed values (Normal 101, Low 3 among tumours); blanks for normal samples.", "confidence": 0.6, "value_labels": {"Normal": "normal", "Low": "low"}}'
+  - name: Path_Stage_Primary_Tumor-pT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Path_Stage_Primary_Tumor-pT"'
+    datatype: String
+    description: Pathologic primary-tumour stage (pT).
+  - name: Path_Stage_Reg_Lymph_Nodes-pN
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Path_Stage_Reg_Lymph_Nodes-pN"'
+    datatype: String
+    description: Pathologic regional-lymph-node stage (pN).
+  - name: Clin_Stage_Dist_Mets-cM
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Clin_Stage_Dist_Mets-cM"'
+    datatype: String
+    description: Clinical distant-metastasis stage (cM).
+  - name: Path_Stage_Dist_Mets-pM
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Path_Stage_Dist_Mets-pM"'
+    datatype: String
+    description: Pathologic distant-metastasis stage (pM).
+  - name: tumor_Stage-Pathological
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"tumor_Stage-Pathological"'
+    datatype: String
+    description: Overall pathologic stage (I-IV).
+  - name: FIGO_stage
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: FIGO_stage
+    datatype: String
+    description: FIGO stage code (for example IA or IIIC2).
+  - name: LVSI
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: LVSI
+    datatype: Integer
+    description: Lymphovascular space invasion (0 = absent, 1 = present).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "absent", "1": "present"}, "confidence": 1.0}'
+  - name: BMI
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: BMI
+    datatype: Decimal
+    description: Body-mass index at diagnosis.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "kg/m2"}}'
+  - name: Age
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Age
+    datatype: Integer
+    description: Age at diagnosis in years.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "years"}}'
+  - name: Diabetes
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Diabetes
+    datatype: String
+    description: Diabetes status.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"No": "no", "Yes": "yes", "Unknown": "unknown"}}'
+  - name: Race
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Race
+    datatype: String
+    description: Self-reported race.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Values include a leading-space variant '' White''; trim before grouping.", "confidence": 1.0, "value_labels": {"White": "White", " White": "White (value has a leading space)", "Asian": "Asian", "Not Reported": "not reported", "Black or African American": "Black or African American"}}'
+  - name: Ethnicity
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Ethnicity
+    datatype: String
+    description: Self-reported ethnicity.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Not-Hispanic or Latino": "not Hispanic or Latino", "Hispanic or Latino": "Hispanic or Latino", "Not reported": "not reported"}}'
+  - name: Gender
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Gender
+    datatype: String
+    description: Participant gender.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "All non-null values are Female.", "confidence": 1.0, "value_labels": {"Female": "female"}}'
+  - name: Tumor_Site
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Tumor_Site
+    datatype: String
+    description: Anatomical site of the tumour within the uterus.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Anterior endometrium": "anterior endometrium", "Posterior endometrium": "posterior endometrium", "Other, specify": "other site (see Tumor_Site_Other)"}}'
+  - name: Tumor_Site_Other
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Tumor_Site_Other
+    datatype: String
+    description: Free-text specification when Tumour_Site is Other_specify.
+  - name: Tumor_Focality
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Tumor_Focality
+    datatype: String
+    description: Whether the tumour was unifocal or multifocal.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Unifocal": "unifocal", "Multifocal": "multifocal"}}'
+  - name: Tumor_Size_cm
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Tumor_Size_cm
+    datatype: Decimal
+    description: Maximum tumour dimension in centimetres.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "cm"}}'
+  - name: Estrogen_Receptor
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Estrogen_Receptor
+    datatype: String
+    description: Estrogen-receptor immunohistochemistry status.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Positive": "positive", "Negative": "negative", "Unknown": "unknown", "Cannot be determined": "cannot be determined"}}'
+  - name: Estrogen_Receptor_%
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Estrogen_Receptor_%"'
+    datatype: Decimal
+    description: Percentage of estrogen-receptor-positive tumour cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "percent"}, "sentinel_values": {"-1": "positive receptor status with no recorded percentage"}, "note": "Two rows record -1 while ER status is Positive; treat -1 as missing, not 0.", "confidence": 0.7}'
+  - name: Progesterone_Receptor
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Progesterone_Receptor
+    datatype: String
+    description: Progesterone-receptor immunohistochemistry status.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Positive": "positive", "Negative": "negative", "Unknown": "unknown", "Cannot be determined": "cannot be determined"}}'
+  - name: Progesterone_Receptor_%
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Progesterone_Receptor_%"'
+    datatype: Decimal
+    description: Percentage of progesterone-receptor-positive tumour cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "percent"}, "sentinel_values": {"-1": "positive receptor status with no recorded percentage"}, "note": "Two rows record -1 while PR status is Positive; treat -1 as missing, not 0.", "confidence": 0.7}'
+  - name: MLH1
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MLH1
+    datatype: String
+    description: MLH1 mismatch-repair protein immunohistochemistry result.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Intact nuclear expression": "intact nuclear expression", "Loss of nuclear expression": "loss of nuclear expression", "Unknown": "unknown", "Cannot be determined": "cannot be determined"}}'
+  - name: MLH2
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MLH2
+    datatype: String
+    description: Mismatch-repair protein immunohistochemistry result for the column labelled MLH2.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "The label appears to denote MSH2, but the source column is retained verbatim; interpretation uncertain.", "confidence": 0.4, "value_labels": {"Intact nuclear expression": "intact nuclear expression", "Loss of nuclear expression": "loss of nuclear expression", "Unknown": "unknown", "Cannot be determined": "cannot be determined"}}'
+  - name: MSH6
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MSH6
+    datatype: String
+    description: MSH6 mismatch-repair protein immunohistochemistry result.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Intact nuclear expression": "intact nuclear expression", "Loss of nuclear expression": "loss of nuclear expression", "Unknown": "unknown", "Cannot be determined": "cannot be determined"}}'
+  - name: PMS2
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PMS2
+    datatype: String
+    description: PMS2 mismatch-repair protein immunohistochemistry result.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Intact nuclear expression": "intact nuclear expression", "Loss of nuclear expression": "loss of nuclear expression", "Unknown": "unknown", "Cannot be determined": "cannot be determined"}}'
+  - name: p53
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: p53
+    datatype: String
+    description: p53 immunohistochemistry pattern.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Normal": "normal", "Overexpression": "overexpression", "Loss of expression": "loss of expression", "Unknown": "unknown", "Cannot be determined": "cannot be determined"}}'
+  - name: Other_IHC_specify
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Other_IHC_specify
+    datatype: String
+    description: Free-text notes for additional immunohistochemical stains.
+  - name: MLH1_Promoter_Hypermethylation
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MLH1_Promoter_Hypermethylation
+    datatype: String
+    description: MLH1 promoter hypermethylation result.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Present": "present", "Absent": "absent", "Cannot be determined": "cannot be determined"}}'
+  - name: Num_full_term_pregnancies
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Num_full_term_pregnancies
+    datatype: String
+    description: Number of full-term pregnancies, recorded categorically (1, 2, 3, 4 or more, Unknown).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"1": "1", "2": "2", "3": "3", "4 or more": "4 or more", "Unknown": "unknown"}}'
+  - name: EPIC_Bcells
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: EPIC_Bcells
+    datatype: Decimal
+    description: EPIC deconvolution estimate of the B cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: EPIC_CAFs
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: EPIC_CAFs
+    datatype: Decimal
+    description: EPIC deconvolution estimate of the cancer-associated fibroblasts fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: EPIC_CD4_Tcells
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: EPIC_CD4_Tcells
+    datatype: Decimal
+    description: EPIC deconvolution estimate of the CD4 T cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: EPIC_CD8_Tcells
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: EPIC_CD8_Tcells
+    datatype: Decimal
+    description: EPIC deconvolution estimate of the CD8 T cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: EPIC_Endothelial
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: EPIC_Endothelial
+    datatype: Decimal
+    description: EPIC deconvolution estimate of the endothelial cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: EPIC_Macrophages
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: EPIC_Macrophages
+    datatype: Decimal
+    description: EPIC deconvolution estimate of the macrophages fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: EPIC_NKcells
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: EPIC_NKcells
+    datatype: Decimal
+    description: EPIC deconvolution estimate of the natural-killer cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: EPIC_otherCells
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: EPIC_otherCells
+    datatype: Decimal
+    description: EPIC deconvolution estimate of the other cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_B _cells _naive
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_B _cells _naive"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the naive B cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_B _cells _memory
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_B _cells _memory"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the memory B cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_Plasma _cells
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_Plasma _cells"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the plasma cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_T _cells _CD8
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_T _cells _CD8"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the CD8 T cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_T _cells _CD4 _naive
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_T _cells _CD4 _naive"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the naive CD4 T cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_T _cells _CD4 _memory _resting
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_T _cells _CD4 _memory _resting"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the resting memory CD4 T cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_T _cells _CD4 _memory _activated
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_T _cells _CD4 _memory _activated"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the activated memory CD4 T cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_T _cells _follicular _helper
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_T _cells _follicular _helper"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the T follicular helper cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_T _cells _regulatory _(Tregs)
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_T _cells _regulatory _(Tregs)"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the regulatory T cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_T _cells _gamma _delta
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_T _cells _gamma _delta"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the gamma-delta T cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_NK _cells _resting
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_NK _cells _resting"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the resting natural-killer cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_NK _cells _activated
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_NK _cells _activated"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the activated natural-killer cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_Monocytes
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CIBERSORT_Monocytes
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the monocytes fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_Macrophages _M0
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_Macrophages _M0"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the M0 macrophages fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_Macrophages _M1
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_Macrophages _M1"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the M1 macrophages fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_Macrophages _M2
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_Macrophages _M2"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the M2 macrophages fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_Dendritic _cells _resting
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_Dendritic _cells _resting"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the resting dendritic cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_Dendritic _cells _activated
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_Dendritic _cells _activated"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the activated dendritic cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_Mast _cells _resting
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_Mast _cells _resting"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the resting mast cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_Mast _cells _activated
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_Mast _cells _activated"'
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the activated mast cells fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_Eosinophils
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CIBERSORT_Eosinophils
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the eosinophils fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_Neutrophils
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CIBERSORT_Neutrophils
+    datatype: Decimal
+    description: CIBERSORT deconvolution estimate of the neutrophils fraction of the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: CIBERSORT_Absolute _score
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"CIBERSORT_Absolute _score"'
+    datatype: Decimal
+    description: CIBERSORT absolute score summarising the deconvolution result.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"confidence": 1.0}'
+  - name: ESTIMATE_StromalScore
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ESTIMATE_StromalScore
+    datatype: Float
+    description: ESTIMATE stromal score for the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"confidence": 1.0}'
+  - name: ESTIMATE_ImmuneScore
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ESTIMATE_ImmuneScore
+    datatype: Float
+    description: ESTIMATE immune score for the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"confidence": 1.0}'
+  - name: ESTIMATE_ESTIMATEScore
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ESTIMATE_ESTIMATEScore
+    datatype: Float
+    description: ESTIMATE combined stromal+immune score for the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"confidence": 1.0}'
+  - name: Stemness_score
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Stemness_score
+    datatype: Float
+    description: Tumour stemness score on a 0-1 scale.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"confidence": 1.0}'
+  - name: ER_ESR1
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ER_ESR1
+    datatype: Float
+    description: ESR1 (estrogen receptor) expression value for the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Range -2.41 to 1.53 is consistent with a log2 expression scale.", "confidence": 0.7}'
+  - name: PR_PGR
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PR_PGR
+    datatype: Float
+    description: PGR (progesterone receptor) expression value for the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Range -3.06 to 1.92 is consistent with a log2 expression scale.", "confidence": 0.7}'
+  - name: Pathway_activity_EGFR
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Pathway_activity_EGFR
+    datatype: Float
+    description: Pathway activity score for the EGFR pathway.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "One -1 value occurs for EGFR and PI3K; it is within the observed score range and is not treated as a sentinel.", "confidence": 0.6}'
+  - name: Pathway_activity_Hypoxia
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Pathway_activity_Hypoxia
+    datatype: Float
+    description: Pathway activity score for the hypoxia pathway.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "One -1 value occurs for EGFR and PI3K; it is within the observed score range and is not treated as a sentinel.", "confidence": 0.6}'
+  - name: Pathway_activity_JAK.STAT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Pathway_activity_JAK.STAT"'
+    datatype: Float
+    description: Pathway activity score for the JAK-STAT pathway.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "One -1 value occurs for EGFR and PI3K; it is within the observed score range and is not treated as a sentinel.", "confidence": 0.6}'
+  - name: Pathway_activity_MAPK
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Pathway_activity_MAPK
+    datatype: Float
+    description: Pathway activity score for the MAPK pathway.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "One -1 value occurs for EGFR and PI3K; it is within the observed score range and is not treated as a sentinel.", "confidence": 0.6}'
+  - name: Pathway_activity_NFkB
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Pathway_activity_NFkB
+    datatype: Float
+    description: Pathway activity score for the NF-kB pathway.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "One -1 value occurs for EGFR and PI3K; it is within the observed score range and is not treated as a sentinel.", "confidence": 0.6}'
+  - name: Pathway_activity_PI3K
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Pathway_activity_PI3K
+    datatype: Float
+    description: Pathway activity score for the PI3K pathway.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "One -1 value occurs for EGFR and PI3K; it is within the observed score range and is not treated as a sentinel.", "confidence": 0.6}'
+  - name: Pathway_activity_TGFb
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Pathway_activity_TGFb
+    datatype: Float
+    description: Pathway activity score for the TGF-beta pathway.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "One -1 value occurs for EGFR and PI3K; it is within the observed score range and is not treated as a sentinel.", "confidence": 0.6}'
+  - name: Pathway_activity_TNFa
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Pathway_activity_TNFa
+    datatype: Float
+    description: Pathway activity score for the TNF-alpha pathway.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "One -1 value occurs for EGFR and PI3K; it is within the observed score range and is not treated as a sentinel.", "confidence": 0.6}'
+  - name: Pathway_activity_Trail
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Pathway_activity_Trail
+    datatype: Float
+    description: Pathway activity score for the TRAIL pathway.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "One -1 value occurs for EGFR and PI3K; it is within the observed score range and is not treated as a sentinel.", "confidence": 0.6}'
+  - name: Pathway_activity_VEGF
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Pathway_activity_VEGF
+    datatype: Float
+    description: Pathway activity score for the VEGF pathway.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "One -1 value occurs for EGFR and PI3K; it is within the observed score range and is not treated as a sentinel.", "confidence": 0.6}'
+  - name: Pathway_activity_p53
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Pathway_activity_p53
+    datatype: Float
+    description: Pathway activity score for the p53 pathway.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "One -1 value occurs for EGFR and PI3K; it is within the observed score range and is not treated as a sentinel.", "confidence": 0.6}'
+  - name: TP53_ATM
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: TP53_ATM
+    datatype: Integer
+    description: TP53 pathway alteration flag for ATM (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: TP53_CHEK2
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: TP53_CHEK2
+    datatype: Integer
+    description: TP53 pathway alteration flag for CHEK2 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: TP53_MDM4
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: TP53_MDM4
+    datatype: Integer
+    description: TP53 pathway alteration flag for MDM4 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: TP53_RPS6KA3
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: TP53_RPS6KA3
+    datatype: Integer
+    description: TP53 pathway alteration flag for RPS6KA3 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: TP53_TP53
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: TP53_TP53
+    datatype: Integer
+    description: TP53 pathway alteration flag for TP53 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: TP53_pathway
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: TP53_pathway
+    datatype: Integer
+    description: TP53 pathway alteration flag (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_AKT1
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_AKT1
+    datatype: Integer
+    description: PI3K pathway alteration flag for AKT1 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_AKT2
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_AKT2
+    datatype: Integer
+    description: PI3K pathway alteration flag for AKT2 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_AKT3
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_AKT3
+    datatype: Integer
+    description: PI3K pathway alteration flag for AKT3 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_DEPDC5
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_DEPDC5
+    datatype: Integer
+    description: PI3K pathway alteration flag for DEPDC5 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_DEPTOR
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_DEPTOR
+    datatype: Integer
+    description: PI3K pathway alteration flag for DEPTOR (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_INPP4B
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_INPP4B
+    datatype: Integer
+    description: PI3K pathway alteration flag for INPP4B (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_MAPKAP1
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_MAPKAP1
+    datatype: Integer
+    description: PI3K pathway alteration flag for MAPKAP1 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_MLST8
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_MLST8
+    datatype: Integer
+    description: PI3K pathway alteration flag for MLST8 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_MTOR
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_MTOR
+    datatype: Integer
+    description: PI3K pathway alteration flag for MTOR (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_NPRL2
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_NPRL2
+    datatype: Integer
+    description: PI3K pathway alteration flag for NPRL2 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_NPRL3
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_NPRL3
+    datatype: Integer
+    description: PI3K pathway alteration flag for NPRL3 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_PDK1
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_PDK1
+    datatype: Integer
+    description: PI3K pathway alteration flag for PDK1 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_PIK3CA
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_PIK3CA
+    datatype: Integer
+    description: PI3K pathway alteration flag for PIK3CA (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_PIK3CB
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_PIK3CB
+    datatype: Integer
+    description: PI3K pathway alteration flag for PIK3CB (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_PIK3R1
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_PIK3R1
+    datatype: Integer
+    description: PI3K pathway alteration flag for PIK3R1 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_PIK3R2
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_PIK3R2
+    datatype: Integer
+    description: PI3K pathway alteration flag for PIK3R2 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_PPP2R1A
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_PPP2R1A
+    datatype: Integer
+    description: PI3K pathway alteration flag for PPP2R1A (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_PTEN
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_PTEN
+    datatype: Integer
+    description: PI3K pathway alteration flag for PTEN (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_RHEB
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_RHEB
+    datatype: Integer
+    description: PI3K pathway alteration flag for RHEB (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_RICTOR
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_RICTOR
+    datatype: Integer
+    description: PI3K pathway alteration flag for RICTOR (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_RPS6
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_RPS6
+    datatype: Integer
+    description: PI3K pathway alteration flag for RPS6 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_RPS6KB1
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_RPS6KB1
+    datatype: Integer
+    description: PI3K pathway alteration flag for RPS6KB1 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_RPTOR
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_RPTOR
+    datatype: Integer
+    description: PI3K pathway alteration flag for RPTOR (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_STK11
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_STK11
+    datatype: Integer
+    description: PI3K pathway alteration flag for STK11 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_TSC1
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_TSC1
+    datatype: Integer
+    description: PI3K pathway alteration flag for TSC1 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_TSC2
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_TSC2
+    datatype: Integer
+    description: PI3K pathway alteration flag for TSC2 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: PI3K_pathway
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PI3K_pathway
+    datatype: Integer
+    description: PI3K pathway alteration flag (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: HRD_BRCA1
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: HRD_BRCA1
+    datatype: Integer
+    description: Homologous-recombination-deficiency flag for BRCA1 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: HRD_BRCA2
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: HRD_BRCA2
+    datatype: Integer
+    description: Homologous-recombination-deficiency flag for BRCA2 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: HRD_BRCA1_or_BRCA2
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: HRD_BRCA1_or_BRCA2
+    datatype: Integer
+    description: Homologous-recombination-deficiency flag for BRCA1 or BRCA2 (1 = altered, 0 = not altered).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not altered", "1": "altered"}, "confidence": 1.0}'
+  - name: CNV_DEL
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CNV_DEL
+    datatype: Float
+    description: Fraction of the genome affected by copy-number loss.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}}'
+  - name: CNV_AMP
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CNV_AMP
+    datatype: Float
+    description: Fraction of the genome affected by copy-number gain.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}}'
+  - name: CNV_class
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CNV_class
+    datatype: String
+    description: Copy-number subtype class.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"CNV_LOW": "copy-number low", "CNV_HIGH": "copy-number high"}, "confidence": 1.0}'
+  - name: CNV_idx
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CNV_idx
+    datatype: Float
+    description: Continuous copy-number index.
+  - name: CNV_1q_DEL
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CNV_1q_DEL
+    datatype: Float
+    description: Copy-number value for the 1q arm (deletion component).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Negative values indicate loss; values are arm-level summaries, not fractions.", "confidence": 0.8}'
+  - name: CNV_1q_AMP
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CNV_1q_AMP
+    datatype: Float
+    description: Copy-number value for the 1q arm (amplification component).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Negative values indicate loss; values are arm-level summaries, not fractions.", "confidence": 0.8}'
+  - name: CNV_3q_DEL
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CNV_3q_DEL
+    datatype: Float
+    description: Copy-number value for the 3q arm (deletion component).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Negative values indicate loss; values are arm-level summaries, not fractions.", "confidence": 0.8}'
+  - name: CNV_3q_AMP
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CNV_3q_AMP
+    datatype: Float
+    description: Copy-number value for the 3q arm (amplification component).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Negative values indicate loss; values are arm-level summaries, not fractions.", "confidence": 0.8}'
+  - name: CNV_4q_DEL
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CNV_4q_DEL
+    datatype: Float
+    description: Copy-number value for the 4q arm (deletion component).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Negative values indicate loss; values are arm-level summaries, not fractions.", "confidence": 0.8}'
+  - name: CNV_4q_AMP
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CNV_4q_AMP
+    datatype: Float
+    description: Copy-number value for the 4q arm (amplification component).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Negative values indicate loss; values are arm-level summaries, not fractions.", "confidence": 0.8}'
+  - name: Purity_Immune
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Purity_Immune
+    datatype: Float
+    description: Estimated immune cell fraction from the purity analysis.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: Purity_Cancer
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Purity_Cancer
+    datatype: Float
+    description: Estimated cancer cell fraction from the purity analysis.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: Purity_Stroma
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Purity_Stroma
+    datatype: Float
+    description: Estimated stroma cell fraction from the purity analysis.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "fraction"}, "confidence": 1.0}'
+  - name: MSI_status
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MSI_status
+    datatype: String
+    description: Microsatellite-instability status.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"MSI-H": "microsatellite instability high", "MSS": "microsatellite stable"}, "confidence": 1.0}'
+  - name: POLE_subtype
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: POLE_subtype
+    datatype: String
+    description: Whether the tumour carries the POLE ultramutated subtype.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Yes": "POLE subtype", "No": "not POLE subtype"}, "confidence": 1.0}'
+  - name: JAK1_MS_INDEL
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: JAK1_MS_INDEL
+    datatype: String
+    description: JAK1 microsatellite indel status.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"WT": "wild type", "MS_indel": "microsatellite indel"}, "confidence": 1.0}'
+  - name: JAK1_Mutation
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: JAK1_Mutation
+    datatype: String
+    description: JAK1 mutation type.
+  - name: Log2_variant_per_Mbp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Log2_variant_per_Mbp
+    datatype: Float
+    description: Log2-transformed count of all variants per megabase.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"confidence": 1.0}'
+  - name: Log2_SNP_per_Mbp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Log2_SNP_per_Mbp
+    datatype: Float
+    description: Log2-transformed count of SNPs per megabase.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"confidence": 1.0}'
+  - name: Log2_INDEL_per_Mbp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Log2_INDEL_per_Mbp
+    datatype: Float
+    description: Log2-transformed count of indels per megabase.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"confidence": 1.0}'
+  - name: Log2_variant_total
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Log2_variant_total
+    datatype: Float
+    description: Log2-transformed count of all variants in total.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"confidence": 1.0}'
+  - name: Log2_SNP_total
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Log2_SNP_total
+    datatype: Float
+    description: Log2-transformed count of SNPs in total.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"confidence": 1.0}'
+  - name: Log2_INDEL_total
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Log2_INDEL_total
+    datatype: Float
+    description: Log2-transformed count of indels in total.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"confidence": 1.0}'
+  - name: Genomics_subtype
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Genomics_subtype
+    datatype: String
+    description: Integrative genomics subtype.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"MSI-H": "MSI-H", "CNV_low": "copy-number low", "CNV_high": "copy-number high", "POLE": "POLE"}, "confidence": 1.0}'
+  - name: Mutation_signature_C>A
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Mutation_signature_C>A"'
+    datatype: Float
+    description: Relative contribution of the C>A single-base substitution signature (percent).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "percent"}, "confidence": 1.0}'
+  - name: Mutation_signature_C>G
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Mutation_signature_C>G"'
+    datatype: Float
+    description: Relative contribution of the C>G single-base substitution signature (percent).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "percent"}, "confidence": 1.0}'
+  - name: Mutation_signature_C>T
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Mutation_signature_C>T"'
+    datatype: Float
+    description: Relative contribution of the C>T single-base substitution signature (percent).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "percent"}, "confidence": 1.0}'
+  - name: Mutation_signature_T>C
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Mutation_signature_T>C"'
+    datatype: Float
+    description: Relative contribution of the T>C single-base substitution signature (percent).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "percent"}, "confidence": 1.0}'
+  - name: Mutation_signature_T>A
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Mutation_signature_T>A"'
+    datatype: Float
+    description: Relative contribution of the T>A single-base substitution signature (percent).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "percent"}, "confidence": 1.0}'
+  - name: Mutation_signature_T>G
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Mutation_signature_T>G"'
+    datatype: Float
+    description: Relative contribution of the T>G single-base substitution signature (percent).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "percent"}, "confidence": 1.0}'
+  - name: WXS_normal_sample_type
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: WXS_normal_sample_type
+    datatype: String
+    description: WXS normal sample type recorded for the sample.
+  - name: WXS_normal_filename
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: WXS_normal_filename
+    datatype: String
+    description: WXS normal BAM filename recorded for the sample.
+  - name: WXS_normal_UUID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: WXS_normal_UUID
+    datatype: String
+    description: WXS normal file UUID recorded for the sample.
+  - name: WXS_tumor_sample_type
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: WXS_tumor_sample_type
+    datatype: String
+    description: WXS tumour sample type recorded for the sample.
+  - name: WXS_tumor_filename
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: WXS_tumor_filename
+    datatype: String
+    description: WXS tumour BAM filename recorded for the sample.
+  - name: WXS_tumor_UUID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: WXS_tumor_UUID
+    datatype: String
+    description: WXS tumour file UUID recorded for the sample.
+  - name: WGS_normal_sample_type
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: WGS_normal_sample_type
+    datatype: String
+    description: WGS normal sample type recorded for the sample.
+  - name: WGS_normal_UUID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: WGS_normal_UUID
+    datatype: String
+    description: WGS normal file UUID recorded for the sample.
+  - name: WGS_tumor_sample_type
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: WGS_tumor_sample_type
+    datatype: String
+    description: WGS tumour sample type recorded for the sample.
+  - name: WGS_tumor_UUID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: WGS_tumor_UUID
+    datatype: String
+    description: WGS tumour file UUID recorded for the sample.
+  - name: RNAseq_R1_sample_type
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RNAseq_R1_sample_type
+    datatype: String
+    description: RNA-seq R1 sample type recorded for the sample.
+  - name: RNAseq_R1_filename
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RNAseq_R1_filename
+    datatype: String
+    description: RNA-seq R1 fastq filename recorded for the sample.
+  - name: RNAseq_R1_UUID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RNAseq_R1_UUID
+    datatype: String
+    description: RNA-seq R1 file UUID recorded for the sample.
+  - name: RNAseq_R2_sample_type
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RNAseq_R2_sample_type
+    datatype: String
+    description: RNA-seq R2 sample type recorded for the sample.
+  - name: RNAseq_R2_filename
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RNAseq_R2_filename
+    datatype: String
+    description: RNA-seq R2 fastq filename recorded for the sample.
+  - name: RNAseq_R2_UUID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RNAseq_R2_UUID
+    datatype: String
+    description: RNA-seq R2 file UUID recorded for the sample.
+  - name: miRNAseq_sample_type
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: miRNAseq_sample_type
+    datatype: String
+    description: miRNA-seq sample type recorded for the sample.
+  - name: miRNAseq_UUID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: miRNAseq_UUID
+    datatype: String
+    description: miRNA-seq file UUID recorded for the sample.
+  - name: Methylation_available
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Methylation_available
+    datatype: String
+    description: Whether methylation data are available for the sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"YES": "available"}, "confidence": 1.0}'
+  - name: Methylation_quality
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Methylation_quality
+    datatype: String
+    description: Methylation data quality flag.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"PASS": "passed", "Failed": "failed"}, "confidence": 1.0}'
+  ai_context:
+    instructions: Filter Proteomics_Tumor_Normal = 'Tumor' for tumour-only analyses; join S-prefixed sample identifiers to the molecular tables.
+    synonyms:
+    - UCEC metadata
+    - CPTAC3 clinical table
+    - sample annotation
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc1.xlsx"}, "parse": {"sheet": "UCEC_CPTAC3_meta_table_V2.1", "header_row": 1, "na_values": ["NA", ""]}, "transforms": [], "grain": ["idx"], "doc_refs": [], "row_count": 153, "key_evidence": "idx is unique (153/153) and is the column header set of the mmc2 matrices; Proteomics_Parent_Sample_IDs and Proteomics_Aliquot_ID are also unique (153/153).", "note": "179 source columns; 153 rows covering 104 tumours and 49 normal biospecimens. Blank cells and literal NA are missing. Clinical fields are populated only for tumour rows. 30 participants contribute two samples (24 tumour+adjacent-normal, 6 tumour+myometrium-normal).", "confidence": 1.0}'
+- name: participants
+  source: SELECT DISTINCT Proteomics_Participant_ID AS participant_id FROM raw.ucec_cptac3_meta
+  description: One row per participant (case) represented in the cohort.
+  primary_key:
+  - participant_id
+  fields:
+  - name: participant_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: participant_id
+    datatype: String
+    description: Participant (case) identifier.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "derived", "raw": {"derived_from": "lake/1-s2.0-S0092867420301070-mmc1.xlsx#UCEC_CPTAC3_meta_table_V2.1"}, "parse": {}, "transforms": [{"op": "distinct", "description": "Distinct Proteomics_Participant_ID values from the sample metadata."}], "grain": ["participant_id"], "row_count": 123, "key_evidence": "123 distinct values; sample metadata has 153 rows, so participants are one-to-many with samples.", "note": "Participants are inferred from the sample metadata because no standalone participant table is provided.", "confidence": 0.95}'
+- name: proteins
+  source: SELECT DISTINCT idx AS gene_symbol FROM raw.global_proteomics
+  description: Protein-coding gene symbols quantified in the global proteomics matrix.
+  primary_key:
+  - gene_symbol
+  fields:
+  - name: gene_symbol
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: gene_symbol
+    datatype: String
+    description: Gene symbol used as the protein row label.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "derived", "raw": {"derived_from": "lake/1-s2.0-S0092867420301070-mmc2.xlsx#A-global-proteomics"}, "parse": {}, "transforms": [{"op": "distinct", "description": "Distinct row labels of the global proteomics matrix."}], "grain": ["gene_symbol"], "row_count": 10999, "key_evidence": "10,999 unique row labels; used as the gene/protein dimension for gene-level joins.", "note": "This dimension is derived from the quantified proteins, not from a separate gene annotation file. Some variants, neoantigens and drug genes are not quantified and therefore do not match.", "confidence": 0.9}'
+- name: global_proteomics
+  source: SELECT idx AS gene_symbol, sample_id, TRY_CAST(log2_ratio AS DOUBLE) AS log2_ratio FROM (UNPIVOT raw.global_proteomics ON COLUMNS(* EXCLUDE (idx)) INTO NAME sample_id VALUE log2_ratio)
+  description: 'Long-format global protein abundance: one row per gene and sample.'
+  primary_key:
+  - gene_symbol
+  - sample_id
+  fields:
+  - name: gene_symbol
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: gene_symbol
+    datatype: String
+    description: Gene symbol (row label of the source matrix).
+  - name: sample_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sample_id
+    datatype: String
+    description: Proteomics sample identifier matching ucec_sample_meta.idx.
+  - name: log2_ratio
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: log2_ratio
+    datatype: Float
+    description: Median-polished, log2-transformed protein abundance ratio.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "NA cells mean the protein was not quantified in that sample; they are kept as NULL rows.", "confidence": 1.0}'
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc2.xlsx"}, "parse": {"sheet": "A-global-proteomics", "header_row": 1, "na_values": ["NA", ""]}, "transforms": [{"op": "unpivot", "description": "153 sample columns (S001-S153) are unpivoted into (sample_id, log2_ratio) rows; the row label idx becomes gene_symbol."}], "grain": ["gene_symbol", "sample_id"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc2.xlsx", "sheet": "README"}], "row_count": 1682847, "key_evidence": "The wide matrix has 10,999 unique row labels and 153 unique sample columns; the long grain is therefore (gene_symbol, sample_id).", "note": "10,999 x 153 = 1,682,847 logical rows including missing values. Values are log2 ratios after median polishing, not raw intensities.", "confidence": 1.0}'
+- name: phospho_proteomics
+  source: SELECT idx AS site_id, regexp_extract(idx, '^(.*)-([A-Z])([0-9]+)$', 1) AS gene_symbol, regexp_extract(idx, '^(.*)-([A-Z])([0-9]+)$', 2) AS residue, CAST(regexp_extract(idx, '^(.*)-([A-Z])([0-9]+)$', 3) AS INTEGER) AS site_position, sample_id, TRY_CAST(log2_ratio AS DOUBLE) AS log2_ratio FROM (UNPIVOT raw.phospho_proteomics ON COLUMNS(* EXCLUDE (idx)) INTO NAME sample_id VALUE log2_ratio)
+  description: 'Long-format phosphoproteomics: one row per phosphorylation site and sample.'
+  primary_key:
+  - site_id
+  - sample_id
+  fields:
+  - name: site_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: site_id
+    datatype: String
+    description: Phosphosite identifier in GENE-RESIDUE+POSITION form.
+  - name: gene_symbol
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: gene_symbol
+    datatype: String
+    description: Gene symbol parsed from the phosphosite identifier.
+  - name: residue
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: residue
+    datatype: String
+    description: Amino-acid residue letter parsed from the phosphosite identifier.
+  - name: site_position
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: site_position
+    datatype: Integer
+    description: Residue position within the protein parsed from the phosphosite identifier.
+  - name: sample_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sample_id
+    datatype: String
+    description: Proteomics sample identifier matching ucec_sample_meta.idx.
+  - name: log2_ratio
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: log2_ratio
+    datatype: Float
+    description: Median-polished, log2-transformed phosphosite abundance ratio.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "NA cells mean the site was not quantified in that sample; they are kept as NULL rows.", "confidence": 1.0}'
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc2.xlsx"}, "parse": {"sheet": "B-phospho-proteomics", "header_row": 1, "na_values": ["NA", ""]}, "transforms": [{"op": "unpivot", "description": "153 sample columns are unpivoted into (sample_id, log2_ratio) rows."}, {"op": "split_column", "description": "site_id is split into gene_symbol, residue and site_position with a greedy GENE-RESIDUE+POSITION parse that preserves hyphenated gene symbols such as HLA-C."}], "grain": ["site_id", "sample_id"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc2.xlsx", "sheet": "README"}], "row_count": 11201436, "key_evidence": "73,212 unique site identifiers x 153 unique sample columns; all identifiers match the GENE-[STY]POSITION pattern.", "note": "73,212 x 153 = 11,201,436 logical rows including missing values. Residues observed: S 56,896, T 13,919, Y 2,397.", "confidence": 1.0}'
+- name: phospho_sites
+  source: SELECT DISTINCT site_id, gene_symbol, residue, site_position FROM phospho_proteomics
+  description: Dimension of phosphorylation sites with parsed gene, residue and position.
+  primary_key:
+  - site_id
+  fields:
+  - name: site_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: site_id
+    datatype: String
+    description: Phosphosite identifier in GENE-RESIDUE+POSITION form.
+  - name: gene_symbol
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: gene_symbol
+    datatype: String
+    description: Gene symbol parsed from the site identifier.
+  - name: residue
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: residue
+    datatype: String
+    description: Amino-acid residue letter (S, T or Y).
+  - name: site_position
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: site_position
+    datatype: Integer
+    description: Residue position within the protein.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "derived", "raw": {"derived_from": "lake/1-s2.0-S0092867420301070-mmc2.xlsx#B-phospho-proteomics"}, "parse": {}, "transforms": [{"op": "distinct", "description": "One row per distinct phosphosite identifier."}], "grain": ["site_id"], "row_count": 73212, "key_evidence": "73,212 unique site identifiers; gene symbol resolves for all identifiers.", "note": "This dimension exists so that site-level tables can be joined on a key that is unique on the one side.", "confidence": 0.95}'
+- name: msi_assessment
+  source: raw.msi_assessment
+  description: Microsatellite-instability calls for 103 tumour samples from several orthogonal callers.
+  primary_key:
+  - idx
+  fields:
+  - name: idx
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: idx
+    datatype: String
+    description: Sample identifier matching ucec_sample_meta.idx.
+  - name: MSMuTect_classification
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MSMuTect_classification
+    datatype: String
+    description: MSI classification from MSMuTect.
+  - name: MSIsensor_classification
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MSIsensor_classification
+    datatype: String
+    description: MSI classification from MSIsensor.
+  - name: MLH1_methylation_classification
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MLH1_methylation_classification
+    datatype: String
+    description: MSI classification derived from MLH1 methylation.
+  - name: Mutation_burden_classification
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Mutation_burden_classification
+    datatype: String
+    description: MSI classification derived from mutation burden.
+  - name: MLH1_mutation
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MLH1_mutation
+    datatype: Integer
+    description: MLH1 mutation flag (1 = mutated, 0 = not mutated).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not mutated", "1": "mutated"}, "confidence": 1.0}'
+  - name: MLH3_mutation
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MLH3_mutation
+    datatype: Integer
+    description: MLH3 mutation flag (1 = mutated, 0 = not mutated).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not mutated", "1": "mutated"}, "confidence": 1.0}'
+  - name: MSH2_mutation
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MSH2_mutation
+    datatype: Integer
+    description: MSH2 mutation flag (1 = mutated, 0 = not mutated).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not mutated", "1": "mutated"}, "confidence": 1.0}'
+  - name: MSH3_mutation
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MSH3_mutation
+    datatype: Integer
+    description: MSH3 mutation flag (1 = mutated, 0 = not mutated).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not mutated", "1": "mutated"}, "confidence": 1.0}'
+  - name: MSH6_mutation
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MSH6_mutation
+    datatype: Integer
+    description: MSH6 mutation flag (1 = mutated, 0 = not mutated).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"0": "not mutated", "1": "mutated"}, "confidence": 1.0}'
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc3.xlsx"}, "parse": {"sheet": "A-MSI", "header_row": 1, "na_values": ["NA", ""]}, "transforms": [], "grain": ["idx"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc3.xlsx", "sheet": "README"}], "row_count": 103, "key_evidence": "idx is unique (103/103) and all 103 values are in ucec_sample_meta.idx. The 50 samples without an MSI row are the 49 normal biospecimens plus S104, an excluded tumour.", "note": "The four classifications disagree for several samples; they are alternative calls, not a single truth. MLH1_methylation_classification has 9 missing values. MLH1_mutation etc. are 0/1 flags in the source.", "confidence": 1.0}'
+- name: se_proteomics_genes
+  source: raw.se_proteomics_genes
+  description: Genes reported as significantly expressed by global proteomics in Figure 1.
+  primary_key:
+  - gene_symbol
+  fields:
+  - name: gene_symbol
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: gene_symbol
+    datatype: String
+    description: Gene symbol reported as significant in the global proteomics screen.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc3.xlsx"}, "parse": {"sheet": "B-SE-proteomics", "header_row": 0, "names": ["gene_symbol"]}, "transforms": [{"op": "headerless", "description": "The sheet has no header; the first row is a gene symbol."}], "grain": ["gene_symbol"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc3.xlsx", "sheet": "README"}], "row_count": 208, "key_evidence": "208 unique gene symbols, no duplicates.", "note": "A single-column significance list; it carries membership only, not effect size or direction.", "confidence": 0.95}'
+- name: se_phospho_genes
+  source: raw.se_phospho_genes
+  description: Genes reported as significantly expressed by phosphoproteomics in Figure 1.
+  primary_key:
+  - gene_symbol
+  fields:
+  - name: gene_symbol
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: gene_symbol
+    datatype: String
+    description: Gene symbol reported as significant in the phosphoproteomics screen.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc3.xlsx"}, "parse": {"sheet": "C-SE-phospho", "header_row": 0, "names": ["gene_symbol"]}, "transforms": [{"op": "headerless", "description": "The sheet has no header; the first row is a gene symbol."}], "grain": ["gene_symbol"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc3.xlsx", "sheet": "README"}], "row_count": 62, "key_evidence": "62 unique gene symbols, no duplicates.", "note": "A single-column significance list; it carries membership only, not effect size or direction.", "confidence": 0.95}'
+- name: se_acetyl_genes
+  source: raw.se_acetyl_genes
+  description: Genes reported as significantly expressed by acetylproteomics in Figure 1.
+  primary_key:
+  - gene_symbol
+  fields:
+  - name: gene_symbol
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: gene_symbol
+    datatype: String
+    description: Gene symbol reported as significant in the acetylproteomics screen.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc3.xlsx"}, "parse": {"sheet": "D-SE-acetyl", "header_row": 0, "names": ["gene_symbol"]}, "transforms": [{"op": "headerless", "description": "The sheet has no header; the first row is a gene symbol."}], "grain": ["gene_symbol"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc3.xlsx", "sheet": "README"}], "row_count": 16, "key_evidence": "16 unique gene symbols, no duplicates.", "note": "A single-column significance list; it carries membership only, not effect size or direction.", "confidence": 0.95}'
+- name: mutation_adjacent
+  source: raw.mutation_adjacent
+  description: Somatic variant calls in tumour-adjacent tissue, in VCF-like form.
+  primary_key:
+  - Sample
+  - CHROM
+  - POS
+  - REF
+  - ALT
+  fields:
+  - name: Sample
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Sample
+    datatype: String
+    description: Participant identifier for the adjacent-tissue sample (C3L-/C3N- prefix).
+  - name: CHROM
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CHROM
+    datatype: String
+    description: Chromosome name.
+  - name: POS
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: POS
+    datatype: Integer
+    description: Genomic position (1-based).
+  - name: ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ID
+    datatype: String
+    description: VCF ID field; all values are '.'.
+  - name: REF
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: REF
+    datatype: String
+    description: Reference allele.
+  - name: ALT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ALT
+    datatype: String
+    description: Alternate allele.
+  - name: QUAL
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: QUAL
+    datatype: String
+    description: VCF QUAL field; all values are '.'.
+  - name: FILTER
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: FILTER
+    datatype: String
+    description: VCF filter status; all values are PASS.
+  - name: INFO
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: INFO
+    datatype: Opaque
+    description: VCF INFO field with somatic calls, depth and consequence annotations.
+  - name: FORMAT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: FORMAT
+    datatype: String
+    description: VCF genotype format string.
+  - name: NORMAL
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: NORMAL
+    datatype: String
+    description: Normal-sample genotype fields.
+  - name: TUMOR
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: TUMOR
+    datatype: String
+    description: Tumour-sample genotype fields.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc3.xlsx"}, "parse": {"sheet": "E-Mutation-adjacent", "header_row": 1, "na_values": [""]}, "transforms": [], "grain": ["Sample", "CHROM", "POS", "REF", "ALT"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc3.xlsx", "sheet": "README"}], "row_count": 17, "key_evidence": "17 rows; (Sample, CHROM, POS, REF, ALT) has no duplicates.", "note": "Sample is a participant identifier, not an S-prefixed proteomics sample identifier. Only 5 participants have adjacent-tissue calls. INFO is not parsed into columns; the FORMAT differs between varscan-mutect (8 rows) and strelka (9 rows).", "confidence": 1.0}'
+- name: ss_phospho
+  source: raw.ss_phospho
+  description: Pairwise phosphosite and protein differential results for CNV-low versus CNV-high tumours.
+  primary_key:
+  - Feature
+  - Comparison
+  fields:
+  - name: Gene
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Gene
+    datatype: String
+    description: Gene symbol of the phosphosite.
+  - name: Feature
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Feature
+    datatype: String
+    description: Phosphosite identifier in GENE-RESIDUE+POSITION form.
+  - name: FoldChange.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.phos"'
+    datatype: Float
+    description: Phosphosite log2 fold change for the comparison.
+  - name: pval.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.phos"'
+    datatype: Float
+    description: Phosphosite p-value.
+  - name: logp.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.phos"'
+    datatype: Float
+    description: Negative log10 phosphosite p-value.
+  - name: FDR.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.phos"'
+    datatype: Float
+    description: Phosphosite false-discovery rate.
+  - name: logfdr.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logfdr.phos"'
+    datatype: Float
+    description: Negative log10 phosphosite FDR.
+  - name: signedlogp.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.phos"'
+    datatype: Float
+    description: Phosphosite -log10 p-value signed by the direction of change.
+  - name: signedfdr.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedfdr.phos"'
+    datatype: Float
+    description: Phosphosite -log10 FDR signed by the direction of change.
+  - name: FoldChange.prot
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.prot"'
+    datatype: Float
+    description: Protein-level log2 fold change for the same gene.
+  - name: pval.prot
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.prot"'
+    datatype: Float
+    description: Protein-level p-value.
+  - name: logp.prot
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.prot"'
+    datatype: Float
+    description: Negative log10 protein p-value.
+  - name: FDR.prot
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.prot"'
+    datatype: Float
+    description: Protein-level false-discovery rate.
+  - name: logfdr.prot
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logfdr.prot"'
+    datatype: Float
+    description: Negative log10 protein FDR.
+  - name: signedlogp.prot
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.prot"'
+    datatype: Float
+    description: Protein -log10 p-value signed by the direction of change.
+  - name: signedfdr.prot
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedfdr.prot"'
+    datatype: Float
+    description: Protein -log10 FDR signed by the direction of change.
+  - name: Comparison
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Comparison
+    datatype: String
+    description: 'Comparison label: CNV-low or CNV-high.'
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"CNV-low": "copy-number low", "CNV-high": "copy-number high"}}'
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc3.xlsx"}, "parse": {"sheet": "F-SS-phospho", "header_row": 1, "na_values": ["NA", ""]}, "transforms": [], "grain": ["Feature", "Comparison"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc3.xlsx", "sheet": "README"}], "row_count": 630, "key_evidence": "630 rows, 600 distinct features; 30 features appear in both CNV-low and CNV-high, so the key is composite.", "note": "Comparison is a group label (CNV-low 334 rows, CNV-high 296), not a sample. All 600 features exist in the phosphosite matrix.", "confidence": 1.0}'
+- name: variant_peptides
+  source: raw.variant_peptides
+  description: Peptides that provide mass-spectrometry evidence for a somatic single-amino-acid variant or indel.
+  primary_key:
+  - Peptide
+  fields:
+  - name: Peptide
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Peptide
+    datatype: String
+    description: Peptide sequence.
+  - name: P-value
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"P-value"'
+    datatype: Float
+    description: p-value that the peptide was correctly identified.
+  - name: Q-value
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Q-value"'
+    datatype: Float
+    description: Adjusted p-value (q-value) for peptide identification.
+  - name: MassDiff
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MassDiff
+    datatype: Float
+    description: Mass difference between the observed peptide and the spectrum.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "Da"}}'
+  - name: Hyperscore
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Hyperscore
+    datatype: Float
+    description: Raw peptide identification score.
+  - name: Expectation
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Expectation
+    datatype: Float
+    description: Expectation score (e-value).
+  - name: Variant_Type
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Variant_Type
+    datatype: String
+    description: 'Variant class: SAAV or Indel.'
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"SAAV": "single amino acid variant", "Indel": "insertion or deletion"}}'
+  - name: Gene
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Gene
+    datatype: String
+    description: Gene in which the variant occurs.
+  - name: Variant
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Variant
+    datatype: String
+    description: Nucleotide change as recorded in the source; substitutions are REF+POSITION+ALT and indels prepend the inserted/deleted bases.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Format is not uniform between SAAV and Indel rows; it is kept as a single string field.", "confidence": 0.8}'
+  - name: Chromosome
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Chromosome
+    datatype: String
+    description: Chromosome number or letter.
+  - name: Known_SNP
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Known_SNP
+    datatype: String
+    description: dbSNP accession when the variant is a known SNP.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Literal ''None'' (158 rows) means no known SNP."}'
+  - name: Num_Samples_With_Peptide
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Num_Samples_With_Peptide
+    datatype: Integer
+    description: Number of samples in which the peptide was observed.
+  - name: Samples_With_Peptide
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Samples_With_Peptide
+    datatype: String
+    description: Comma-separated list of samples in which the peptide was observed.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc4.xlsx"}, "parse": {"sheet": "A-Variants", "header_row": 1, "na_values": ["None", ""]}, "transforms": [], "grain": ["Peptide"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc4.xlsx", "sheet": "README"}], "row_count": 206, "key_evidence": "206 unique peptide sequences, no duplicates; 202 SAAV and 4 Indel rows.", "note": "Samples_With_Peptide holds 208 sample tokens across 206 peptides (51 distinct samples), all matching ucec_sample_meta.idx. The exploded bridge table variant_peptide_samples is the grain for sample-level joins.", "confidence": 1.0}'
+- name: variant_peptide_samples
+  source: SELECT Peptide AS peptide, TRIM(sample_id) AS sample_id FROM raw.variant_peptides, UNNEST(STRING_SPLIT(Samples_With_Peptide, ',')) AS t(sample_id)
+  description: Bridge table linking each variant peptide to the samples where it was observed.
+  primary_key:
+  - peptide
+  - sample_id
+  fields:
+  - name: peptide
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: peptide
+    datatype: String
+    description: Peptide sequence.
+  - name: sample_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sample_id
+    datatype: String
+    description: Sample identifier matching ucec_sample_meta.idx.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "derived", "raw": {"derived_from": "lake/1-s2.0-S0092867420301070-mmc4.xlsx#A-Variants"}, "parse": {}, "transforms": [{"op": "split_column", "description": "Samples_With_Peptide is split on commas and unnested to one sample per row."}], "grain": ["peptide", "sample_id"], "row_count": 208, "key_evidence": "208 peptide-sample pairs, 208 unique; token count agrees with Num_Samples_With_Peptide for every row.", "note": "All 208 sample tokens exist in ucec_sample_meta.idx.", "confidence": 1.0}'
+- name: novel_splice_junctions
+  source: raw.novel_splice_junctions
+  description: Peptides supporting splice junctions where neither boundary is a known splice site.
+  primary_key:
+  - Peptide
+  fields:
+  - name: Peptide
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Peptide
+    datatype: String
+    description: Peptide sequence.
+  - name: P-value
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"P-value"'
+    datatype: Float
+    description: p-value that the peptide was correctly identified.
+  - name: Q-value
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Q-value"'
+    datatype: Float
+    description: Adjusted p-value (q-value).
+  - name: MassDiff
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MassDiff
+    datatype: Float
+    description: Mass difference between observed and theoretical peptide.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "Da"}}'
+  - name: Hyperscore
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Hyperscore
+    datatype: Float
+    description: Raw peptide identification score.
+  - name: Expectation
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Expectation
+    datatype: Float
+    description: Expectation score (e-value).
+  - name: Chromosome
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Chromosome
+    datatype: String
+    description: Chromosome name.
+  - name: 5' Splice Site
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"5'' Splice Site"'
+    datatype: Integer
+    description: Genomic coordinate of the 5-prime side of the junction.
+  - name: 3' Splice Site
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"3'' Splice Site"'
+    datatype: Integer
+    description: Genomic coordinate of the 3-prime side of the junction.
+  - name: Num_Samples_With_Peptide
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Num_Samples_With_Peptide
+    datatype: Integer
+    description: Number of samples in which the peptide was observed.
+  - name: Samples_With_Peptide
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Samples_With_Peptide
+    datatype: String
+    description: Comma-separated list of samples in which the peptide was observed.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc4.xlsx"}, "parse": {"sheet": "B-Novel Splice Junctions", "header_row": 1, "na_values": [""]}, "transforms": [], "grain": ["Peptide"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc4.xlsx", "sheet": "README"}], "row_count": 56, "key_evidence": "56 unique peptides; 64 sample tokens across 38 distinct samples.", "note": "No Gene column is provided on this sheet; gene is therefore unknown for novel junctions.", "confidence": 1.0}'
+- name: novel_splice_junction_samples
+  source: SELECT Peptide AS peptide, TRIM(sample_id) AS sample_id FROM raw.novel_splice_junctions, UNNEST(STRING_SPLIT(Samples_With_Peptide, ',')) AS t(sample_id)
+  description: Bridge table linking novel-junction peptides to samples.
+  primary_key:
+  - peptide
+  - sample_id
+  fields:
+  - name: peptide
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: peptide
+    datatype: String
+    description: Peptide sequence.
+  - name: sample_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sample_id
+    datatype: String
+    description: Sample identifier matching ucec_sample_meta.idx.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "derived", "raw": {"derived_from": "lake/1-s2.0-S0092867420301070-mmc4.xlsx#B-Novel Splice Junctions"}, "parse": {}, "transforms": [{"op": "split_column", "description": "Samples_With_Peptide is split on commas."}], "grain": ["peptide", "sample_id"], "row_count": 64, "key_evidence": "64 unique pairs; token count agrees with Num_Samples_With_Peptide.", "note": "All 64 sample tokens exist in ucec_sample_meta.idx.", "confidence": 1.0}'
+- name: alternate_splice_junctions
+  source: raw.alternate_splice_junctions
+  description: Peptides supporting alternate splice junctions in known genes.
+  primary_key:
+  - Peptide
+  fields:
+  - name: Peptide
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Peptide
+    datatype: String
+    description: Peptide sequence.
+  - name: P-value
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"P-value"'
+    datatype: Float
+    description: p-value that the peptide was correctly identified.
+  - name: Q-value
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Q-value"'
+    datatype: Float
+    description: Adjusted p-value (q-value).
+  - name: MassDiff
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MassDiff
+    datatype: Float
+    description: Mass difference between observed and theoretical peptide.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "Da"}}'
+  - name: Hyperscore
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Hyperscore
+    datatype: Float
+    description: Raw peptide identification score.
+  - name: Expectation
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Expectation
+    datatype: Float
+    description: Expectation score (e-value).
+  - name: Splice Site Known
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Splice Site Known"'
+    datatype: String
+    description: Whether the donor only or both donor and acceptor are canonical.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"Donor Only": "canonical donor only", "Donor And Acceptor": "canonical donor and acceptor"}}'
+  - name: Gene
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Gene
+    datatype: String
+    description: Gene in which the alternate junction occurs.
+  - name: Chromosome
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Chromosome
+    datatype: String
+    description: Chromosome name.
+  - name: 5' Splice Site
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"5'' Splice Site"'
+    datatype: Integer
+    description: Genomic coordinate of the 5-prime side of the junction.
+  - name: 3' Splice Site
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"3'' Splice Site"'
+    datatype: Integer
+    description: Genomic coordinate of the 3-prime side of the junction.
+  - name: Num_Samples_With_Peptide
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Num_Samples_With_Peptide
+    datatype: Integer
+    description: Number of samples in which the peptide was observed.
+  - name: Samples_With_Peptide
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Samples_With_Peptide
+    datatype: String
+    description: Comma-separated list of samples in which the peptide was observed.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc4.xlsx"}, "parse": {"sheet": "C-Alternate Splice Junctions", "header_row": 1, "na_values": [""]}, "transforms": [], "grain": ["Peptide"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc4.xlsx", "sheet": "README"}], "row_count": 29, "key_evidence": "29 unique peptides; 36 sample tokens across 24 distinct samples.", "note": "Splice Site Known has two values: Donor Only (15) and Donor And Acceptor (14).", "confidence": 1.0}'
+- name: alternate_splice_junction_samples
+  source: SELECT Peptide AS peptide, TRIM(sample_id) AS sample_id FROM raw.alternate_splice_junctions, UNNEST(STRING_SPLIT(Samples_With_Peptide, ',')) AS t(sample_id)
+  description: Bridge table linking alternate-junction peptides to samples.
+  primary_key:
+  - peptide
+  - sample_id
+  fields:
+  - name: peptide
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: peptide
+    datatype: String
+    description: Peptide sequence.
+  - name: sample_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sample_id
+    datatype: String
+    description: Sample identifier matching ucec_sample_meta.idx.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "derived", "raw": {"derived_from": "lake/1-s2.0-S0092867420301070-mmc4.xlsx#C-Alternate Splice Junctions"}, "parse": {}, "transforms": [{"op": "split_column", "description": "Samples_With_Peptide is split on commas."}], "grain": ["peptide", "sample_id"], "row_count": 36, "key_evidence": "36 unique pairs; token count agrees with Num_Samples_With_Peptide.", "note": "All 36 sample tokens exist in ucec_sample_meta.idx.", "confidence": 1.0}'
+- name: scna_hotspot_genes
+  source: raw.scna_hotspot_genes
+  description: Genes in somatic copy-number alteration hotspots with significant trans effects on RNA and protein.
+  primary_key:
+  - geneSymbol
+  fields:
+  - name: geneSymbol
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: geneSymbol
+    datatype: String
+    description: Gene symbol.
+  - name: cytoband
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: cytoband
+    datatype: String
+    description: Cytogenetic band of the gene.
+  - name: postive2RNA
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: postive2RNA
+    datatype: Integer
+    description: Count of positive RNA trans effects (source column spelling preserved).
+  - name: negative2RNA
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: negative2RNA
+    datatype: Integer
+    description: Count of negative RNA trans effects.
+  - name: postive2Protein
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: postive2Protein
+    datatype: Integer
+    description: Count of positive protein trans effects (source column spelling preserved).
+  - name: Negative2Protein
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Negative2Protein
+    datatype: Integer
+    description: Count of negative protein trans effects.
+  - name: copyNumberStatus
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: copyNumberStatus
+    datatype: String
+    description: 'Copy-number status of the gene: amplified or deleted.'
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"amplified": "amplified", "deleted": "deleted"}}'
+  - name: role
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: role
+    datatype: String
+    description: 'Inferred oncogenic role: oncogenic or tumour suppressive.'
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"likely oncogenic": "likely oncogenic", "oncogenic": "oncogenic", "likely tumor suppressive": "likely tumour suppressive", "tumor suppressive": "tumour suppressive"}}'
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc5.xlsx"}, "parse": {"sheet": "A-SE in SCNA hotspots", "header_row": 1, "na_values": [""]}, "transforms": [], "grain": ["geneSymbol"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc5.xlsx", "sheet": "README"}], "row_count": 260, "key_evidence": "260 unique gene symbols, no duplicates.", "note": "The source column names postive2RNA and Negative2Protein are misspelled; they are preserved verbatim. The four count columns are positive/negative trans-effect counts, not sample counts.", "confidence": 1.0}'
+- name: circrna_rbp_correlation
+  source: SELECT idx AS circrna_id, regexp_extract(idx, '^circ_(chr[^_]+)_([0-9]+)_([0-9]+)_(.+)$', 1) AS circrna_chromosome, CAST(regexp_extract(idx, '^circ_(chr[^_]+)_([0-9]+)_([0-9]+)_(.+)$', 2) AS INTEGER) AS circrna_start, CAST(regexp_extract(idx, '^circ_(chr[^_]+)_([0-9]+)_([0-9]+)_(.+)$', 3) AS INTEGER) AS circrna_end, regexp_extract(idx, '^circ_(chr[^_]+)_([0-9]+)_([0-9]+)_(.+)$', 4) AS circrna_gene_symbol, rbp_gene_symbol, TRY_CAST(correlation AS DOUBLE) AS correlation FROM (UNPIVOT raw.circrna_rbp_correlation ON COLUMNS(* EXCLUDE (idx)) INTO NAME rbp_gene_symbol VALUE correlation)
+  description: Long-format correlation matrix between circRNA expression and RNA-binding protein abundance.
+  primary_key:
+  - circrna_id
+  - rbp_gene_symbol
+  fields:
+  - name: circrna_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: circrna_id
+    datatype: String
+    description: CircRNA identifier encoding chromosome, start, end and host gene.
+  - name: circrna_chromosome
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: circrna_chromosome
+    datatype: String
+    description: Chromosome parsed from the circRNA identifier.
+  - name: circrna_start
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: circrna_start
+    datatype: Integer
+    description: CircRNA start coordinate parsed from the identifier.
+  - name: circrna_end
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: circrna_end
+    datatype: Integer
+    description: CircRNA end coordinate parsed from the identifier.
+  - name: circrna_gene_symbol
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: circrna_gene_symbol
+    datatype: String
+    description: Host gene symbol parsed from the circRNA identifier.
+  - name: rbp_gene_symbol
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: rbp_gene_symbol
+    datatype: String
+    description: RNA-binding protein gene symbol (source matrix column).
+  - name: correlation
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: correlation
+    datatype: Float
+    description: Correlation between circRNA expression and RBP abundance.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "All observed values are non-negative (0 to 1), so this is an absolute or squaring-derived correlation, not a signed Pearson correlation.", "confidence": 0.8}'
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc5.xlsx"}, "parse": {"sheet": "B-circRNA and RBP correlation", "header_row": 1, "na_values": [""]}, "transforms": [{"op": "unpivot", "description": "311 RBP columns are unpivoted into (rbp_gene_symbol, correlation) rows."}, {"op": "split_column", "description": "circRNA identifier is parsed into chromosome, start and end."}], "grain": ["circrna_id", "rbp_gene_symbol"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc5.xlsx", "sheet": "README"}], "row_count": 92367, "key_evidence": "297 unique circRNA row labels x 311 unique RBP columns = 92,367 unique pairs.", "note": "All 311 RBP symbols are present in the global proteomics gene dimension. The matrix has no missing cells.", "confidence": 1.0}'
+- name: de_protein_serous_vs_endo
+  source: SELECT *, 'Serous vs Endometrioid' AS comparison FROM raw.de_protein_serous WHERE ID IS NOT NULL
+  description: Protein-level differential expression between Serous and Endometrioid.
+  primary_key:
+  - ID
+  fields:
+  - name: ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ID
+    datatype: String
+    description: Gene symbol of the protein.
+  - name: FoldChange.protein
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.protein"'
+    datatype: Float
+    description: Protein log2 fold change.
+  - name: pval.protein
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.protein"'
+    datatype: Float
+    description: Protein p-value.
+  - name: logp.protein
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.protein"'
+    datatype: Float
+    description: Negative log10 protein p-value.
+  - name: signedlogp.protein
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.protein"'
+    datatype: Float
+    description: Protein -log10 p-value signed by the direction of change.
+  - name: FDR.protein
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.protein"'
+    datatype: Float
+    description: Protein false-discovery rate.
+  - name: FoldChange.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.rna"'
+    datatype: Float
+    description: RNA log2 fold change for the same gene.
+  - name: pval.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.rna"'
+    datatype: Float
+    description: RNA p-value.
+  - name: logp.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.rna"'
+    datatype: Float
+    description: Negative log10 RNA p-value.
+  - name: signedlogp.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.rna"'
+    datatype: Float
+    description: RNA -log10 p-value signed by the direction of change.
+  - name: FDR.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.rna"'
+    datatype: Float
+    description: RNA false-discovery rate.
+  - name: comparison
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '''Serous vs Endometrioid'''
+    datatype: String
+    description: Comparison label.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx"}, "parse": {"sheet": "A-SE protein between Serous and", "header_row": 1, "na_values": ["NA", ""]}, "transforms": [{"op": "filter", "description": "Rows with a blank ID are removed."}, {"op": "constant", "description": "comparison is set to ''Serous vs Endometrioid''."}], "grain": ["ID"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx", "sheet": "README"}], "row_count": 10360, "key_evidence": "10360 non-null, unique IDs; the sheet also contains blank trailing/styled rows.", "note": "15 numeric IDs (for example 43525) are not present in the global proteomics matrix and are probably genes without symbols. The sheet dimension reports more rows than the populated range.", "confidence": 0.95}'
+- name: de_phospho_serous_vs_endo
+  source: SELECT *, 'Serous vs Endometrioid' AS comparison, regexp_extract(ID, '^(.*)-([A-Z])([0-9]+)$', 2) AS site_residue, CAST(regexp_extract(ID, '^(.*)-([A-Z])([0-9]+)$', 3) AS INTEGER) AS site_position FROM raw.de_phospho_serous WHERE ID IS NOT NULL
+  description: Site-level phos differential expression between Serous and Endometrioid.
+  primary_key:
+  - ID
+  fields:
+  - name: ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ID
+    datatype: String
+    description: Site identifier in GENE-RESIDUE+POSITION form.
+  - name: Gene
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Gene
+    datatype: String
+    description: Gene symbol of the site.
+  - name: FoldChange.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.phos"'
+    datatype: Float
+    description: Site-level phos log2 fold change.
+  - name: pval.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.phos"'
+    datatype: Float
+    description: Site-level phos p-value.
+  - name: logp.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.phos"'
+    datatype: Float
+    description: Negative log10 phos p-value.
+  - name: signedlogp.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.phos"'
+    datatype: Float
+    description: Phos -log10 p-value signed by the direction of change.
+  - name: FDR.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.phos"'
+    datatype: Float
+    description: Phos false-discovery rate.
+  - name: FoldChange.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.rna"'
+    datatype: Float
+    description: RNA log2 fold change for the same gene.
+  - name: pval.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.rna"'
+    datatype: Float
+    description: RNA p-value.
+  - name: logp.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.rna"'
+    datatype: Float
+    description: Negative log10 RNA p-value.
+  - name: signedlogp.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.rna"'
+    datatype: Float
+    description: RNA -log10 p-value signed by the direction of change.
+  - name: FDR.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.rna"'
+    datatype: Float
+    description: RNA false-discovery rate.
+  - name: comparison
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '''Serous vs Endometrioid'''
+    datatype: String
+    description: Comparison label.
+  - name: site_residue
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: site_residue
+    datatype: String
+    description: Residue letter parsed from the site identifier.
+  - name: site_position
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: site_position
+    datatype: Integer
+    description: Residue position parsed from the site identifier.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx"}, "parse": {"sheet": "B-SE phospho site between Serou", "header_row": 1, "na_values": ["NA", ""]}, "transforms": [{"op": "filter", "description": "Rows with a blank ID are removed."}, {"op": "constant", "description": "comparison is set to ''Serous vs Endometrioid''."}, {"op": "split_column", "description": "Residue and position are parsed from the site identifier."}], "grain": ["ID"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx", "sheet": "README"}], "row_count": 39284, "key_evidence": "39284 non-null, unique site IDs.", "note": "This sheet has blank styled rows beyond the populated range; they are filtered by ID IS NOT NULL.", "confidence": 0.95}'
+- name: de_acetyl_serous_vs_endo
+  source: SELECT *, 'Serous vs Endometrioid' AS comparison, regexp_extract(ID, '^(.*)-([A-Z])([0-9]+)$', 2) AS site_residue, CAST(regexp_extract(ID, '^(.*)-([A-Z])([0-9]+)$', 3) AS INTEGER) AS site_position FROM raw.de_acetyl_serous WHERE ID IS NOT NULL
+  description: Site-level acetyl differential expression between Serous and Endometrioid.
+  primary_key:
+  - ID
+  fields:
+  - name: ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ID
+    datatype: String
+    description: Site identifier in GENE-RESIDUE+POSITION form.
+  - name: Gene
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Gene
+    datatype: String
+    description: Gene symbol of the site.
+  - name: FoldChange.acetyl
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.acetyl"'
+    datatype: Float
+    description: Site-level acetyl log2 fold change.
+  - name: pval.acetyl
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.acetyl"'
+    datatype: Float
+    description: Site-level acetyl p-value.
+  - name: logp.acetyl
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.acetyl"'
+    datatype: Float
+    description: Negative log10 acetyl p-value.
+  - name: signedlogp.acetyl
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.acetyl"'
+    datatype: Float
+    description: Acetyl -log10 p-value signed by the direction of change.
+  - name: FDR.acetyl
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.acetyl"'
+    datatype: Float
+    description: Acetyl false-discovery rate.
+  - name: FoldChange.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.rna"'
+    datatype: Float
+    description: RNA log2 fold change for the same gene.
+  - name: pval.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.rna"'
+    datatype: Float
+    description: RNA p-value.
+  - name: logp.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.rna"'
+    datatype: Float
+    description: Negative log10 RNA p-value.
+  - name: signedlogp.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.rna"'
+    datatype: Float
+    description: RNA -log10 p-value signed by the direction of change.
+  - name: FDR.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.rna"'
+    datatype: Float
+    description: RNA false-discovery rate.
+  - name: comparison
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '''Serous vs Endometrioid'''
+    datatype: String
+    description: Comparison label.
+  - name: site_residue
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: site_residue
+    datatype: String
+    description: Residue letter parsed from the site identifier.
+  - name: site_position
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: site_position
+    datatype: Integer
+    description: Residue position parsed from the site identifier.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx"}, "parse": {"sheet": "C-SE scetyl site between Serous", "header_row": 1, "na_values": ["NA", ""]}, "transforms": [{"op": "filter", "description": "Rows with a blank ID are removed."}, {"op": "constant", "description": "comparison is set to ''Serous vs Endometrioid''."}, {"op": "split_column", "description": "Residue and position are parsed from the site identifier."}], "grain": ["ID"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx", "sheet": "README"}], "row_count": 4604, "key_evidence": "4604 non-null, unique site IDs.", "note": "This sheet has blank styled rows beyond the populated range; they are filtered by ID IS NOT NULL.", "confidence": 0.95}'
+- name: de_protein_msi_vs_mss
+  source: SELECT *, 'MSI-H vs MSS' AS comparison FROM raw.de_protein_msi WHERE ID IS NOT NULL
+  description: Protein-level differential expression between MSI-H and MSS.
+  primary_key:
+  - ID
+  fields:
+  - name: ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ID
+    datatype: String
+    description: Gene symbol of the protein.
+  - name: FoldChange.protein
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.protein"'
+    datatype: Float
+    description: Protein log2 fold change.
+  - name: pval.protein
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.protein"'
+    datatype: Float
+    description: Protein p-value.
+  - name: logp.protein
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.protein"'
+    datatype: Float
+    description: Negative log10 protein p-value.
+  - name: signedlogp.protein
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.protein"'
+    datatype: Float
+    description: Protein -log10 p-value signed by the direction of change.
+  - name: FDR.protein
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.protein"'
+    datatype: Float
+    description: Protein false-discovery rate.
+  - name: FoldChange.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.rna"'
+    datatype: Float
+    description: RNA log2 fold change for the same gene.
+  - name: pval.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.rna"'
+    datatype: Float
+    description: RNA p-value.
+  - name: logp.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.rna"'
+    datatype: Float
+    description: Negative log10 RNA p-value.
+  - name: signedlogp.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.rna"'
+    datatype: Float
+    description: RNA -log10 p-value signed by the direction of change.
+  - name: FDR.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.rna"'
+    datatype: Float
+    description: RNA false-discovery rate.
+  - name: comparison
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '''MSI-H vs MSS'''
+    datatype: String
+    description: Comparison label.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx"}, "parse": {"sheet": "D-SE protein between MSI-H and ", "header_row": 1, "na_values": ["NA", ""]}, "transforms": [{"op": "filter", "description": "Rows with a blank ID are removed."}, {"op": "constant", "description": "comparison is set to ''MSI-H vs MSS''."}], "grain": ["ID"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx", "sheet": "README"}], "row_count": 10707, "key_evidence": "10707 non-null, unique IDs; the sheet also contains blank trailing/styled rows.", "note": "15 numeric IDs (for example 43525) are not present in the global proteomics matrix and are probably genes without symbols. The sheet dimension reports more rows than the populated range.", "confidence": 0.95}'
+- name: de_phospho_msi_vs_mss
+  source: SELECT *, 'MSI-H vs MSS' AS comparison, regexp_extract(ID, '^(.*)-([A-Z])([0-9]+)$', 2) AS site_residue, CAST(regexp_extract(ID, '^(.*)-([A-Z])([0-9]+)$', 3) AS INTEGER) AS site_position FROM raw.de_phospho_msi WHERE ID IS NOT NULL
+  description: Site-level phos differential expression between MSI-H and MSS.
+  primary_key:
+  - ID
+  fields:
+  - name: ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ID
+    datatype: String
+    description: Site identifier in GENE-RESIDUE+POSITION form.
+  - name: Gene
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Gene
+    datatype: String
+    description: Gene symbol of the site.
+  - name: FoldChange.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.phos"'
+    datatype: Float
+    description: Site-level phos log2 fold change.
+  - name: pval.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.phos"'
+    datatype: Float
+    description: Site-level phos p-value.
+  - name: logp.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.phos"'
+    datatype: Float
+    description: Negative log10 phos p-value.
+  - name: logfdr.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logfdr.phos"'
+    datatype: Float
+    description: Negative log10 phos FDR.
+  - name: signedlogp.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.phos"'
+    datatype: Float
+    description: Phos -log10 p-value signed by the direction of change.
+  - name: FDR.phos
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.phos"'
+    datatype: Float
+    description: Phos false-discovery rate.
+  - name: FoldChange.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.rna"'
+    datatype: Float
+    description: RNA log2 fold change for the same gene.
+  - name: pval.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.rna"'
+    datatype: Float
+    description: RNA p-value.
+  - name: logp.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.rna"'
+    datatype: Float
+    description: Negative log10 RNA p-value.
+  - name: signedlogp.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.rna"'
+    datatype: Float
+    description: RNA -log10 p-value signed by the direction of change.
+  - name: FDR.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.rna"'
+    datatype: Float
+    description: RNA false-discovery rate.
+  - name: comparison
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '''MSI-H vs MSS'''
+    datatype: String
+    description: Comparison label.
+  - name: site_residue
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: site_residue
+    datatype: String
+    description: Residue letter parsed from the site identifier.
+  - name: site_position
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: site_position
+    datatype: Integer
+    description: Residue position parsed from the site identifier.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx"}, "parse": {"sheet": "E-SE phospho site between MSI-H", "header_row": 1, "na_values": ["NA", ""]}, "transforms": [{"op": "filter", "description": "Rows with a blank ID are removed."}, {"op": "constant", "description": "comparison is set to ''MSI-H vs MSS''."}, {"op": "split_column", "description": "Residue and position are parsed from the site identifier."}], "grain": ["ID"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx", "sheet": "README"}], "row_count": 48885, "key_evidence": "48885 non-null, unique site IDs.", "note": "This sheet has blank styled rows beyond the populated range; they are filtered by ID IS NOT NULL.", "confidence": 0.95}'
+- name: de_acetyl_msi_vs_mss
+  source: SELECT *, 'MSI-H vs MSS' AS comparison, regexp_extract(ID, '^(.*)-([A-Z])([0-9]+)$', 2) AS site_residue, CAST(regexp_extract(ID, '^(.*)-([A-Z])([0-9]+)$', 3) AS INTEGER) AS site_position FROM raw.de_acetyl_msi WHERE ID IS NOT NULL
+  description: Site-level acetyl differential expression between MSI-H and MSS.
+  primary_key:
+  - ID
+  fields:
+  - name: ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ID
+    datatype: String
+    description: Site identifier in GENE-RESIDUE+POSITION form.
+  - name: Gene
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Gene
+    datatype: String
+    description: Gene symbol of the site.
+  - name: FoldChange.acetyl
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.acetyl"'
+    datatype: Float
+    description: Site-level acetyl log2 fold change.
+  - name: pval.acetyl
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.acetyl"'
+    datatype: Float
+    description: Site-level acetyl p-value.
+  - name: logp.acetyl
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.acetyl"'
+    datatype: Float
+    description: Negative log10 acetyl p-value.
+  - name: signedlogp.ac
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.ac"'
+    datatype: Float
+    description: Acetyl -log10 p-value signed by the direction of change.
+  - name: FDR.acetyl
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.acetyl"'
+    datatype: Float
+    description: Acetyl false-discovery rate.
+  - name: FoldChange.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FoldChange.rna"'
+    datatype: Float
+    description: RNA log2 fold change for the same gene.
+  - name: pval.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"pval.rna"'
+    datatype: Float
+    description: RNA p-value.
+  - name: logp.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"logp.rna"'
+    datatype: Float
+    description: Negative log10 RNA p-value.
+  - name: signedlogp.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"signedlogp.rna"'
+    datatype: Float
+    description: RNA -log10 p-value signed by the direction of change.
+  - name: FDR.rna
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"FDR.rna"'
+    datatype: Float
+    description: RNA false-discovery rate.
+  - name: comparison
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '''MSI-H vs MSS'''
+    datatype: String
+    description: Comparison label.
+  - name: site_residue
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: site_residue
+    datatype: String
+    description: Residue letter parsed from the site identifier.
+  - name: site_position
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: site_position
+    datatype: Integer
+    description: Residue position parsed from the site identifier.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx"}, "parse": {"sheet": "F-SE scetyl site between MSI-H ", "header_row": 1, "na_values": ["NA", ""]}, "transforms": [{"op": "filter", "description": "Rows with a blank ID are removed."}, {"op": "constant", "description": "comparison is set to ''MSI-H vs MSS''."}, {"op": "split_column", "description": "Residue and position are parsed from the site identifier."}], "grain": ["ID"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx", "sheet": "README"}], "row_count": 7018, "key_evidence": "7018 non-null, unique site IDs.", "note": "This sheet has blank styled rows beyond the populated range; they are filtered by ID IS NOT NULL.", "confidence": 0.95}'
+- name: fda_drug_gene_interactions
+  source: SELECT DISTINCT * FROM raw.fda_drug_gene_interactions WHERE drug_claim_name IS NOT NULL AND drug_claim_name NOT IN ('False', '')
+  description: Drug-gene interaction claims for genes highlighted by the UCEC proteogenomic analysis.
+  primary_key:
+  - gene_name
+  - drug_claim_name
+  - interaction_claim_source
+  fields:
+  - name: gene_name
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: gene_name
+    datatype: String
+    description: Gene symbol of the interaction target.
+  - name: gene_claim_name
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: gene_claim_name
+    datatype: String
+    description: Gene name as written by the interaction source.
+  - name: entrez_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: entrez_id
+    datatype: String
+    description: NCBI Entrez gene identifier.
+  - name: interaction_claim_source
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: interaction_claim_source
+    datatype: String
+    description: Source database or trial that made the interaction claim.
+  - name: interaction_types
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: interaction_types
+    datatype: String
+    description: Interaction type (inhibitor, agonist, antagonist and so on).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Literal ''False'' means the source did not state a type."}'
+  - name: drug_claim_name
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: drug_claim_name
+    datatype: String
+    description: Drug name as written by the interaction source.
+  - name: drug_claim_primary_name
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: drug_claim_primary_name
+    datatype: String
+    description: Primary drug claim name.
+  - name: drug_name
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: drug_name
+    datatype: String
+    description: Normalised drug name.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Literal ''False'' (99 rows before filtering) means no normalised drug name."}'
+  - name: drug_chembl_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: drug_chembl_id
+    datatype: String
+    description: ChEMBL identifier of the drug.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Literal ''False'' means no ChEMBL identifier."}'
+  - name: PMIDs
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PMIDs
+    datatype: String
+    description: PubMed identifiers supporting the claim.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Literal ''False'' means no PMID; some PMID strings are concatenated without separators."}'
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx"}, "parse": {"sheet": "G-FDA approved drugs", "header_row": 1, "na_values": ["False", ""]}, "transforms": [{"op": "deduplicate", "description": "9 exact duplicate rows removed."}, {"op": "filter", "description": "Rows without a drug claim name (literal False or empty) removed; 354 rows remain."}], "grain": ["gene_name", "drug_claim_name", "interaction_claim_source"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc6.xlsx", "sheet": "README"}], "row_count": 354, "key_evidence": "After removing 9 exact duplicates and 12 rows with missing drug claim names, (gene_name, drug_claim_name, interaction_claim_source) is unique (354/354).", "note": "The ''False'' literal is used throughout this sheet for missing values and is treated as null. PMIDs are sometimes long concatenated digit strings, so they are kept as text.", "confidence": 0.9}'
+- name: predicted_neoantigen
+  source: raw.predicted_neoantigen
+  description: Predicted neoantigen epitopes with mRNA, HLA-binding and protein-evidence annotations.
+  primary_key:
+  - sample
+  - Variant_ID
+  - mRNA
+  - Neoepitope
+  - Variant_Start
+  - HLA_type
+  fields:
+  - name: sample
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sample
+    datatype: String
+    description: Participant identifier (C3L-/C3N- prefix), not an S-prefixed sample identifier.
+  - name: Variant_ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Variant_ID
+    datatype: String
+    description: Internal variant identifier (VAR|number).
+  - name: Chr
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Chr
+    datatype: String
+    description: Chromosome name.
+  - name: Start
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Start
+    datatype: Integer
+    description: Genomic start position of the variant.
+  - name: End
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: End
+    datatype: Integer
+    description: Genomic end position of the variant.
+  - name: Ref
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Ref
+    datatype: String
+    description: Reference allele.
+  - name: Alt
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Alt
+    datatype: String
+    description: Alternate allele.
+  - name: Variant_Type
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Variant_Type
+    datatype: String
+    description: Variant class (for example nonsynonymous SNV or frameshift deletion).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"nonsynonymous SNV": "nonsynonymous single-nucleotide variant", "frameshift deletion": "frameshift deletion", "frameshift insertion": "frameshift insertion", "nonframeshift deletion": "non-frameshift deletion"}}'
+  - name: Variant_Function
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Variant_Function
+    datatype: String
+    description: Predicted functional consequence.
+  - name: Gene
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Gene
+    datatype: String
+    description: Gene containing the variant.
+  - name: mRNA
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: mRNA
+    datatype: String
+    description: mRNA transcript accession.
+  - name: Neoepitope
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Neoepitope
+    datatype: String
+    description: Predicted neoepitope peptide sequence.
+  - name: Variant_Start
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Variant_Start
+    datatype: Integer
+    description: Position of the variant within the neoepitope.
+  - name: Variant_End
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Variant_End
+    datatype: Integer
+    description: End position of the variant within the neoepitope.
+  - name: AA_before
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: AA_before
+    datatype: String
+    description: Amino acid before the variant in the reference protein.
+  - name: AA_after
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: AA_after
+    datatype: String
+    description: Amino acid after the variant in the mutant protein.
+  - name: HLA_type
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: HLA_type
+    datatype: String
+    description: HLA allele used for binding prediction.
+  - name: netMHCpan_binding_affinity_nM
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: netMHCpan_binding_affinity_nM
+    datatype: Float
+    description: Predicted HLA binding affinity.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"unit": {"fixed": "nM"}}'
+  - name: netMHCpan_precentail_rank
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: netMHCpan_precentail_rank
+    datatype: Float
+    description: Predicted percentile binding rank (lower is stronger).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Source column name is misspelled ''precentail''; preserved verbatim.", "confidence": 1.0}'
+  - name: rna_var_evidence
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: rna_var_evidence
+    datatype: Integer
+    description: RNA-level variant evidence flag (1 = evidence present).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"1": "evidence present"}, "confidence": 1.0}'
+  - name: gene_expression
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: gene_expression
+    datatype: Float
+    description: Gene expression value in RSEM units.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Range 1.41-1943.73 indicates linear RSEM expression, not log2.", "confidence": 0.8}'
+  - name: protein_var_evidence_pep
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: protein_var_evidence_pep
+    datatype: String
+    description: Peptide supporting protein-level variant evidence.
+  - name: protein_var_evidence
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: protein_var_evidence
+    datatype: Integer
+    description: Protein-level variant evidence flag (1 = evidence present).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"1": "evidence present"}, "confidence": 1.0}'
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc7.xlsx"}, "parse": {"sheet": "A-predicted neoantigen", "header_row": 1, "na_values": [""]}, "transforms": [], "grain": ["sample", "Variant_ID", "mRNA", "Neoepitope", "Variant_Start", "HLA_type"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc7.xlsx", "sheet": "README"}], "row_count": 608, "key_evidence": "608 rows; the six-column key has no duplicates. sample+Variant_ID+Neoepitope alone is not unique because the same epitope is predicted for different HLA alleles.", "note": "37 participants; all sample values match ucec_sample_meta.Proteomics_Participant_ID. The table is one row per predicted epitope per transcript per HLA allele, not one row per variant.", "confidence": 1.0}'
+- name: apm_profile
+  source: raw.apm_profile
+  description: Per-sample antigen-presentation/mutation-burden subtype and immune-cell scores.
+  primary_key:
+  - idx
+  fields:
+  - name: idx
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: idx
+    datatype: String
+    description: Sample identifier matching ucec_sample_meta.idx.
+  - name: Log2_variant_per_Mbp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Log2_variant_per_Mbp
+    datatype: Float
+    description: Log2 variant burden per megabase.
+  - name: mutation_classification
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: mutation_classification
+    datatype: String
+    description: Mutation-burden class (MB_H or MB_L).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"MB_H": "high mutation burden", "MB_L": "low mutation burden"}}'
+  - name: APP_Z_score
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: APP_Z_score
+    datatype: Float
+    description: Antigen-presentation z-score.
+  - name: APP_classification
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: APP_classification
+    datatype: String
+    description: Antigen-presentation class (APP_H or APP_L).
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"value_labels": {"APP_H": "high antigen presentation", "APP_L": "low antigen presentation"}}'
+  - name: Immune_cluster
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Immune_cluster
+    datatype: String
+    description: Combined mutation-burden and antigen-presentation cluster.
+  - name: Activated_B_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Activated_B_cell
+    datatype: Float
+    description: Immune-cell score for activated B cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Activated_CD4_T_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Activated_CD4_T_cell
+    datatype: Float
+    description: Immune-cell score for activated CD4 T cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Activated_CD8_T_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Activated_CD8_T_cell
+    datatype: Float
+    description: Immune-cell score for activated CD8 T cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Central_memory_CD4_T_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Central_memory_CD4_T_cell
+    datatype: Float
+    description: Immune-cell score for central-memory CD4 T cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Central_memory_CD8_T_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Central_memory_CD8_T_cell
+    datatype: Float
+    description: Immune-cell score for central-memory CD8 T cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Effector_memeory_CD4_T_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Effector_memeory_CD4_T_cell
+    datatype: Float
+    description: Immune-cell score for effector-memory CD4 T cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Effector_memeory_CD8_T_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Effector_memeory_CD8_T_cell
+    datatype: Float
+    description: Immune-cell score for effector-memory CD8 T cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Gamma_delta_T_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Gamma_delta_T_cell
+    datatype: Float
+    description: Immune-cell score for gamma-delta T cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Immature__B_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Immature__B_cell
+    datatype: Float
+    description: Immune-cell score for immature B cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Memory_B_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Memory_B_cell
+    datatype: Float
+    description: Immune-cell score for memory B cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Regulatory_T_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Regulatory_T_cell
+    datatype: Float
+    description: Immune-cell score for regulatory T cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: T_follicular_helper_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: T_follicular_helper_cell
+    datatype: Float
+    description: Immune-cell score for T follicular helper cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Type_1_T_helper_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Type_1_T_helper_cell
+    datatype: Float
+    description: Immune-cell score for type-1 T helper cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Type_17_T_helper_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Type_17_T_helper_cell
+    datatype: Float
+    description: Immune-cell score for type-17 T helper cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Type_2_T_helper_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Type_2_T_helper_cell
+    datatype: Float
+    description: Immune-cell score for type-2 T helper cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Activated_dendritic_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Activated_dendritic_cell
+    datatype: Float
+    description: Immune-cell score for activated dendritic cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: CD56bright_natural_killer_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CD56bright_natural_killer_cell
+    datatype: Float
+    description: Immune-cell score for CD56-bright natural-killer cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: CD56dim_natural_killer_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CD56dim_natural_killer_cell
+    datatype: Float
+    description: Immune-cell score for CD56-dim natural-killer cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Eosinophil
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Eosinophil
+    datatype: Float
+    description: Immune-cell score for eosinophils.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Immature_dendritic_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Immature_dendritic_cell
+    datatype: Float
+    description: Immune-cell score for immature dendritic cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Macrophage
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Macrophage
+    datatype: Float
+    description: Immune-cell score for macrophages.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Mast_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Mast_cell
+    datatype: Float
+    description: Immune-cell score for mast cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: MDSC
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MDSC
+    datatype: Float
+    description: Immune-cell score for myeloid-derived suppressor cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Monocyte
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Monocyte
+    datatype: Float
+    description: Immune-cell score for monocytes.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Natural_killer_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Natural_killer_cell
+    datatype: Float
+    description: Immune-cell score for natural-killer cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Natural_killer_T_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Natural_killer_T_cell
+    datatype: Float
+    description: Immune-cell score for natural-killer T cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Neutrophil
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Neutrophil
+    datatype: Float
+    description: Immune-cell score for neutrophils.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  - name: Plasmacytoid_dendritic_cell
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Plasmacytoid_dendritic_cell
+    datatype: Float
+    description: Immune-cell score for plasmacytoid dendritic cells.
+    custom_extensions:
+    - vendor_name: EOB
+      data: '{"note": "Scores are z-like values centered near zero, not fractions.", "confidence": 0.9}'
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "xlsx", "raw": {"path": "lake/1-s2.0-S0092867420301070-mmc7.xlsx"}, "parse": {"sheet": "B-APM subtypes", "header_row": 1, "na_values": [""]}, "transforms": [], "grain": ["idx"], "doc_refs": [{"path": "lake/1-s2.0-S0092867420301070-mmc7.xlsx", "sheet": "README"}], "row_count": 95, "key_evidence": "idx is unique (95/95) and all values are in ucec_sample_meta.idx (tumour samples).", "note": "Immune_cluster is the concatenation of the MB and APP classes (four observed combinations). The 28 immune-cell columns are scores, not cell fractions.", "confidence": 1.0}'
+- name: hyperactivated_protein
+  source: raw.hyperactivated_protein
+  description: The hyperactivated protein recorded for each sample.
+  primary_key:
+  - sample_id
+  fields:
+  - name: sample_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sample_id
+    datatype: String
+    description: Sample identifier matching ucec_sample_meta.idx.
+  - name: protein
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: protein
+    datatype: String
+    description: Gene symbol of the hyperactivated protein.
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"source_kind": "csv", "raw": {"path": "lake/hyperactivated.csv"}, "parse": {"delimiter": ",", "header_row": 1, "na_values": [""]}, "transforms": [], "grain": ["sample_id"], "doc_refs": [], "row_count": 153, "key_evidence": "153 rows and 153 unique sample_id values; all sample ids match ucec_sample_meta.idx. protein is not unique (CDK12 appears 3 times, SMARCA4 and STAT5B twice).", "note": "Exactly one hyperactivated protein per sample; the file is a sample-level annotation, not a long measurement table. All 153 proteins are present in the global proteomics dimension.", "confidence": 1.0}'
+relationships:
+- name: ucec_sample_meta_to_participants
+  from: ucec_sample_meta
+  to: participants
+  from_columns:
+  - Proteomics_Participant_ID
+  to_columns:
+  - participant_id
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "153/153", "note": "Every sample row carries a participant id; participants are many-to-one from samples.", "confidence": 0.95}'
+- name: mutation_adjacent_to_participants
+  from: mutation_adjacent
+  to: participants
+  from_columns:
+  - Sample
+  to_columns:
+  - participant_id
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "17/17 rows, 5/5 participants", "note": "The Sample column holds participant ids (C3L-/C3N-), not S-prefixed sample ids.", "confidence": 0.95}'
+- name: predicted_neoantigen_to_participants
+  from: predicted_neoantigen
+  to: participants
+  from_columns:
+  - sample
+  to_columns:
+  - participant_id
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "608/608 rows, 37/37 participants", "note": "The sample column holds participant ids; the neoantigen table is participant-level and cannot be joined to a single biospecimen.", "confidence": 0.95}'
+- name: global_proteomics_to_ucec_sample_meta
+  from: global_proteomics
+  to: ucec_sample_meta
+  from_columns:
+  - sample_id
+  to_columns:
+  - idx
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "153/153 distinct sample ids", "note": "The 153 matrix column headers are exactly the 153 idx values of the metadata table.", "confidence": 0.95}'
+- name: global_proteomics_to_proteins
+  from: global_proteomics
+  to: proteins
+  from_columns:
+  - gene_symbol
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "10,999/10,999", "note": "The proteins dimension is derived from this matrix; the join is total.", "confidence": 0.95}'
+- name: phospho_proteomics_to_ucec_sample_meta
+  from: phospho_proteomics
+  to: ucec_sample_meta
+  from_columns:
+  - sample_id
+  to_columns:
+  - idx
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "153/153 distinct sample ids", "note": "The 153 matrix column headers are exactly the 153 idx values of the metadata table.", "confidence": 0.95}'
+- name: phospho_proteomics_to_phospho_sites
+  from: phospho_proteomics
+  to: phospho_sites
+  from_columns:
+  - site_id
+  to_columns:
+  - site_id
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "73,212/73,212", "note": "The site dimension is derived from this matrix; the join is total.", "confidence": 0.95}'
+- name: msi_assessment_to_ucec_sample_meta
+  from: msi_assessment
+  to: ucec_sample_meta
+  from_columns:
+  - idx
+  to_columns:
+  - idx
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "103/103", "note": "MSI is measured on a tumour subset; the other 50 samples have no MSI row.", "confidence": 0.95}'
+- name: apm_profile_to_ucec_sample_meta
+  from: apm_profile
+  to: ucec_sample_meta
+  from_columns:
+  - idx
+  to_columns:
+  - idx
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "95/95", "note": "APM profiles cover 95 tumour samples; 9 tumour samples are absent.", "confidence": 0.95}'
+- name: hyperactivated_protein_to_ucec_sample_meta
+  from: hyperactivated_protein
+  to: ucec_sample_meta
+  from_columns:
+  - sample_id
+  to_columns:
+  - idx
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "153/153", "note": "One hyperactivated protein annotation per sample.", "confidence": 0.95}'
+- name: hyperactivated_protein_to_proteins
+  from: hyperactivated_protein
+  to: proteins
+  from_columns:
+  - protein
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "153/153 rows, 149/149 distinct proteins", "note": "Every recorded hyperactivated protein is quantified in the global proteome.", "confidence": 0.95}'
+- name: variant_peptide_samples_to_variant_peptides
+  from: variant_peptide_samples
+  to: variant_peptides
+  from_columns:
+  - peptide
+  to_columns:
+  - Peptide
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "208/208", "note": "Bridge rows always reference a peptide in the variant peptide table.", "confidence": 0.95}'
+- name: variant_peptide_samples_to_ucec_sample_meta
+  from: variant_peptide_samples
+  to: ucec_sample_meta
+  from_columns:
+  - sample_id
+  to_columns:
+  - idx
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "208/208", "note": "All 51 distinct sample tokens in Samples_With_Peptide match metadata sample ids.", "confidence": 0.95}'
+- name: novel_splice_junction_samples_to_junctions
+  from: novel_splice_junction_samples
+  to: novel_splice_junctions
+  from_columns:
+  - peptide
+  to_columns:
+  - Peptide
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "64/64", "note": "Bridge rows always reference a peptide in the novel-junction table.", "confidence": 0.95}'
+- name: novel_splice_junction_samples_to_ucec_sample_meta
+  from: novel_splice_junction_samples
+  to: ucec_sample_meta
+  from_columns:
+  - sample_id
+  to_columns:
+  - idx
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "64/64", "note": "All 38 distinct sample tokens match metadata sample ids.", "confidence": 0.95}'
+- name: alternate_splice_junction_samples_to_junctions
+  from: alternate_splice_junction_samples
+  to: alternate_splice_junctions
+  from_columns:
+  - peptide
+  to_columns:
+  - Peptide
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "36/36", "note": "Bridge rows always reference a peptide in the alternate-junction table.", "confidence": 0.95}'
+- name: alternate_splice_junction_samples_to_ucec_sample_meta
+  from: alternate_splice_junction_samples
+  to: ucec_sample_meta
+  from_columns:
+  - sample_id
+  to_columns:
+  - idx
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "36/36", "note": "All 24 distinct sample tokens match metadata sample ids.", "confidence": 0.95}'
+- name: circrna_rbp_correlation_to_proteins
+  from: circrna_rbp_correlation
+  to: proteins
+  from_columns:
+  - rbp_gene_symbol
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "311/311 RBP symbols", "note": "Every RBP column name is present in the global proteomics gene dimension.", "confidence": 0.95}'
+- name: scna_hotspot_genes_to_proteins
+  from: scna_hotspot_genes
+  to: proteins
+  from_columns:
+  - geneSymbol
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "259/260", "note": "One hotspot gene is not in the quantified proteome (likely a non-coding or unquantified gene).", "confidence": 0.95}'
+- name: de_protein_serous_to_proteins
+  from: de_protein_serous_vs_endo
+  to: proteins
+  from_columns:
+  - ID
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "10,345/10,360", "note": "15 numeric IDs in the differential table are not gene symbols in the proteome.", "confidence": 0.95}'
+- name: de_protein_msi_to_proteins
+  from: de_protein_msi_vs_mss
+  to: proteins
+  from_columns:
+  - ID
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "10,692/10,707", "note": "15 numeric IDs in the differential table are not gene symbols in the proteome.", "confidence": 0.95}'
+- name: de_phospho_serous_to_phospho_sites
+  from: de_phospho_serous_vs_endo
+  to: phospho_sites
+  from_columns:
+  - ID
+  to_columns:
+  - site_id
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "39,284/39,284", "note": "Every differential phosphosite ID is present in the site dimension.", "confidence": 0.95}'
+- name: de_phospho_serous_to_proteins
+  from: de_phospho_serous_vs_endo
+  to: proteins
+  from_columns:
+  - Gene
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "5,647/6,386 distinct genes", "note": "About 12% of phosphosite genes are not quantified in the global proteome.", "confidence": 0.95}'
+- name: de_phospho_serous_to_de_protein_serous
+  from: de_phospho_serous_vs_endo
+  to: de_protein_serous_vs_endo
+  from_columns:
+  - Gene
+  to_columns:
+  - ID
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "5,557/6,386 distinct genes", "note": "Gene symbols connect each phosphosite result to the protein-level result for the same comparison.", "confidence": 0.95}'
+- name: de_phospho_msi_to_phospho_sites
+  from: de_phospho_msi_vs_mss
+  to: phospho_sites
+  from_columns:
+  - ID
+  to_columns:
+  - site_id
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "48,885/48,885", "note": "Every differential phosphosite ID is present in the site dimension.", "confidence": 0.95}'
+- name: de_phospho_msi_to_proteins
+  from: de_phospho_msi_vs_mss
+  to: proteins
+  from_columns:
+  - Gene
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "6,088/7,027 distinct genes", "note": "About 13% of phosphosite genes are not quantified in the global proteome.", "confidence": 0.95}'
+- name: de_phospho_msi_to_de_protein_msi
+  from: de_phospho_msi_vs_mss
+  to: de_protein_msi_vs_mss
+  from_columns:
+  - Gene
+  to_columns:
+  - ID
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "6,050/7,027 distinct genes", "note": "Gene symbols connect each phosphosite result to the protein-level result for the same comparison.", "confidence": 0.95}'
+- name: de_acetyl_serous_to_proteins
+  from: de_acetyl_serous_vs_endo
+  to: proteins
+  from_columns:
+  - Gene
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "1,699/1,735 distinct genes", "note": "A small number of acetylated genes are not quantified in the global proteome.", "confidence": 0.95}'
+- name: de_acetyl_serous_to_de_protein_serous
+  from: de_acetyl_serous_vs_endo
+  to: de_protein_serous_vs_endo
+  from_columns:
+  - Gene
+  to_columns:
+  - ID
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "1,693/1,735 distinct genes", "note": "Gene symbols connect each acetylsite result to the protein-level result for the same comparison.", "confidence": 0.95}'
+- name: de_acetyl_msi_to_proteins
+  from: de_acetyl_msi_vs_mss
+  to: proteins
+  from_columns:
+  - Gene
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "2,327/2,382 distinct genes", "note": "A small number of acetylated genes are not quantified in the global proteome.", "confidence": 0.95}'
+- name: de_acetyl_msi_to_de_protein_msi
+  from: de_acetyl_msi_vs_mss
+  to: de_protein_msi_vs_mss
+  from_columns:
+  - Gene
+  to_columns:
+  - ID
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "2,324/2,382 distinct genes", "note": "Gene symbols connect each acetylsite result to the protein-level result for the same comparison.", "confidence": 0.95}'
+- name: ss_phospho_to_phospho_sites
+  from: ss_phospho
+  to: phospho_sites
+  from_columns:
+  - Feature
+  to_columns:
+  - site_id
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "630/630 rows, 600/600 distinct features", "note": "The 30 repeated features occur once in each CNV comparison and are distinguished by Comparison.", "confidence": 0.95}'
+- name: ss_phospho_to_proteins
+  from: ss_phospho
+  to: proteins
+  from_columns:
+  - Gene
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "443/443 distinct genes", "note": "All genes in this pairwise comparison are present in the global proteome.", "confidence": 0.95}'
+- name: variant_peptides_to_proteins
+  from: variant_peptides
+  to: proteins
+  from_columns:
+  - Gene
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "206/206 rows, 175/175 distinct genes", "note": "Every variant peptide gene is quantified in the global proteome.", "confidence": 0.95}'
+- name: alternate_splice_junctions_to_proteins
+  from: alternate_splice_junctions
+  to: proteins
+  from_columns:
+  - Gene
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "23/24 distinct genes", "note": "One alternate-junction gene is absent from the quantified proteome.", "confidence": 0.95}'
+- name: predicted_neoantigen_to_proteins
+  from: predicted_neoantigen
+  to: proteins
+  from_columns:
+  - Gene
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "564/608 rows, 119/122 distinct genes", "note": "Three neoantigen genes are not quantified in the global proteome.", "confidence": 0.95}'
+- name: fda_drug_gene_interactions_to_proteins
+  from: fda_drug_gene_interactions
+  to: proteins
+  from_columns:
+  - gene_name
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "37/39 distinct genes", "note": "ETV5 and F2RL1 are interaction targets but are absent from the quantified proteome.", "confidence": 0.95}'
+- name: phospho_sites_to_proteins
+  from: phospho_sites
+  to: proteins
+  from_columns:
+  - gene_symbol
+  to_columns:
+  - gene_symbol
+  custom_extensions:
+  - vendor_name: EOB
+    data: '{"cardinality": "many_to_one", "join_type": "equi", "coverage": "6,956/8,466 distinct genes (82.2%)", "note": "Many phosphosite genes are not quantified in the global proteome; the join is many-to-one on the gene where it matches.", "confidence": 0.95}'
+metrics:
+- name: mean_protein_abundance
+  expression:
+    dialects:
+    - dialect: ANSI_SQL
+      expression: AVG(global_proteomics.log2_ratio)
+  datatype: Float
+  description: Mean median-polished log2 protein abundance across quantified gene-sample pairs.
+- name: quantified_proteins
+  expression:
+    dialects:
+    - dialect: ANSI_SQL
+      expression: COUNT(DISTINCT global_proteomics.gene_symbol)
+  datatype: Integer
+  description: Number of distinct proteins quantified in the global proteomics matrix.
+- name: msi_high_samples
+  expression:
+    dialects:
+    - dialect: ANSI_SQL
+      expression: SUM(CASE WHEN msi_assessment.MSMuTect_classification = 'MSI-H' THEN 1 ELSE 0 END)
+  datatype: Integer
+  description: Number of samples called MSI-H by MSMuTect.
+- name: neoantigen_count
+  expression:
+    dialects:
+    - dialect: ANSI_SQL
+      expression: COUNT(predicted_neoantigen.Neoepitope)
+  datatype: Integer
+  description: Number of predicted neoantigen epitope rows.
+ai_context:
+  instructions: Use ucec_sample_meta.idx as the sample key (S001-S153). Restrict to Proteomics_Tumor_Normal = 'Tumor' for tumour analyses. Treat literal NA, blank, 'None' and 'False' as missing according to each dataset's parse block.
+  synonyms:
+  - CPTAC3 UCEC
+  - uterine corpus endometrial carcinoma
+  - endometrial carcinoma proteogenomics
+  examples:
+  - Compare protein abundance between MSI-H and MSS tumours.
+  - List phosphosites whose gene is amplified in a SCNA hotspot.
+  - Count predicted neoantigens per participant and HLA allele.

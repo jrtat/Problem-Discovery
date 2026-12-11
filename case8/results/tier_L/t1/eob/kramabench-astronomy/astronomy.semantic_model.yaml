@@ -1,0 +1,3249 @@
+version: 0.2.0.dev0
+name: astronomy
+description: 'Space-weather and thermosphere data lake: solar activity, near-Earth solar wind and geomagnetic indices, geomagnetic forecasts, satellite orbit elements and precise ephemerides, accelerometer and density observations of the Swarm satellites, and the STORM-AI warmup windows.'
+ai_context:
+  instructions: 'Times are UTC throughout. OMNI2 stores Kp multiplied by 10 and is divided by 10 in omni2_hourly.Kp and storm_warmup_omni2.Kp_index, while geomag_kp_forecast.kp_predicted is already on the 0-9 scale with decimal thirds. OMNI2 ''fill'' values are format-specific sentinels (999.9, 9999, 99999.99, 999999.99, 9.999, 99, 999) and are listed per dataset in the EOB parse.na_values. The STORM-AI OMNI2, density and GOES tables each contain 715 (or 2) overlapping windows: always join them on case_id in addition to time.'
+  synonyms:
+  - space weather
+  - solar wind
+  - geomagnetic storm
+  - thermosphere density
+  - satellite drag
+  - orbit determination
+  - sunspot number
+  examples:
+  - What was the Kp index during the 11 May 2024 storm?
+  - How does Swarm-B neutral density vary with the solar-wind dynamic pressure?
+  - Which satellite do the SP3 and accelerometer files belong to?
+  - What Ap index did NOAA forecast on 9 March 2025 for 10 March 2025?
+datasets:
+- name: silso_yearly_sunspot
+  source: SELECT * FROM read_csv('lake/SILSO/SN_y_tot_V2.0.csv', delim=';', header=false, columns={'year':'DOUBLE','ssn':'DOUBLE','ssn_std':'DOUBLE','n_obs':'INTEGER','definitive':'INTEGER'})
+  primary_key:
+  - year
+  description: Yearly mean total sunspot number (SILSO/SIDC version 2.0), one row per year from 1700 to 2024.
+  fields:
+  - name: year
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: year
+    datatype: Float
+    dimension:
+      is_time: true
+    description: Fractional year of the yearly mean; the .5 fraction marks the middle of the calendar year (1700.5 = 1700).
+  - name: ssn
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ssn
+    datatype: Float
+    description: Yearly mean total sunspot number (dimensionless, version 2 scaling).
+  - name: ssn_std
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ssn_std
+    datatype: Float
+    description: Standard deviation of the monthly values that enter the yearly mean.
+  - name: n_obs
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: n_obs
+    datatype: Integer
+    description: Number of monthly observations that enter the yearly mean.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "count"}}
+  - name: definitive
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: definitive
+    datatype: Integer
+    description: 'Data status: 1 = definitive, 0 = provisional.'
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"value_labels": {"1": "definitive", "0": "provisional"}}
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "csv", "raw": {"path": "lake/SILSO/SN_y_tot_V2.0.csv"}, "parse": {"delimiter": ";", "header": false, "skiprows": 0, "column_names": ["year", "ssn", "ssn_std", "n_obs", "definitive"], "na_values": {"-1": "missing standard deviation / observation count (1700.5-1817.5)"}}, "transforms": [], "grain": ["year"], "note": "325 rows, 1700.5-2024.5, no duplicate years. ssn_std and n_obs are -1 for all 118 years before 1818.5; only 2024.5 is provisional."}
+- name: omni2_hourly
+  source: 'SELECT *, MAKE_TIMESTAMP(Year, 1, 1) + (DOY - 1) * INTERVAL 1 DAY + Hour * INTERVAL 1 HOUR AS timestamp FROM read_csv(''lake/omni2_low_res/omni2_*.dat'', delim='' '', header=false, columns={"Year": "INTEGER", "DOY": "INTEGER", "Hour": "INTEGER", "Bartels_rotation_number": "INTEGER", "ID_for_IMF_spacecraft": "INTEGER", "ID_for_SW_Plasma_spacecraft": "INTEGER", "num_points_IMF_averages": "INTEGER", "num_points_Plasma_averages": "INTEGER", "Scalar_B_nT": "DOUBLE", "Vector_B_Magnitude_nT": "DOUBLE", "Lat_Angle_of_B_GSE": "DOUBLE", "Long_Angle_of_B_GSE": "DOUBLE", "BX_nT_GSE_GSM": "DOUBLE", "BY_nT_GSE": "DOUBLE", "BZ_nT_GSE": "DOUBLE", "BY_nT_GSM": "DOUBLE", "BZ_nT_GSM": "DOUBLE", "RMS_magnitude_nT": "DOUBLE", "RMS_field_vector_nT": "DOUBLE", "RMS_BX_GSE_nT": "DOUBLE", "RMS_BY_GSE_nT": "DOUBLE", "RMS_BZ_GSE_nT": "DOUBLE", "SW_Plasma_Temperature_K": "DOUBLE", "SW_Proton_Density_N_cm3": "DOUBLE", "SW_Plasma_Speed_km_s": "DOUBLE", "SW_Plasma_flow_long_angle": "DOUBLE", "SW_Plasma_flow_lat_angle": "DOUBLE", "Alpha_Prot_ratio": "DOUBLE", "Flow_pressure": "DOUBLE", "sigma_T_K": "DOUBLE", "sigma_n_N_cm3": "DOUBLE", "sigma_V_km_s": "DOUBLE", "sigma_phi_V_degrees": "DOUBLE", "sigma_theta_V_degrees": "DOUBLE", "sigma_ratio": "DOUBLE", "E_electric_field": "DOUBLE", "Plasma_Beta": "DOUBLE", "Alfen_mach_number": "DOUBLE", "Kp": "DOUBLE", "R_Sunspot_No": "INTEGER", "Dst_index_nT": "INTEGER", "AE_index_nT": "INTEGER", "Proton_flux_>1_Mev": "DOUBLE", "Proton_flux_>2_Mev": "DOUBLE", "Proton_flux_>4_Mev": "DOUBLE", "Proton_flux_>10_Mev": "DOUBLE", "Proton_flux_>30_Mev": "DOUBLE", "Proton_flux_>60_Mev": "DOUBLE", "Flux_FLAG": "INTEGER", "ap_index_nT": "INTEGER", "f10.7_index": "DOUBLE", "pc_index": "DOUBLE", "AL_index_nT": "INTEGER", "AU_index_nT": "INTEGER", "Magnetosonic_Mach_number": "DOUBLE"})'
+  primary_key:
+  - Year
+  - DOY
+  - Hour
+  unique_keys:
+  - - timestamp
+  description: 'Hourly near-Earth space-environment record from the OMNI2 database (2023-2024): IMF, solar-wind plasma, geomagnetic indices, solar proxies and energetic proton fluxes.'
+  fields:
+  - name: Year
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Year
+    datatype: Integer
+    description: Calendar year of the hourly average.
+  - name: DOY
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: DOY
+    datatype: Integer
+    description: Day of year, January 1 = 1.
+  - name: Hour
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Hour
+    datatype: Integer
+    description: Hour of day (0-23), UTC.
+  - name: Bartels_rotation_number
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Bartels_rotation_number
+    datatype: Integer
+    description: Bartels solar rotation number.
+  - name: ID_for_IMF_spacecraft
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ID_for_IMF_spacecraft
+    datatype: Integer
+    description: Spacecraft ID of the IMF source (51 = WIND, 71 = ACE, 99 = none).
+  - name: ID_for_SW_Plasma_spacecraft
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ID_for_SW_Plasma_spacecraft
+    datatype: Integer
+    description: Spacecraft ID of the solar-wind plasma source (51/52 = WIND, 99 = none).
+  - name: num_points_IMF_averages
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: num_points_IMF_averages
+    datatype: Integer
+    description: Number of fine-scale IMF samples entering the hourly average (999 = missing).
+  - name: num_points_Plasma_averages
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: num_points_Plasma_averages
+    datatype: Integer
+    description: Number of fine-scale plasma samples entering the hourly average (999 = missing).
+  - name: Scalar_B_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Scalar_B_nT
+    datatype: Float
+    description: Average IMF field magnitude |B| over the hour.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: Vector_B_Magnitude_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Vector_B_Magnitude_nT
+    datatype: Float
+    description: Magnitude of the hourly average field vector, sqrt(Bx^2+By^2+Bz^2).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: Lat_Angle_of_B_GSE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Lat_Angle_of_B_GSE
+    datatype: Float
+    description: Latitude angle of the average field vector in GSE coordinates.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: Long_Angle_of_B_GSE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Long_Angle_of_B_GSE
+    datatype: Float
+    description: Longitude angle of the average field vector in GSE coordinates.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: BX_nT_GSE_GSM
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: BX_nT_GSE_GSM
+    datatype: Float
+    description: IMF Bx component (identical in GSE and GSM).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: BY_nT_GSE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: BY_nT_GSE
+    datatype: Float
+    description: IMF By component in GSE coordinates.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: BZ_nT_GSE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: BZ_nT_GSE
+    datatype: Float
+    description: IMF Bz component in GSE coordinates.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: BY_nT_GSM
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: BY_nT_GSM
+    datatype: Float
+    description: IMF By component in GSM coordinates.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: BZ_nT_GSM
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: BZ_nT_GSM
+    datatype: Float
+    description: IMF Bz component in GSM coordinates; the geoeffective southward component.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: RMS_magnitude_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RMS_magnitude_nT
+    datatype: Float
+    description: RMS deviation of the field magnitude within the hour.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: RMS_field_vector_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RMS_field_vector_nT
+    datatype: Float
+    description: RMS deviation of the field vector within the hour.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: RMS_BX_GSE_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RMS_BX_GSE_nT
+    datatype: Float
+    description: RMS deviation of Bx (GSE) within the hour.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: RMS_BY_GSE_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RMS_BY_GSE_nT
+    datatype: Float
+    description: RMS deviation of By (GSE) within the hour.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: RMS_BZ_GSE_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RMS_BZ_GSE_nT
+    datatype: Float
+    description: RMS deviation of Bz (GSE) within the hour.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: SW_Plasma_Temperature_K
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: SW_Plasma_Temperature_K
+    datatype: Float
+    description: Solar-wind proton temperature.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "K"}}
+  - name: SW_Proton_Density_N_cm3
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: SW_Proton_Density_N_cm3
+    datatype: Float
+    description: Solar-wind proton number density.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-3"}}
+  - name: SW_Plasma_Speed_km_s
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: SW_Plasma_Speed_km_s
+    datatype: Float
+    description: Solar-wind bulk (flow) speed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "km/s"}}
+  - name: SW_Plasma_flow_long_angle
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: SW_Plasma_flow_long_angle
+    datatype: Float
+    description: Flow longitude angle (quasi-GSE; positive for flow from the west).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: SW_Plasma_flow_lat_angle
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: SW_Plasma_flow_lat_angle
+    datatype: Float
+    description: Flow latitude angle (GSE; positive for northward flow).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: Alpha_Prot_ratio
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Alpha_Prot_ratio
+    datatype: Float
+    description: Alpha-particle to proton number density ratio.
+  - name: Flow_pressure
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Flow_pressure
+    datatype: Float
+    description: Solar-wind dynamic pressure (1.67e-6 * Np * V^2 * (1 + 4*Na/Np)).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nPa"}}
+  - name: sigma_T_K
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sigma_T_K
+    datatype: Float
+    description: Standard deviation of the proton temperature within the hour.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "K"}}
+  - name: sigma_n_N_cm3
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sigma_n_N_cm3
+    datatype: Float
+    description: Standard deviation of the proton density within the hour.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-3"}}
+  - name: sigma_V_km_s
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sigma_V_km_s
+    datatype: Float
+    description: Standard deviation of the flow speed within the hour.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "km/s"}}
+  - name: sigma_phi_V_degrees
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sigma_phi_V_degrees
+    datatype: Float
+    description: Standard deviation of the flow longitude angle.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: sigma_theta_V_degrees
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sigma_theta_V_degrees
+    datatype: Float
+    description: Standard deviation of the flow latitude angle.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: sigma_ratio
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sigma_ratio
+    datatype: Float
+    description: Standard deviation of the alpha/proton ratio.
+  - name: E_electric_field
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: E_electric_field
+    datatype: Float
+    description: Convection electric field -V * Bz(GSM) * 1e-3.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "mV/m"}}
+  - name: Plasma_Beta
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Plasma_Beta
+    datatype: Float
+    description: Plasma beta, ratio of thermal to magnetic pressure.
+  - name: Alfen_mach_number
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Alfen_mach_number
+    datatype: Float
+    description: Alfven Mach number (note the source spelling 'Alfen').
+  - name: Kp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Kp / 10.0
+    datatype: Float
+    description: Planetary Kp index; the source stores it multiplied by 10 (e.g. 33 = 3+), so it is divided by 10 here.
+  - name: R_Sunspot_No
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: R_Sunspot_No
+    datatype: Integer
+    description: Daily total sunspot number (SILSO version 2) for the day.
+  - name: Dst_index_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Dst_index_nT
+    datatype: Integer
+    description: Dst geomagnetic index from Kyoto.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: AE_index_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: AE_index_nT
+    datatype: Integer
+    description: AE auroral electrojet index from Kyoto.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: Proton_flux_>1_Mev
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Proton_flux_>1_Mev"'
+    datatype: Float
+    description: Energetic proton flux above 1 MeV.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-2 s^-1 sr^-1"}}
+  - name: Proton_flux_>2_Mev
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Proton_flux_>2_Mev"'
+    datatype: Float
+    description: Energetic proton flux above 2 MeV.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-2 s^-1 sr^-1"}}
+  - name: Proton_flux_>4_Mev
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Proton_flux_>4_Mev"'
+    datatype: Float
+    description: Energetic proton flux above 4 MeV.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-2 s^-1 sr^-1"}}
+  - name: Proton_flux_>10_Mev
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Proton_flux_>10_Mev"'
+    datatype: Float
+    description: Energetic proton flux above 10 MeV.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-2 s^-1 sr^-1"}}
+  - name: Proton_flux_>30_Mev
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Proton_flux_>30_Mev"'
+    datatype: Float
+    description: Energetic proton flux above 30 MeV.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-2 s^-1 sr^-1"}}
+  - name: Proton_flux_>60_Mev
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Proton_flux_>60_Mev"'
+    datatype: Float
+    description: Energetic proton flux above 60 MeV.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-2 s^-1 sr^-1"}}
+  - name: Flux_FLAG
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Flux_FLAG
+    datatype: Integer
+    description: Proton-flux contamination flag (-1 not checked, 0 no data, 1-6 channels contaminated).
+  - name: ap_index_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ap_index_nT
+    datatype: Integer
+    description: Three-hourly ap geomagnetic index.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: f10.7_index
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"f10.7_index"'
+    datatype: Float
+    description: F10.7 solar radio flux index (10^-22 W m^-2 Hz^-1).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "sfu"}}
+  - name: pc_index
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: pc_index
+    datatype: Float
+    description: PC(N) polar-cap geomagnetic index.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: AL_index_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: AL_index_nT
+    datatype: Integer
+    description: AL auroral electrojet index from Kyoto.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: AU_index_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: AU_index_nT
+    datatype: Integer
+    description: AU auroral electrojet index from Kyoto.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: Magnetosonic_Mach_number
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Magnetosonic_Mach_number
+    datatype: Float
+    description: Magnetosonic Mach number of the solar wind.
+  - name: timestamp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MAKE_TIMESTAMP(Year, 1, 1) + (DOY - 1) * INTERVAL 1 DAY + Hour * INTERVAL 1 HOUR
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: UTC timestamp of the start of the averaging hour, derived from Year, DOY and Hour.
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "fixed_width", "raw": {"path": "lake/omni2_low_res/omni2_2023.dat, lake/omni2_low_res/omni2_2024.dat"}, "parse": {"header": false, "record_format": "55 space-separated FORTRAN fields", "columns": {"Year": "Integer", "DOY": "Integer", "Hour": "Integer", "Bartels_rotation_number": "Integer", "ID_for_IMF_spacecraft": "Integer", "ID_for_SW_Plasma_spacecraft": "Integer", "num_points_IMF_averages": "Integer", "num_points_Plasma_averages": "Integer", "Scalar_B_nT": "Float", "Vector_B_Magnitude_nT": "Float", "Lat_Angle_of_B_GSE": "Float", "Long_Angle_of_B_GSE": "Float", "BX_nT_GSE_GSM": "Float", "BY_nT_GSE": "Float", "BZ_nT_GSE": "Float", "BY_nT_GSM": "Float", "BZ_nT_GSM": "Float", "RMS_magnitude_nT": "Float", "RMS_field_vector_nT": "Float", "RMS_BX_GSE_nT": "Float", "RMS_BY_GSE_nT": "Float", "RMS_BZ_GSE_nT": "Float", "SW_Plasma_Temperature_K": "Float", "SW_Proton_Density_N_cm3": "Float", "SW_Plasma_Speed_km_s": "Float", "SW_Plasma_flow_long_angle": "Float", "SW_Plasma_flow_lat_angle": "Float", "Alpha_Prot_ratio": "Float", "Flow_pressure": "Float", "sigma_T_K": "Float", "sigma_n_N_cm3": "Float", "sigma_V_km_s": "Float", "sigma_phi_V_degrees": "Float", "sigma_theta_V_degrees": "Float", "sigma_ratio": "Float", "E_electric_field": "Float", "Plasma_Beta": "Float", "Alfen_mach_number": "Float", "Kp": "Float", "R_Sunspot_No": "Integer", "Dst_index_nT": "Integer", "AE_index_nT": "Integer", "Proton_flux_>1_Mev": "Float", "Proton_flux_>2_Mev": "Float", "Proton_flux_>4_Mev": "Float", "Proton_flux_>10_Mev": "Float", "Proton_flux_>30_Mev": "Float", "Proton_flux_>60_Mev": "Float", "Flux_FLAG": "Integer", "ap_index_nT": "Integer", "f10.7_index": "Float", "pc_index": "Float", "AL_index_nT": "Integer", "AU_index_nT": "Integer", "Magnetosonic_Mach_number": "Float"}, "na_values": {"999.9": "missing value for F6.1 fields", "9999.": "missing value for F6.0 / F9.0 fields (e.g. plasma speed, sigma_V)", "999999.99": "missing value for F10.2 proton flux >1 MeV", "99999.99": "missing value for F9.2 proton fluxes", "9999999.": "missing value for F9.0 temperature fields", "9.999": "missing value for F6.3 alpha/proton ratios", "99": "missing value for I3 fields (spacecraft IDs, Kp flag)", "999": "missing value for I4/I5 count fields", "9999": "missing value for I4 fields (AE, ap)"}}, "transforms": [{"op": "other", "description": "derive the UTC timestamp from Year, DOY and Hour; Kp is divided by 10 to recover the 0-9 index"}], "grain": ["Year", "DOY", "Hour"], "doc_refs": ["lake/omni2_low_res/omni2.text"], "note": "17,544 rows (8,760 for 2023 and 8,784 for 2024). (Year, DOY, Hour) and the derived timestamp are both unique. Proton fluxes are 100% fill in this period (Flux_FLAG = 0 everywhere); pc_index is fill 999.9 for about half the hours."}
+- name: omni2_storm_kp
+  source: SELECT *, MAKE_TIMESTAMP(Year, 1, 1) + (DOY - 1) * INTERVAL 1 DAY + Hour * INTERVAL 1 HOUR AS timestamp FROM read_csv('lake/omni2/omni2_Kp_Index.lst', delim=' ', header=false, columns={'Year':'INTEGER','DOY':'INTEGER','Hour':'INTEGER','Kp':'INTEGER'})
+  primary_key:
+  - Year
+  - DOY
+  - Hour
+  description: Hourly Kp index for the 11 May 2024 geomagnetic storm day, extracted from OMNI2 (DOY 132 of 2024).
+  fields:
+  - name: Year
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Year
+    datatype: Integer
+    description: Calendar year (2024).
+  - name: DOY
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: DOY
+    datatype: Integer
+    description: Day of year (132 = 11 May 2024).
+  - name: Hour
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Hour
+    datatype: Integer
+    description: Hour of day, UTC.
+  - name: Kp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Kp / 10.0
+    datatype: Float
+    description: Planetary Kp index; the source stores Kp*10 (e.g. 90 = 9.0, 77 = 8-), divided by 10 here.
+  - name: timestamp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MAKE_TIMESTAMP(Year, 1, 1) + (DOY - 1) * INTERVAL 1 DAY + Hour * INTERVAL 1 HOUR
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: UTC timestamp of the start of the hour.
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "fixed_width", "raw": {"path": "lake/omni2/omni2_Kp_Index.lst"}, "parse": {"delimiter": " ", "header": false, "column_names": ["Year", "DOY", "Hour", "Kp"], "na_values": {"99": "missing Kp"}}, "transforms": [{"op": "other", "description": "derive timestamp; divide Kp by 10"}], "grain": ["Year", "DOY", "Hour"], "note": "24 rows only. Values reproduce omni2_hourly.Kp exactly for 2024 DOY 132 (max abs difference 0), so this file is a verified extract of the OMNI2 table; it covers the same day as the Swarm accelerometer CDF."}
+- name: omni2_storm_flow_pressure
+  source: SELECT *, MAKE_TIMESTAMP(Year, 1, 1) + (DOY - 1) * INTERVAL 1 DAY + Hour * INTERVAL 1 HOUR AS timestamp FROM read_csv('lake/omni2/omni2_Flow_Pressure.lst', delim=' ', header=false, columns={'Year':'INTEGER','DOY':'INTEGER','Hour':'INTEGER','Flow_pressure':'DOUBLE'})
+  primary_key:
+  - Year
+  - DOY
+  - Hour
+  description: Hourly solar-wind dynamic pressure for the 11 May 2024 geomagnetic storm day (DOY 132 of 2024).
+  fields:
+  - name: Year
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Year
+    datatype: Integer
+    description: Calendar year (2024).
+  - name: DOY
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: DOY
+    datatype: Integer
+    description: Day of year (132 = 11 May 2024).
+  - name: Hour
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Hour
+    datatype: Integer
+    description: Hour of day, UTC.
+  - name: Flow_pressure
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Flow_pressure
+    datatype: Float
+    description: Solar-wind dynamic pressure (nPa).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nPa"}}
+  - name: timestamp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MAKE_TIMESTAMP(Year, 1, 1) + (DOY - 1) * INTERVAL 1 DAY + Hour * INTERVAL 1 HOUR
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: UTC timestamp of the start of the hour.
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "fixed_width", "raw": {"path": "lake/omni2/omni2_Flow_Pressure.lst"}, "parse": {"delimiter": " ", "header": false, "column_names": ["Year", "DOY", "Hour", "Flow_pressure"], "na_values": {"99.99": "missing pressure"}}, "transforms": [{"op": "other", "description": "derive timestamp"}], "grain": ["Year", "DOY", "Hour"], "note": "24 rows. Values reproduce omni2_hourly.Flow_pressure exactly for 2024 DOY 132 (max abs difference 0)."}
+- name: swarm_acc_calibrated
+  source: SELECT * FROM read_cdf('lake/swarm/SW_OPER_ACCACAL_2__20240511T000000_20240511T235959_0304.cdf')
+  primary_key:
+  - time
+  description: Swarm-A calibrated linear accelerations (ACCACAL product) at 1 Hz for 11 May 2024, with the correction terms and quality flags needed to rebuild the raw acceleration.
+  fields:
+  - name: time
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: time
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: Epoch of observation (UTC), 1 Hz from 2024-05-11 00:00:00 to 23:59:59.
+  - name: a_cal_x
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_cal_x
+    datatype: Float
+    description: Calibrated linear acceleration along-track (satellite X axis).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_cal_y
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_cal_y
+    datatype: Float
+    description: Calibrated linear acceleration cross-track (satellite Y axis).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}, "note": "All 86,400 samples are the 9999 fill: the product provides only along-track accelerations."}
+  - name: a_cal_z
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_cal_z
+    datatype: Float
+    description: Calibrated linear acceleration nadir/radial (satellite Z axis).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}, "note": "All 86,400 samples are the 9999 fill: the product provides only along-track accelerations."}
+  - name: a_stp_x
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_stp_x
+    datatype: Float
+    description: Step correction for the along-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_stp_y
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_stp_y
+    datatype: Float
+    description: Step correction for the cross-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_stp_z
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_stp_z
+    datatype: Float
+    description: Step correction for the nadir axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_tmp_x
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_tmp_x
+    datatype: Float
+    description: Temperature correction for the along-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_tmp_y
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_tmp_y
+    datatype: Float
+    description: Temperature correction for the cross-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_tmp_z
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_tmp_z
+    datatype: Float
+    description: Temperature correction for the nadir axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_gg_x
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_gg_x
+    datatype: Float
+    description: Gravity-gradient correction for the along-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_gg_y
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_gg_y
+    datatype: Float
+    description: Gravity-gradient correction for the cross-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_gg_z
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_gg_z
+    datatype: Float
+    description: Gravity-gradient correction for the nadir axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_ca_x
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_ca_x
+    datatype: Float
+    description: Centrifugal-acceleration correction for the along-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_ca_y
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_ca_y
+    datatype: Float
+    description: Centrifugal-acceleration correction for the cross-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_ca_z
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_ca_z
+    datatype: Float
+    description: Centrifugal-acceleration correction for the nadir axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_aa_x
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_aa_x
+    datatype: Float
+    description: Angular-acceleration correction for the along-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_aa_y
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_aa_y
+    datatype: Float
+    description: Angular-acceleration correction for the cross-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_aa_z
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_aa_z
+    datatype: Float
+    description: Angular-acceleration correction for the nadir axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_spk_x
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_spk_x
+    datatype: Float
+    description: Spike correction for the along-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_spk_y
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_spk_y
+    datatype: Float
+    description: Spike correction for the cross-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_spk_z
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_spk_z
+    datatype: Float
+    description: Spike correction for the nadir axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_jit_x
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_jit_x
+    datatype: Float
+    description: Voltage-jitter correction for the along-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_jit_y
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_jit_y
+    datatype: Float
+    description: Voltage-jitter correction for the cross-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_jit_z
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_jit_z
+    datatype: Float
+    description: Voltage-jitter correction for the nadir axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_rh_x
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_rh_x
+    datatype: Float
+    description: Resonant-harmonics correction for the along-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_rh_y
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_rh_y
+    datatype: Float
+    description: Resonant-harmonics correction for the cross-track axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: a_rh_z
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: a_rh_z
+    datatype: Float
+    description: Resonant-harmonics correction for the nadir axis; acceleration equal to 9999 means not processed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: s_x
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: s_x
+    datatype: Float
+    description: Scale factor (time series) for the along-track axis.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "1"}}
+  - name: s_y
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: s_y
+    datatype: Float
+    description: Scale factor (time series) for the cross-track axis.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "1"}}
+  - name: s_z
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: s_z
+    datatype: Float
+    description: Scale factor (time series) for the nadir axis.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "1"}}
+  - name: b_x
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: b_x
+    datatype: Float
+    description: Bias for the along-track axis.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: b_y
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: b_y
+    datatype: Float
+    description: Bias for the cross-track axis.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: b_z
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: b_z
+    datatype: Float
+    description: Bias for the nadir axis.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m/s^2"}}
+  - name: flag_cor
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: flag_cor
+    datatype: Integer
+    description: Bit mask of applied corrections (2^0 a_stp, 2^1 a_tmp, 2^2 a_gg, 2^3 a_ca, 2^4 a_aa, 2^5 a_spk, 2^6 a_jit, 2^7 a_rh); constant 227 on this day.
+  - name: flag_val
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: flag_val
+    datatype: Integer
+    description: 'Validity flag: 0 = valid sample, 1 = invalid (thruster, eclipse transition, EDAC or quality reasons).'
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"value_labels": {"0": "valid", "1": "invalid"}}
+  - name: flag_thr
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: flag_thr
+    datatype: Integer
+    description: 'Thruster flag: 1 = thrust event affects the acceleration.'
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"value_labels": {"0": "no thrust", "1": "thrust"}}
+  - name: satellite
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '''Swarm-A'''
+    datatype: String
+    description: Satellite that produced the record ('Swarm-A', from the ACCACAL product identifier).
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "cdf", "raw": {"path": "lake/swarm/SW_OPER_ACCACAL_2__20240511T000000_20240511T235959_0304.cdf"}, "parse": {"format": "NASA CDF 3.x, big-endian, gzip-compressed variable records", "variables": ["time", "a_cal", "a_stp", "a_tmp", "a_gg", "a_ca", "a_aa", "a_spk", "a_jit", "a_rh", "s", "b", "flag_cor", "flag_val", "flag_thr"], "na_values": {"9999": "not processed (acceleration)", "9999.0": "not processed"}, "global_attributes": {"TITLE": "SW_OPER_ACCACAL_2__20240511T000000_20240511T235959_0304", "DAILY_QUALITY_INDEX": "4.5176 4.4576 1.0482 4.1641 1"}}, "transforms": [{"op": "other", "description": "each 3-component CDF variable (a_cal, a_stp, ..., s, b) is pivoted into _x/_y/_z columns"}, {"op": "other", "description": "add the constant satellite 'Swarm-A' inferred from the ACCACAL product identifier (ACC + A + CAL)"}], "grain": ["time"], "note": "86,400 epochs at 1 Hz, all unique. The INFO attribute states that only along-track accelerations are provided: a_cal_x carries values in [-2e-6, 0] m/s^2 while a_cal_y/a_cal_z are 100% fill 9999; a_gg and a_ca are likewise 100% fill and flag_cor is constant 227. Units of s/b come from the CDF UNITS attribute ((m/s^2)/(m/s^2) and m/s^2)."}
+- name: swarmb_orbit_density
+  source: SELECT *, CAST(CONCAT(Date, ' ', Time) AS TIMESTAMP) AS Timestamp, 'Swarm-B' AS satellite FROM read_csv('lake/swarmb/SB_DNS_POD_2024_*_v02.txt', delim=' ', header=false, skiprows=33, comment='#', columns={'Date':'VARCHAR','Time':'VARCHAR','Time_system':'VARCHAR','Altitude_m':'DOUBLE','Longitude_deg':'DOUBLE','Latitude_deg':'DOUBLE','Local_solar_time_h':'DOUBLE','Arg_lat_deg':'DOUBLE','Density_kg_m3':'DOUBLE'})
+  primary_key:
+  - Timestamp
+  description: Swarm-B thermospheric neutral density derived from GPS accelerations (DNS POD product), 30 s sampling, monthly files for 2024.
+  fields:
+  - name: Date
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Date
+    datatype: Date
+    description: Observation date (yyyy-mm-dd).
+  - name: Time
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Time
+    datatype: String
+    description: Observation time (hh:mm:ss.sss).
+  - name: Time_system
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Time_system
+    datatype: String
+    description: Time system of the record, UTC or GPS (differs per mission).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"value_labels": {"UTC": "UTC", "GPS": "GPS"}}
+  - name: Altitude_m
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Altitude_m
+    datatype: Float
+    description: Altitude above the GRS80 ellipsoid.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "m"}}
+  - name: Longitude_deg
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Longitude_deg
+    datatype: Float
+    description: Geodetic longitude (GRS80).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: Latitude_deg
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Latitude_deg
+    datatype: Float
+    description: Geodetic latitude (GRS80).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: Local_solar_time_h
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Local_solar_time_h
+    datatype: Float
+    description: Local solar time.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "h"}}
+  - name: Arg_lat_deg
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Arg_lat_deg
+    datatype: Float
+    description: Argument of latitude.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: Density_kg_m3
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Density_kg_m3
+    datatype: Float
+    description: Neutral mass density derived from GPS accelerations.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "kg/m^3"}}
+  - name: Timestamp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CAST(CONCAT(Date, ' ', Time) AS TIMESTAMP)
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: UTC/GPS timestamp built from Date and Time.
+  - name: satellite
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '''Swarm-B'''
+    datatype: String
+    description: Satellite that produced the record ('Swarm-B', from the SB_DNS product prefix).
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "fixed_width", "raw": {"path": "lake/swarmb/SB_DNS_POD_2024_01_v02.txt ... lake/swarmb/SB_DNS_POD_2024_12_v02.txt"}, "parse": {"skiprows": 33, "header_prefix": "#", "delimiter": "whitespace", "fortran_format": "(a27,1x,f10.3,1X,f13.8,1X,f13.8,1X,f6.3,1X,f13.8,1X,e15.8)", "na_values": {}}, "transforms": [{"op": "other", "description": "combine Date and Time into a single timestamp"}, {"op": "other", "description": "add the constant satellite 'Swarm-B'"}], "grain": ["Timestamp"], "doc_refs": ["header block of each SB_DNS_POD file (33 comment lines)"], "note": "1,053,640 rows at 30 s (one year). Timestamps are unique and monthly files do not overlap. September (86,200) and October (89,040) are short of the nominal 86,400/89,280 records, i.e. about 440 missing samples; the density column itself is fully populated."}
+- name: swarm_sp3_orbit
+  source: SELECT * FROM read_sp3('lake/swarm/POD/*/*.sp3')
+  primary_key:
+  - sat_id
+  - epoch
+  description: 'Swarm-A precise science orbit (SP3ACOM): ITRF position and velocity of the satellite centre of mass every 10 s for 37 days in October 2018 and September 2019.'
+  fields:
+  - name: epoch
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: epoch
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: Epoch of the position/velocity pair, from the SP3 '*' record (UTC).
+  - name: sat_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sat_id
+    datatype: String
+    description: SP3 satellite identifier as written in the P/V records ('L47'); 47 is the Swarm-A SP3 code.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"value_labels": {"L47": "Swarm-A"}}
+  - name: x_km
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: x_km
+    datatype: Float
+    description: ITRF X coordinate.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "km"}}
+  - name: y_km
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: y_km
+    datatype: Float
+    description: ITRF Y coordinate.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "km"}}
+  - name: z_km
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: z_km
+    datatype: Float
+    description: ITRF Z coordinate.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "km"}}
+  - name: vx_dm_s
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: vx_dm_s
+    datatype: Float
+    description: ITRF X velocity component.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "dm/s"}}
+  - name: vy_dm_s
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: vy_dm_s
+    datatype: Float
+    description: ITRF Y velocity component.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "dm/s"}}
+  - name: vz_dm_s
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: vz_dm_s
+    datatype: Float
+    description: ITRF Z velocity component.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "dm/s"}}
+  - name: clock_us
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: clock_us
+    datatype: Float
+    description: Satellite clock offset as written in the SP3 records.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "microsecond"}, "note": "999999.999999 is the fill value throughout this product."}
+  - name: satellite
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '''Swarm-A'''
+    datatype: String
+    description: Satellite the SP3 records belong to ('Swarm-A', inferred from the SP3ACOM product identifier and from the L47 code).
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "sp3", "raw": {"path": "lake/swarm/POD/SW_OPER_SP3ACOM_2__*/SW_OPER_SP3ACOM_2__*.sp3"}, "parse": {"header_records": 22, "record_types": {"*": "epoch", "P": "position", "V": "velocity"}, "columns": "P: sat_id x y z clock; V: sat_id vx vy vz clock", "na_values": {"999999.999999": "clock offset not available"}, "reference_frame": "ITRF (Earth-fixed), IGS14"}, "transforms": [{"op": "other", "description": "merge the P and V records that share an epoch into one row"}, {"op": "other", "description": "convert the fixed-width SP3 epoch to a timestamp; km and dm/s units are kept as published"}, {"op": "other", "description": "add the constant satellite 'Swarm-A' inferred from the SP3ACOM product and the L47 code"}], "grain": ["sat_id", "epoch"], "doc_refs": ["lake/swarm/POD/*/*.HDR"], "note": "37 daily files x 8,640 epochs = 319,680 rows, 10 s cadence, one satellite (L47). Files start at 00:00 of the nominal day, so days do not overlap and (sat_id, epoch) is unique. The companion .HDR XML files give the validity period and QC indicator."}
+- name: tle_element_sets
+  source: SELECT DISTINCT * FROM read_tle('lake/TLE/*.tle')
+  primary_key:
+  - norad_cat_id
+  - epoch
+  - rev_at_epoch
+  description: Two-line element (TLE) mean orbital element sets for two catalogued objects (NORAD 43180 and 48445), 2024, in the SGP4/TEME convention.
+  fields:
+  - name: norad_cat_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: norad_cat_id
+    datatype: Integer
+    description: NORAD catalogue number parsed from columns 3-7 of line 1.
+  - name: classification
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: classification
+    datatype: String
+    description: Security classification of the element set (U = unclassified).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"value_labels": {"U": "unclassified"}}
+  - name: international_designator
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: international_designator
+    datatype: String
+    description: International designator (COSPAR ID) from line 1, e.g. 18014A.
+  - name: epoch
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: epoch
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: 'Epoch of the element set: two-digit year plus fractional day of year from line 1, e.g. 24122.17811289 = 2024-05-01T04:16:28Z.'
+  - name: mean_motion_dot
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: mean_motion_dot
+    datatype: Float
+    description: 'TLE ''ndot/2'' field: the first time derivative of the mean motion divided by two (rev/day^2), so the physical derivative is twice the stored value.'
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "rev/day^2"}}
+  - name: mean_motion_ddot
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: mean_motion_ddot
+    datatype: Float
+    description: 'TLE ''nddot/6'' field: the second time derivative of the mean motion divided by six, written in TLE exponential notation (rev/day^3); 00000-0 means zero.'
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "rev/day^3"}}
+  - name: bstar
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: bstar
+    datatype: Float
+    description: BSTAR drag term in TLE exponential notation (1/earth radii).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "1/Earth radii"}}
+  - name: ephemeris_type
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ephemeris_type
+    datatype: Integer
+    description: Ephemeris type (0 = SGP4).
+  - name: element_set_no
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: element_set_no
+    datatype: Integer
+    description: Element set number from line 1.
+  - name: inclination
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: inclination
+    datatype: Float
+    description: Orbital inclination.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: raan
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: raan
+    datatype: Float
+    description: Right ascension of the ascending node.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: eccentricity
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: eccentricity
+    datatype: Float
+    description: Eccentricity with the implied leading decimal point.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "1"}}
+  - name: arg_perigee
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: arg_perigee
+    datatype: Float
+    description: Argument of perigee.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: mean_anomaly
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: mean_anomaly
+    datatype: Float
+    description: Mean anomaly at epoch.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: mean_motion
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: mean_motion
+    datatype: Float
+    description: Mean motion (revolutions per day).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "rev/day"}}
+  - name: rev_at_epoch
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: rev_at_epoch
+    datatype: Integer
+    description: Revolution number at epoch from line 2.
+  - name: satellite_name
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '''NORAD-'' || CAST(norad_cat_id AS VARCHAR)'
+    datatype: String
+    description: 'Surrogate satellite key: ''NORAD-'' || catalogue number, because TLE records carry no object name.'
+  - name: line1
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: line1
+    datatype: String
+    description: Verbatim TLE line 1.
+  - name: line2
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: line2
+    datatype: String
+    description: Verbatim TLE line 2.
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "fixed_width", "raw": {"path": "lake/TLE/43180.tle, lake/TLE/48445.tle"}, "parse": {"record": "two-line element set", "line1_fields": {"satnum": "3-7", "classification": "8", "designator": "10-17", "epoch_year": "19-20", "epoch_day": "21-32", "ndot": "34-43", "nddot": "45-52", "bstar": "54-61", "ephemeris_type": "63", "element_set_no": "65-68"}, "line2_fields": {"satnum": "3-7", "inclination": "9-16", "raan": "18-25", "eccentricity": "27-33", "arg_perigee": "35-42", "mean_anomaly": "44-51", "mean_motion": "53-63", "rev_at_epoch": "64-68"}}, "transforms": [{"op": "other", "description": "parse the fixed-width TLE lines into typed columns and expand the implied decimal points of eccentricity/nddot/bstar"}, {"op": "other", "description": "drop 8 byte-identical duplicate TLE records (16 rows) so that (norad_cat_id, epoch, rev_at_epoch) is unique"}, {"op": "other", "description": "synthesise satellite_name because the TLE format has no object name"}], "grain": ["norad_cat_id", "epoch", "rev_at_epoch"], "note": "1,085 raw records in 2 files (134 pairs for 43180, 951 for 48445). 243 records repeat an existing (norad_cat_id, epoch); 235 of them are re-issues that differ only in revolution number/checksum, and 8 are byte-identical TLEs in 43180.tle (deduplicated by the DISTINCT source query, leaving 1,077 rows)."}
+- name: omm_element_sets
+  source: SELECT * FROM read_csv('lake/space-track/*.csv', header=true)
+  primary_key:
+  - NORAD_CAT_ID
+  - EPOCH
+  - GP_ID
+  description: CCSDS Orbit Mean-Elements Messages (OMM) for two Starlink satellites (NORAD 58214, 58600) from 1 to 13 May 2024, four Space-Track exports.
+  fields:
+  - name: CCSDS_OMM_VERS
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CCSDS_OMM_VERS
+    datatype: String
+    description: OMM format version (2.0).
+  - name: COMMENT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: COMMENT
+    datatype: String
+    description: Free-text provenance comment.
+  - name: CREATION_DATE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CREATION_DATE
+    datatype: DateTime
+    description: Time the OMM was generated.
+  - name: ORIGINATOR
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ORIGINATOR
+    datatype: String
+    description: Organisation that produced the message (18 SPCS).
+  - name: OBJECT_NAME
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: OBJECT_NAME
+    datatype: String
+    description: Satellite name, e.g. STARLINK-30805.
+  - name: OBJECT_ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: OBJECT_ID
+    datatype: String
+    description: International designator, e.g. 2023-170J.
+  - name: CENTER_NAME
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CENTER_NAME
+    datatype: String
+    description: Central body (EARTH).
+  - name: REF_FRAME
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: REF_FRAME
+    datatype: String
+    description: Reference frame of the elements (TEME).
+  - name: TIME_SYSTEM
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: TIME_SYSTEM
+    datatype: String
+    description: Time system of the epoch (UTC).
+  - name: MEAN_ELEMENT_THEORY
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MEAN_ELEMENT_THEORY
+    datatype: String
+    description: Mean element theory (SGP4).
+  - name: EPOCH
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: EPOCH
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: Element-set epoch (UTC).
+  - name: MEAN_MOTION
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MEAN_MOTION
+    datatype: Float
+    description: Mean motion.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "rev/day"}}
+  - name: ECCENTRICITY
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ECCENTRICITY
+    datatype: Float
+    description: Orbital eccentricity.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "1"}}
+  - name: INCLINATION
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: INCLINATION
+    datatype: Float
+    description: Orbital inclination.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: RA_OF_ASC_NODE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RA_OF_ASC_NODE
+    datatype: Float
+    description: Right ascension of the ascending node.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: ARG_OF_PERICENTER
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ARG_OF_PERICENTER
+    datatype: Float
+    description: Argument of pericentre.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: MEAN_ANOMALY
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MEAN_ANOMALY
+    datatype: Float
+    description: Mean anomaly at epoch.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: EPHEMERIS_TYPE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: EPHEMERIS_TYPE
+    datatype: Integer
+    description: Ephemeris type (0 = SGP4).
+  - name: CLASSIFICATION_TYPE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: CLASSIFICATION_TYPE
+    datatype: String
+    description: Classification (U = unclassified).
+  - name: NORAD_CAT_ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: NORAD_CAT_ID
+    datatype: Integer
+    description: NORAD catalogue number.
+  - name: ELEMENT_SET_NO
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ELEMENT_SET_NO
+    datatype: Integer
+    description: Element set number (always 999 in these extracts).
+  - name: REV_AT_EPOCH
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: REV_AT_EPOCH
+    datatype: Integer
+    description: Revolution number at epoch.
+  - name: BSTAR
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: BSTAR
+    datatype: Float
+    description: BSTAR drag term.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "1/Earth radii"}}
+  - name: MEAN_MOTION_DOT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MEAN_MOTION_DOT
+    datatype: Float
+    description: First derivative of the mean motion.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "rev/day^2"}}
+  - name: MEAN_MOTION_DDOT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: MEAN_MOTION_DDOT
+    datatype: Float
+    description: Second derivative of the mean motion.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "rev/day^3"}}
+  - name: SEMIMAJOR_AXIS
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: SEMIMAJOR_AXIS
+    datatype: Float
+    description: Semi-major axis.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "km"}}
+  - name: PERIOD
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PERIOD
+    datatype: Float
+    description: Orbital period.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "min"}}
+  - name: APOAPSIS
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: APOAPSIS
+    datatype: Float
+    description: Apoapsis altitude.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "km"}}
+  - name: PERIAPSIS
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: PERIAPSIS
+    datatype: Float
+    description: Periapsis altitude.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "km"}}
+  - name: OBJECT_TYPE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: OBJECT_TYPE
+    datatype: String
+    description: Object type (PAYLOAD).
+  - name: RCS_SIZE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RCS_SIZE
+    datatype: String
+    description: Radar cross-section size class (LARGE).
+  - name: COUNTRY_CODE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: COUNTRY_CODE
+    datatype: String
+    description: Country of the launch (US).
+  - name: LAUNCH_DATE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: LAUNCH_DATE
+    datatype: Date
+    description: Launch date.
+  - name: SITE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: SITE
+    datatype: String
+    description: Launch site code.
+  - name: DECAY_DATE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: DECAY_DATE
+    datatype: Date
+    description: Decay date; empty for all 45 rows.
+  - name: FILE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: FILE
+    datatype: String
+    description: Space-Track internal file number.
+  - name: GP_ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: GP_ID
+    datatype: Integer
+    description: General perturbations record identifier; distinguishes re-issued OMMs with the same epoch.
+  - name: TLE_LINE0
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: TLE_LINE0
+    datatype: String
+    description: Object name line of the equivalent TLE (0 NAME).
+  - name: TLE_LINE1
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: TLE_LINE1
+    datatype: String
+    description: Equivalent TLE line 1.
+  - name: TLE_LINE2
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: TLE_LINE2
+    datatype: String
+    description: Equivalent TLE line 2.
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "csv", "raw": {"path": "lake/space-track/58214_quiet.csv, lake/space-track/58214_storm.csv, lake/space-track/58600.csv, lake/space-track/58600_20250418_2069291596.csv"}, "parse": {"delimiter": ",", "header": true, "quotechar": "\"", "na_values": {"": "empty (DECAY_DATE)"}}, "transforms": [{"op": "other", "description": "concatenate the four exports; keep re-issued element sets, which are distinguished by GP_ID"}], "grain": ["NORAD_CAT_ID", "EPOCH", "GP_ID"], "note": "45 rows, 2 objects, 2024-05-01 .. 2024-05-13. Six (NORAD_CAT_ID, EPOCH) pairs repeat with different CREATION_DATE/FILE but distinct GP_ID, so GP_ID belongs to the key. DECAY_DATE is empty for every row; OBJECT_TYPE/RCS_SIZE/COUNTRY_CODE/REF_FRAME/TIME_SYSTEM are constant."}
+- name: geomag_forecast_issued
+  source: SELECT * FROM read_text_sections('lake/geomag_forecast/*geomag_forecast.txt')
+  primary_key:
+  - issued_time
+  description: 'Header record of each NOAA/SWPC daily 3-day geomagnetic forecast: issue time and the observed/estimated/predicted Ap index days.'
+  fields:
+  - name: issued_time
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: issued_time
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: Issue time from the ':Issued:' header (22:05 UTC each day).
+  - name: product
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: product
+    datatype: String
+    description: Product file name from the ':Product:' header, e.g. 0309geomag_forecast.txt.
+  - name: observed_ap_date
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: observed_ap_date
+    datatype: Date
+    description: Day to which 'Observed Ap' refers (the day before issue).
+  - name: observed_ap
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: observed_ap
+    datatype: Integer
+    description: Observed daily Ap index.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: estimated_ap_date
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: estimated_ap_date
+    datatype: Date
+    description: Day to which 'Estimated Ap' refers (the issue day).
+  - name: estimated_ap
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: estimated_ap
+    datatype: Integer
+    description: Estimated daily Ap index for the issue day.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: predicted_start
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: predicted_start
+    datatype: Date
+    description: First day of the predicted three-day range.
+  - name: predicted_end
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: predicted_end
+    datatype: Date
+    description: Last day of the predicted three-day range.
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "text_sections", "raw": {"path": "lake/geomag_forecast/*geomag_forecast.txt"}, "parse": {"encoding": "UTF-8", "section_markers": [":Product:", ":Issued:", "NOAA Ap Index Forecast", "Observed Ap", "Estimated Ap", "Predicted Ap"]}, "transforms": [{"op": "other", "description": "extract the issued time and the three Ap statements from the free-text header"}], "grain": ["issued_time"], "note": "5 files, issued 2025-03-09 .. 2025-03-13 at 22:05 UTC. 'Predicted Ap 10 Mar-12 Mar 025-020-012' supplies three daily values that are exploded into geomag_daily_forecast."}
+- name: geomag_daily_forecast
+  source: SELECT * FROM read_text_sections('lake/geomag_forecast/*geomag_forecast.txt')
+  primary_key:
+  - issued_time
+  - valid_date
+  description: 'Day-by-day part of the NOAA 3-day geomagnetic forecast: predicted Ap index and the probability of each storm class, one row per issue and valid day.'
+  fields:
+  - name: issued_time
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: issued_time
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: Issue time of the forecast.
+  - name: valid_date
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: valid_date
+    datatype: Date
+    dimension:
+      is_time: true
+    description: Day the forecast applies to.
+  - name: lead_day
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: lead_day
+    datatype: Integer
+    description: Lead time in days (1, 2 or 3).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "day"}}
+  - name: ap_predicted
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ap_predicted
+    datatype: Integer
+    description: Predicted daily Ap index for this day.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: prob_active
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: prob_active
+    datatype: Integer
+    description: Forecast probability of 'Active' geomagnetic conditions.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "percent"}}
+  - name: prob_minor_storm
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: prob_minor_storm
+    datatype: Integer
+    description: Forecast probability of a minor (G1) storm.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "percent"}}
+  - name: prob_moderate_storm
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: prob_moderate_storm
+    datatype: Integer
+    description: Forecast probability of a moderate (G2) storm.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "percent"}}
+  - name: prob_strong_extreme
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: prob_strong_extreme
+    datatype: Integer
+    description: Forecast probability of a strong-to-extreme (G3-G5) storm.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "percent"}}
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "text_sections", "raw": {"path": "lake/geomag_forecast/*geomag_forecast.txt"}, "parse": {"probability_lines": ["Active", "Minor storm", "Moderate storm", "Strong-Extreme storm"], "ap_line": "Predicted Ap <start>-<end> v1-v2-v3"}, "transforms": [{"op": "unpivot", "description": "the three Ap values and the three probability triplets become one row per valid day"}], "grain": ["issued_time", "valid_date"], "note": "15 rows (5 issues x 3 days). Probabilities are integer percentages as published, not fractions."}
+- name: geomag_kp_forecast
+  source: SELECT * FROM read_text_sections('lake/geomag_forecast/*geomag_forecast.txt')
+  primary_key:
+  - issued_time
+  - valid_date
+  - ut_block
+  description: Three-hourly Kp forecast table of the NOAA 3-day geomagnetic forecast (8 UT blocks x 3 days per issue).
+  fields:
+  - name: issued_time
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: issued_time
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: Issue time of the forecast.
+  - name: valid_date
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: valid_date
+    datatype: Date
+    dimension:
+      is_time: true
+    description: Day the block belongs to.
+  - name: ut_block
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ut_block
+    datatype: String
+    description: UT block label as published, e.g. '00-03UT'.
+  - name: block_start_hour
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: block_start_hour
+    datatype: Integer
+    description: Start hour (UTC) of the 3-hour block (0, 3, ..., 21).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "h"}}
+  - name: kp_predicted
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: kp_predicted
+    datatype: Float
+    description: Predicted Kp for the block, on the 0-9 scale with thirds (e.g. 3.67 = 3+).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "1"}}
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "text_sections", "raw": {"path": "lake/geomag_forecast/*geomag_forecast.txt"}, "parse": {"table_start": "NOAA Kp index forecast", "rows": "00-03UT ... 21-00UT", "columns": "one per valid day"}, "transforms": [{"op": "unpivot", "description": "the 3 day columns of the Kp table become (valid_date, kp_predicted) rows"}], "grain": ["issued_time", "valid_date", "ut_block"], "note": "120 rows (5 issues x 3 days x 8 blocks). Note that these Kp values use decimal thirds (3.67) while the OMNI2 Kp column is stored as integer tens (37); the two encodings must not be compared directly."}
+- name: storm_warmup_omni2
+  source: SELECT *, regexp_extract(filename, 'omni2-(wu[0-9]+)', 1) AS case_id FROM read_csv('lake/STORM-AI/warmup/v2/OMNI2/omni2-wu*.csv', header=true, filename=true)
+  primary_key:
+  - case_id
+  - Timestamp
+  description: Sixty-day hourly OMNI2 history window for each of the 715 STORM-AI warmup orbits, exported with the STORM-AI column naming.
+  fields:
+  - name: Timestamp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Timestamp
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: UTC timestamp of the hourly record (window-local time axis).
+  - name: YEAR
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: YEAR
+    datatype: Integer
+    description: Calendar year.
+  - name: DOY
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: DOY
+    datatype: Integer
+    description: Day of year, January 1 = 1.
+  - name: Bartels_rotation_number
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Bartels_rotation_number
+    datatype: Integer
+    description: Bartels solar rotation number.
+  - name: ID_for_IMF_spacecraft
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ID_for_IMF_spacecraft
+    datatype: Integer
+    description: Spacecraft ID of the IMF source.
+  - name: ID_for_SW_Plasma_spacecraft
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ID_for_SW_Plasma_spacecraft
+    datatype: Integer
+    description: Spacecraft ID of the plasma source.
+  - name: num_points_IMF_averages
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: num_points_IMF_averages
+    datatype: Integer
+    description: Number of IMF samples in the hourly average.
+  - name: num_points_Plasma_averages
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: num_points_Plasma_averages
+    datatype: Integer
+    description: Number of plasma samples in the hourly average.
+  - name: Scalar_B_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Scalar_B_nT
+    datatype: Float
+    description: Average IMF field magnitude.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: Vector_B_Magnitude_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Vector_B_Magnitude_nT
+    datatype: Float
+    description: Magnitude of the average field vector.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: Lat_Angle_of_B_GSE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Lat_Angle_of_B_GSE
+    datatype: Float
+    description: Latitude angle of the average field vector (GSE).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: Long_Angle_of_B_GSE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Long_Angle_of_B_GSE
+    datatype: Float
+    description: Longitude angle of the average field vector (GSE).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: BX_nT_GSE_GSM
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: BX_nT_GSE_GSM
+    datatype: Float
+    description: IMF Bx component.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: BY_nT_GSE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: BY_nT_GSE
+    datatype: Float
+    description: IMF By component in GSE.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: BZ_nT_GSE
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: BZ_nT_GSE
+    datatype: Float
+    description: IMF Bz component in GSE.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: BY_nT_GSM
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: BY_nT_GSM
+    datatype: Float
+    description: IMF By component in GSM.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: BZ_nT_GSM
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: BZ_nT_GSM
+    datatype: Float
+    description: IMF Bz component in GSM.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: RMS_magnitude_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RMS_magnitude_nT
+    datatype: Float
+    description: RMS deviation of the field magnitude.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: RMS_field_vector_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RMS_field_vector_nT
+    datatype: Float
+    description: RMS deviation of the field vector.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: RMS_BX_GSE_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RMS_BX_GSE_nT
+    datatype: Float
+    description: RMS deviation of Bx (GSE).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: RMS_BY_GSE_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RMS_BY_GSE_nT
+    datatype: Float
+    description: RMS deviation of By (GSE).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: RMS_BZ_GSE_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: RMS_BZ_GSE_nT
+    datatype: Float
+    description: RMS deviation of Bz (GSE).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: SW_Plasma_Temperature_K
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: SW_Plasma_Temperature_K
+    datatype: Float
+    description: Solar-wind proton temperature.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "K"}}
+  - name: SW_Proton_Density_N_cm3
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: SW_Proton_Density_N_cm3
+    datatype: Float
+    description: Solar-wind proton density.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-3"}}
+  - name: SW_Plasma_Speed_km_s
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: SW_Plasma_Speed_km_s
+    datatype: Float
+    description: Solar-wind bulk speed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "km/s"}}
+  - name: SW_Plasma_flow_long_angle
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: SW_Plasma_flow_long_angle
+    datatype: Float
+    description: Flow longitude angle.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: SW_Plasma_flow_lat_angle
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: SW_Plasma_flow_lat_angle
+    datatype: Float
+    description: Flow latitude angle.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: Alpha_Prot_ratio
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Alpha_Prot_ratio
+    datatype: Float
+    description: Alpha/proton number-density ratio.
+  - name: sigma_T_K
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sigma_T_K
+    datatype: Float
+    description: Standard deviation of the temperature.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "K"}}
+  - name: sigma_n_N_cm3
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sigma_n_N_cm3
+    datatype: Float
+    description: Standard deviation of the density.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-3"}}
+  - name: sigma_V_km_s
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sigma_V_km_s
+    datatype: Float
+    description: Standard deviation of the flow speed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "km/s"}}
+  - name: sigma_phi_V_degrees
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sigma_phi_V_degrees
+    datatype: Float
+    description: Standard deviation of the flow longitude.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: sigma_theta_V_degrees
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sigma_theta_V_degrees
+    datatype: Float
+    description: Standard deviation of the flow latitude.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: sigma_ratio
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: sigma_ratio
+    datatype: Float
+    description: Standard deviation of the alpha/proton ratio.
+  - name: Flow_pressure
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Flow_pressure
+    datatype: Float
+    description: Solar-wind dynamic pressure.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nPa"}}
+  - name: E_electric_field
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: E_electric_field
+    datatype: Float
+    description: Convection electric field.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "mV/m"}}
+  - name: Plasma_Beta
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Plasma_Beta
+    datatype: Float
+    description: Plasma beta.
+  - name: Alfen_mach_number
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Alfen_mach_number
+    datatype: Float
+    description: Alfven Mach number (source spelling 'Alfen').
+  - name: Magnetosonic_Mach_number
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Magnetosonic_Mach_number
+    datatype: Float
+    description: Magnetosonic Mach number.
+  - name: Quasy_Invariant
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Quasy_Invariant
+    datatype: Float
+    description: Auxiliary STORM-AI channel shipped next to the OMNI2 fields; its exact definition is not documented in the lake.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"note": "Correlates 0.99998 with sigma_n*Np and 0.99997 with sigma_n in the sampled window, but no ratio is constant; exact definition unknown."}
+  - name: Kp_index
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Kp_index / 10.0
+    datatype: Float
+    description: Planetary Kp index, stored multiplied by 10 (e.g. 33 = 3+); divided by 10 here.
+  - name: R_Sunspot_No
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: R_Sunspot_No
+    datatype: Integer
+    description: Daily total sunspot number.
+  - name: Dst_index_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Dst_index_nT
+    datatype: Integer
+    description: Dst geomagnetic index.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: ap_index_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: ap_index_nT
+    datatype: Integer
+    description: Three-hourly ap index.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: f10.7_index
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"f10.7_index"'
+    datatype: Float
+    description: F10.7 solar radio flux.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "sfu"}}
+  - name: AE_index_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: AE_index_nT
+    datatype: Integer
+    description: AE auroral electrojet index.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: AL_index_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: AL_index_nT
+    datatype: Integer
+    description: AL auroral electrojet index.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: AU_index_nT
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: AU_index_nT
+    datatype: Integer
+    description: AU auroral electrojet index.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: pc_index
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: pc_index
+    datatype: Float
+    description: PC(N) polar-cap index.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "nT"}}
+  - name: Lyman_alpha
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Lyman_alpha
+    datatype: Float
+    description: Lyman-alpha irradiance for the day (additional solar proxy channel).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "W/m^2"}}
+  - name: Proton_flux_>1_Mev
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Proton_flux_>1_Mev"'
+    datatype: Float
+    description: Energetic proton flux above 1 MeV.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-2 s^-1 sr^-1"}}
+  - name: Proton_flux_>2_Mev
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Proton_flux_>2_Mev"'
+    datatype: Float
+    description: Energetic proton flux above 2 MeV.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-2 s^-1 sr^-1"}}
+  - name: Proton_flux_>4_Mev
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Proton_flux_>4_Mev"'
+    datatype: Float
+    description: Energetic proton flux above 4 MeV.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-2 s^-1 sr^-1"}}
+  - name: Proton_flux_>10_Mev
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Proton_flux_>10_Mev"'
+    datatype: Float
+    description: Energetic proton flux above 10 MeV.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-2 s^-1 sr^-1"}}
+  - name: Proton_flux_>30_Mev
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Proton_flux_>30_Mev"'
+    datatype: Float
+    description: Energetic proton flux above 30 MeV.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-2 s^-1 sr^-1"}}
+  - name: Proton_flux_>60_Mev
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Proton_flux_>60_Mev"'
+    datatype: Float
+    description: Energetic proton flux above 60 MeV.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "cm^-2 s^-1 sr^-1"}}
+  - name: Flux_FLAG
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Flux_FLAG
+    datatype: Integer
+    description: Proton-flux contamination flag.
+  - name: case_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: case_id
+    datatype: String
+    description: Warmup case identifier (wu001 ... wu715) parsed from the file name; joins the case to its density, GOES and initial-state records.
+  - name: solar_wind_window_start
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: solar_wind_window_start
+    datatype: DateTime
+    description: First hour of the sixty-day solar-wind window, parsed from the file name (omni2-wuNNN-YYYYMMDD_to_YYYYMMDD.csv).
+  - name: solar_wind_window_end
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: solar_wind_window_end
+    datatype: DateTime
+    description: Last hour of the sixty-day solar-wind window, parsed from the file name.
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "csv", "raw": {"path": "lake/STORM-AI/warmup/v2/OMNI2/omni2-wu*-*.csv (715 files)"}, "parse": {"delimiter": ",", "header": true, "filename_column": true, "na_values": {"999.9": "F6.1 fill", "9999.0": "F6.0 fill", "999999.99": "F10.2 fill", "99999.99": "F9.2 fill", "9999999.0": "F9.0 fill", "9.999": "F6.3 fill", "99": "I3 fill", "999": "I4 fill"}}, "transforms": [{"op": "split_column", "description": "extract case_id and the window start/end dates from the file name (omni2-wuNNN-YYYYMMDD_to_YYYYMMDD.csv)"}, {"op": "other", "description": "divide Kp_index by 10 to recover the 0-9 index"}], "grain": ["case_id", "Timestamp"], "note": "715 files x 1,441 rows = 1,030,315 rows; timestamps are unique inside each window. Windows overlap heavily across cases (each spans 60 days and cases are 3 days apart), so a timestamp alone matches about 20 windows: joins must include case_id. The 'Quasy_Invariant' channel is undocumented and is recorded as uncertain."}
+- name: storm_warmup_density
+  source: SELECT *, regexp_extract(filename, 'swarma-(wu[0-9]+)', 1) AS case_id, 'Swarm-A' AS satellite FROM read_csv('lake/STORM-AI/warmup/v2/Sat_Density/swarma-wu*.csv', header=true, filename=true)
+  primary_key:
+  - case_id
+  - Timestamp
+  description: Three-day series of Swarm-A orbit-mean thermospheric density for each STORM-AI warmup case, sampled every 10 minutes.
+  fields:
+  - name: Timestamp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Timestamp
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: UTC timestamp of the 10-minute sample.
+  - name: Orbit Mean Density (kg/m^3)
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Orbit Mean Density (kg/m^3)"'
+    datatype: Float
+    description: Orbit-mean neutral mass density for the ten-minute sample.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "kg/m^3"}, "note": "Sparse: 307,717 of 309,595 rows are non-empty, 2,770 of which carry the 9.99e+32 fill; real values span 5.5e-14 to 2.8e-12 kg/m^3."}
+  - name: case_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: case_id
+    datatype: String
+    description: Warmup case identifier (wu001 ... wu715) parsed from the file name.
+  - name: density_window_start
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: density_window_start
+    datatype: DateTime
+    description: First sample of the three-day density window, parsed from the file name (swarma-wuNNN-YYYYMMDD_to_YYYYMMDD.csv).
+  - name: density_window_end
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: density_window_end
+    datatype: DateTime
+    description: Last sample of the three-day density window, parsed from the file name.
+  - name: satellite
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '''Swarm-A'''
+    datatype: String
+    description: Satellite that produced the density ('Swarm-A', from the swarma- file prefix).
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "csv", "raw": {"path": "lake/STORM-AI/warmup/v2/Sat_Density/swarma-wu*-*.csv (715 files)"}, "parse": {"delimiter": ",", "header": true, "filename_column": true, "na_values": {"": "no density for this sample", "9.99e+32": "fill/missing sentinel"}}, "transforms": [{"op": "split_column", "description": "extract case_id and the density-window start/end dates from the file name (swarma-wuNNN-YYYYMMDD_to_YYYYMMDD.csv)"}, {"op": "other", "description": "add the constant satellite 'Swarm-A'"}], "grain": ["case_id", "Timestamp"], "note": "715 files x 433 rows = 309,595 rows; 307,717 non-empty, of which 2,770 are the 9.99e+32 sentinel, leaving 304,947 real densities in 5.5e-14 .. 2.8e-12 kg/m^3. The last row of one window equals the first row of the next (3-day tiles overlap on their boundary), so Timestamp alone is not unique; (case_id, Timestamp) is."}
+- name: storm_warmup_initial_state
+  source: SELECT *, 'Swarm-A' AS satellite FROM read_csv('lake/STORM-AI/warmup/v2/wu001_to_wu715-initial_states.csv', header=true)
+  primary_key:
+  - File ID
+  description: Keplerian and geodetic initial state of the Swarm-A orbit used by each STORM-AI warmup case (715 rows).
+  fields:
+  - name: File ID
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"File ID"'
+    datatype: String
+    description: Warmup case identifier (wu001 ... wu715) - the primary key of this table.
+  - name: Timestamp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Timestamp
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: Reference epoch of the initial state.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"note": "Lies 3-21 days (median 18) after the start of the 3-day density window, so it is not a window boundary."}
+  - name: Semi-major Axis (km)
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Semi-major Axis (km)"'
+    datatype: Float
+    description: Semi-major axis of the osculating orbit.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "km"}}
+  - name: Eccentricity
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Eccentricity
+    datatype: Float
+    description: Orbital eccentricity.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "1"}}
+  - name: Inclination (deg)
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Inclination (deg)"'
+    datatype: Float
+    description: Orbital inclination.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: RAAN (deg)
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"RAAN (deg)"'
+    datatype: Float
+    description: Right ascension of the ascending node.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: Argument of Perigee (deg)
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Argument of Perigee (deg)"'
+    datatype: Float
+    description: Argument of perigee.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: True Anomaly (deg)
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"True Anomaly (deg)"'
+    datatype: Float
+    description: True anomaly at the reference epoch.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: Latitude (deg)
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Latitude (deg)"'
+    datatype: Float
+    description: Geodetic latitude of the sub-satellite point.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: Longitude (deg)
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Longitude (deg)"'
+    datatype: Float
+    description: Geodetic longitude of the sub-satellite point.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "deg"}}
+  - name: Altitude (km)
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '"Altitude (km)"'
+    datatype: Float
+    description: Altitude above the reference ellipsoid.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "km"}}
+  - name: satellite
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: '''Swarm-A'''
+    datatype: String
+    description: Satellite the initial state belongs to ('Swarm-A', from the swarma- density product for the same case).
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "csv", "raw": {"path": "lake/STORM-AI/warmup/v2/wu001_to_wu715-initial_states.csv"}, "parse": {"delimiter": ",", "header": true}, "transforms": [{"op": "other", "description": "add the constant satellite 'Swarm-A'"}], "grain": ["File ID"], "doc_refs": [], "note": "715 rows, one per case, 2014-01-31 .. 2019-12-31, no duplicate File ID. Orbits are sun-synchronous at 436-502 km altitude with 87.3-91.1 deg inclination, consistent with the Swarm-A orbit of the SWARMA density product."}
+- name: goes_xray_flux
+  source: SELECT *, regexp_extract(filename, 'goes-(wu[0-9]+)', 1) AS case_id FROM read_csv('lake/STORM-AI/warmup/v2/GOES/goes-wu*.csv', header=true, filename=true)
+  primary_key:
+  - case_id
+  - Timestamp
+  description: 'GOES X-ray sensor (XRS) 1-minute irradiance for two STORM-AI warmup windows in 2016: XRS-A (0.05-0.4 nm) and XRS-B (0.1-0.8 nm).'
+  fields:
+  - name: Timestamp
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: Timestamp
+    datatype: DateTime
+    dimension:
+      is_time: true
+    description: Minute of observation (UTC).
+  - name: xrsa_flux
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: xrsa_flux
+    datatype: Float
+    description: XRS-A irradiance.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "W/m^2"}, "note": "1e-9 W/m^2 is the instrument floor used for below-detection values."}
+  - name: xrsa_flux_observed
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: xrsa_flux_observed
+    datatype: Float
+    description: XRS-A irradiance with the electron background removed (as published).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "W/m^2"}}
+  - name: xrsa_flux_electrons
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: xrsa_flux_electrons
+    datatype: Float
+    description: Modelled electron contribution to XRS-A.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "W/m^2"}}
+  - name: xrsb_flux
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: xrsb_flux
+    datatype: Float
+    description: XRS-B irradiance.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "W/m^2"}, "note": "1e-9 W/m^2 is the instrument floor used for below-detection values."}
+  - name: xrsb_flux_observed
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: xrsb_flux_observed
+    datatype: Float
+    description: XRS-B irradiance with the electron background removed.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "W/m^2"}}
+  - name: xrsb_flux_electrons
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: xrsb_flux_electrons
+    datatype: Float
+    description: Modelled electron contribution to XRS-B.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "W/m^2"}}
+  - name: xrsa_flag
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: xrsa_flag
+    datatype: Integer
+    description: Raw quality-flag bit mask of the XRS-A sample (values 16-22 in these files).
+  - name: xrsb_flag
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: xrsb_flag
+    datatype: Integer
+    description: Raw quality-flag bit mask of the XRS-B sample (values 16-22 in these files).
+  - name: xrsa_num
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: xrsa_num
+    datatype: Integer
+    description: Number of 1-minute averages entering the XRS-A sample.
+  - name: xrsb_num
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: xrsb_num
+    datatype: Integer
+    description: Number of 1-minute averages entering the XRS-B sample.
+  - name: xrsa_flag_excluded
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: xrsa_flag_excluded
+    datatype: Integer
+    description: Excluded-sample flag mask for XRS-A.
+  - name: xrsb_flag_excluded
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: xrsb_flag_excluded
+    datatype: Integer
+    description: Excluded-sample flag mask for XRS-B.
+  - name: case_id
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: case_id
+    datatype: String
+    description: Warmup case identifier (wu334 or wu335) parsed from the file name.
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "csv", "raw": {"path": "lake/STORM-AI/warmup/v2/GOES/goes-wu334-*.csv, lake/STORM-AI/warmup/v2/GOES/goes-wu335-*.csv"}, "parse": {"delimiter": ",", "header": true, "filename_column": true, "na_values": {"1e-09": "below-detection floor (not a missing-value code but a physical clamp)"}}, "transforms": [{"op": "split_column", "description": "extract case_id from the file name (goes-wuNNN-YYYYMMDD_to_YYYYMMDD.csv)"}], "grain": ["case_id", "Timestamp"], "note": "2 files x 86,401 minutes = 172,802 rows. The windows (2016-08-24..10-23 and 2016-08-27..10-26) overlap for 57 days, so the same minute occurs in both cases; (case_id, Timestamp) is unique. Flag semantics are not documented in the lake - recorded as low confidence."}
+- name: tiegcm_grid_axes
+  source: SELECT * FROM read_npz_axes('lake/mock_tiegcm_grid_sept2019.npz')
+  primary_key:
+  - axis
+  - index
+  description: Coordinate axes of the mock TIE-GCM grid for September 2019 stored in a NumPy .npz archive; the archive holds only the three axes, no density values.
+  fields:
+  - name: axis
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: axis
+    datatype: String
+    description: 'Axis name: ''lat'', ''lon'' or ''alt''.'
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"value_labels": {"lat": "geographic latitude", "lon": "geographic longitude", "alt": "altitude"}}
+  - name: index
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: index
+    datatype: Integer
+    description: 1-based position along the axis.
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "1"}}
+  - name: coordinate
+    expression:
+      dialects:
+      - dialect: ANSI_SQL
+        expression: coordinate
+    datatype: Float
+    description: Axis coordinate value (degrees for lat/lon, km for alt).
+    custom_extensions:
+    - vendor_name: EOB
+      data: |-
+        {"unit": {"fixed": "see axis"}}
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"source_kind": "array", "raw": {"path": "lake/mock_tiegcm_grid_sept2019.npz"}, "parse": {"arrays": {"lat_grid": "36 float64, -87.5 .. 87.5 by 5 deg", "lon_grid": "72 int64, 0 .. 355 by 5 deg", "alt_grid": "15 float64, 100 .. 300 km"}}, "transforms": [{"op": "unpivot", "description": "each one-dimensional array becomes (axis, index, coordinate) rows"}], "grain": ["axis", "index"], "note": "123 rows (36 + 72 + 15). The file name says 'mock', and the archive contains no density field, so this is a model grid definition rather than an observation table."}
+relationships:
+- name: omni2_storm_kp_to_omni2_hourly
+  from: omni2_storm_kp
+  to: omni2_hourly
+  from_columns:
+  - Year
+  - DOY
+  - Hour
+  to_columns:
+  - Year
+  - DOY
+  - Hour
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"join_type": "equi", "cardinality": "many_to_one", "note": "24/24 storm-day rows match exactly one OMNI2 hour; Kp values are identical on both sides (verified max abs difference 0)."}
+- name: omni2_storm_flow_pressure_to_omni2_hourly
+  from: omni2_storm_flow_pressure
+  to: omni2_hourly
+  from_columns:
+  - Year
+  - DOY
+  - Hour
+  to_columns:
+  - Year
+  - DOY
+  - Hour
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"join_type": "equi", "cardinality": "many_to_one", "note": "24/24 rows match; flow-pressure values identical on both sides (verified max abs difference 0)."}
+- name: swarm_acc_to_omni2_hourly
+  from: swarm_acc_calibrated
+  to: omni2_hourly
+  from_columns:
+  - time
+  to_columns:
+  - timestamp
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"join_type": "range", "cardinality": "many_to_one", "condition": "omni2_hourly.timestamp <= swarm_acc_calibrated.time AND swarm_acc_calibrated.time < omni2_hourly.timestamp + INTERVAL 1 HOUR", "note": "All 86,400 one-second samples of 2024-05-11 fall inside one of the 24 OMNI2 hours of that day."}
+- name: swarmb_density_to_omni2_hourly
+  from: swarmb_orbit_density
+  to: omni2_hourly
+  from_columns:
+  - Timestamp
+  to_columns:
+  - timestamp
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"join_type": "range", "cardinality": "many_to_one", "condition": "omni2_hourly.timestamp <= swarmb_orbit_density.Timestamp AND swarmb_orbit_density.Timestamp < omni2_hourly.timestamp + INTERVAL 1 HOUR", "note": "30 s density samples match the covering OMNI2 hour; omni2_hourly covers 2023-2024 so all 2024 Swarm-B samples have a partner."}
+- name: storm_density_to_storm_omni2
+  from: storm_warmup_density
+  to: storm_warmup_omni2
+  from_columns:
+  - case_id
+  to_columns:
+  - case_id
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"join_type": "other", "cardinality": "many_to_many", "condition": "storm_warmup_density.case_id = storm_warmup_omni2.case_id", "note": "Case-level link only: for all 715 cases the 3-day density window starts exactly where the 60-day solar-wind window ends, so the two windows are adjacent but do not overlap and a time-range join would match only the boundary hour (4,290 of 309,595 density rows). Joining on case_id returns the whole 1,441 x 433 case block."}
+- name: goes_to_storm_omni2
+  from: goes_xray_flux
+  to: storm_warmup_omni2
+  from_columns:
+  - case_id
+  - Timestamp
+  to_columns:
+  - case_id
+  - Timestamp
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"join_type": "range", "cardinality": "many_to_one", "condition": "goes_xray_flux.case_id = storm_warmup_omni2.case_id AND storm_warmup_omni2.Timestamp <= goes_xray_flux.Timestamp AND goes_xray_flux.Timestamp < storm_warmup_omni2.Timestamp + INTERVAL 1 HOUR", "note": "GOES windows are exactly the OMNI2 windows of cases wu334 and wu335 (same file-name date range)."}
+- name: storm_omni2_to_initial_state
+  from: storm_warmup_omni2
+  to: storm_warmup_initial_state
+  from_columns:
+  - case_id
+  to_columns:
+  - File ID
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"join_type": "equi", "cardinality": "many_to_one", "note": "Pure case-key join (1,441 OMNI2 hours per case to one initial state); the initial state epoch is 3-21 days after the OMNI2 window end, so no time predicate applies."}
+- name: storm_density_to_initial_state
+  from: storm_warmup_density
+  to: storm_warmup_initial_state
+  from_columns:
+  - case_id
+  to_columns:
+  - File ID
+  custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"join_type": "equi", "cardinality": "many_to_one", "note": "Case-key join: 433 density samples per case to the case's single initial state."}
+metrics:
+- name: mean_neutral_density
+  expression:
+    dialects:
+    - dialect: ANSI_SQL
+      expression: AVG(swarmb_orbit_density.Density_kg_m3)
+  datatype: Float
+  description: Mean Swarm-B thermospheric neutral mass density over the available 2024 samples (kg/m^3).
+- name: max_kp_index
+  expression:
+    dialects:
+    - dialect: ANSI_SQL
+      expression: MAX(omni2_hourly.Kp)
+  datatype: Float
+  description: Largest hourly Kp index in the OMNI2 2023-2024 extract (0-9 scale).
+- name: mean_solar_wind_speed
+  expression:
+    dialects:
+    - dialect: ANSI_SQL
+      expression: AVG(omni2_hourly.SW_Plasma_Speed_km_s)
+  datatype: Float
+  description: Mean solar-wind bulk speed over the OMNI2 2023-2024 hours (km/s).
+custom_extensions:
+- vendor_name: EOB
+  data: |-
+    {"eob_version": "0.2", "source": {"dataset": "kramabench", "item": "astronomy"}, "provenance": {"method": "llm", "author": "ontology-builder"}}

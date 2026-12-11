@@ -1,0 +1,174 @@
+# Mapping layer - binds semantic-layer columns to ontology concepts and relationships.
+version: 0.2.0.dev0
+name: atliq_hardware_sales_mapping
+ontology_ref: {name: AtliqHardwareSales, iri: ./101102807.ontology.yaml}
+semantic_model_ref: {name: atliq_hardware_sales, iri: ./101102807.semantic_model.yaml}
+concept_mappings:
+  - concept: Product
+    object_mappings:
+      - referent_mappings:
+          - {relationship: key, expression: products.product_code}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: key, expression: products.product_code}
+        children:
+          - relationship: product_type
+            object_mapping: {concept: ProductType, expression: products.product_type}
+  - concept: Customer
+    object_mappings:
+      - referent_mappings:
+          - {relationship: key, expression: customers.customer_code}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: key, expression: customers.customer_code}
+        children:
+          - relationship: name
+            object_mapping: {concept: CustomerName, expression: customers.custmer_name}
+          - relationship: customer_type
+            object_mapping: {concept: CustomerType, expression: customers.customer_type}
+  - concept: Market
+    object_mappings:
+      - referent_mappings:
+          - {relationship: key, expression: markets.markets_code}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: key, expression: markets.markets_code}
+        children:
+          - relationship: name
+            object_mapping: {concept: MarketName, expression: markets.markets_name}
+          - relationship: zone
+            object_mapping: {concept: SalesZone, expression: markets.zone}
+  # Months are derived from the calendar's month-start column, which is also a calendar row.
+  - concept: Month
+    object_mappings:
+      - referent_mappings:
+          - {relationship: start_date, expression: calendar.cy_date}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: start_date, expression: calendar.cy_date}
+        children:
+          - relationship: year
+            object_mapping: {concept: YearNumber, expression: calendar.year}
+          - relationship: month_name
+            object_mapping: {concept: MonthName, expression: calendar.month_name}
+          - relationship: label
+            object_mapping: {concept: MonthLabel, expression: calendar.date_yy_mmm}
+  - concept: CalendarDay
+    object_mappings:
+      - referent_mappings:
+          - {relationship: date, expression: calendar.date}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: date, expression: calendar.date}
+        children:
+          - relationship: month
+            object_mapping:
+              concept: Month
+              referent_mappings:
+                - {relationship: start_date, expression: calendar.cy_date}
+  - concept: SaleLine
+    object_mappings:
+      - referent_mappings:
+          - relationship: product
+            referent_mappings:
+              - {relationship: key, expression: sales_transactions.product_code}
+          - relationship: customer
+            referent_mappings:
+              - {relationship: key, expression: sales_transactions.customer_code}
+          - relationship: market
+            referent_mappings:
+              - {relationship: key, expression: sales_transactions.market_code}
+          - {relationship: order_date, expression: sales_transactions.order_date}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - relationship: product
+              referent_mappings:
+                - {relationship: key, expression: sales_transactions.product_code}
+            - relationship: customer
+              referent_mappings:
+                - {relationship: key, expression: sales_transactions.customer_code}
+            - relationship: market
+              referent_mappings:
+                - {relationship: key, expression: sales_transactions.market_code}
+            - {relationship: order_date, expression: sales_transactions.order_date}
+        children:
+          - relationship: product
+            object_mapping:
+              concept: Product
+              referent_mappings:
+                - {relationship: key, expression: sales_transactions.product_code}
+          - relationship: customer
+            object_mapping:
+              concept: Customer
+              referent_mappings:
+                - {relationship: key, expression: sales_transactions.customer_code}
+          - relationship: market
+            object_mapping:
+              concept: Market
+              referent_mappings:
+                - {relationship: key, expression: sales_transactions.market_code}
+          - relationship: order_date
+            object_mapping:
+              concept: CalendarDay
+              referent_mappings:
+                - {relationship: date, expression: sales_transactions.order_date}
+          - relationship: quantity
+            object_mapping: {concept: UnitsSold, expression: sales_transactions.sales_qty}
+          - relationship: sales_amount
+            object_mapping: {concept: LocalCurrencyAmount, expression: sales_transactions.sales_amount}
+          - relationship: currency
+            object_mapping: {concept: CurrencyCode, expression: sales_transactions.currency}
+          - relationship: margin_rate
+            object_mapping: {concept: MarginRate, expression: sales_transactions.profit_margin_percentage}
+          - relationship: gross_profit
+            object_mapping: {concept: MoneyINR, expression: sales_transactions.profit_margin}
+          - relationship: cost
+            object_mapping: {concept: MoneyINR, expression: sales_transactions.cost_price}
+          - relationship: revenue_inr
+            object_mapping: {concept: MoneyINR, expression: sales_transactions.norm_sales_amount}
+  # The parameter list is mapped as entities so a selected target can be identified, but it links to no sale.
+  - concept: ProfitTargetOption
+    object_mappings:
+      - referent_mappings:
+          - {relationship: target_rate, expression: profit_target.Profit Target}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: target_rate, expression: profit_target.Profit Target}
+custom_extensions:
+  - vendor_name: EOB
+    data: |
+      {"eob_version": "0.2",
+       "provenance": {"method": "llm", "author": "ontology-agent"},
+       "annotations": [
+         {"target": "SaleLine", "confidence": 0.85,
+          "description": "One row of sales_transactions, keyed by product, customer, market and order date.",
+          "note": "Grain check - product_code + customer_code + market_code + order_date is unique for 148,183 of 148,395 rows; the remaining 212 rows (0.14%) are separate lines of the same product/customer/market/day and differ only in sales_amount, so the declared business identifier is not perfectly unique. Adding sales_amount makes the row unique, but a measure is deliberately not used as part of an entity identifier."},
+         {"target": "SaleLine.sales_amount", "confidence": 0.95,
+          "description": "Line revenue in the transaction currency, not comparable across rows until normalised to INR.",
+          "note": "Declared as LocalCurrencyAmount with the currency taken from the same row (EOB unit from_column sales_transactions.currency); revenue_inr carries the INR-normalised value."},
+         {"target": "SaleLine.margin_rate", "confidence": 0.9,
+          "description": "Line gross margin as a fraction of normalised revenue, on the same scale as a profit target.",
+          "note": "profit_margin = norm_sales_amount * profit_margin_percentage on all rows, so the rate is applied to the INR amount and not to the local-currency amount."},
+         {"target": "Product", "confidence": 0.9,
+          "description": "Product master, a partial extract covering Prod001-Prod279.",
+          "note": "59 of the 338 product codes used by sales lines (36.8% of rows) have no Product instance; the semantic relationship is still the intended foreign key, so it is mapped as a left join and those rows keep a null product."},
+         {"target": "Month", "confidence": 0.9,
+          "description": "Calendar month derived from the calendar's cy_date column.",
+          "note": "No month table exists in the lake; each distinct month-start value of the daily calendar is one Month, and the day-to-month hierarchy is the calendar self-join from cy_date to date."},
+         {"target": "ProfitTargetOption", "nl_only": true, "confidence": 0.8,
+          "description": "Profit targets are a standalone what-if list, not a dimension of sales. A sales line meets a target when SaleLine.margin_rate is greater than or equal to ProfitTargetOption.target_rate; this is a comparison applied at query time, so no key relationship is declared between profit_target and sales_transactions.",
+          "note": "The file holds the 21 values -5%..+15% on a 1% grid (float noise such as 3.47e-18 for 0.00), typical of a generated parameter table. Modelling it as a range join would fan every sales line out to all matching targets and would misrepresent the BI model, so the implied non-equi predicate is recorded here instead of as a semantic relationship."},
+         {"target": "Market.name", "confidence": 0.9,
+          "description": "Market names are not unique - both Mark007 and Mark013 are named Bhopal - so market-level aggregation must be done on the code.",
+          "note": "Observed in lake/sales markets.csv."},
+         {"target": "Customer.name", "confidence": 0.95,
+          "description": "Customer names come from the source column custmer_name, whose header is misspelled.",
+          "note": "Physical column name preserved from the CSV header."}
+       ]}

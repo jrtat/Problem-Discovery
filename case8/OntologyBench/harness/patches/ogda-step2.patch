@@ -1,0 +1,133 @@
+--- a/ogda/agent.py
++++ b/ogda/agent.py
+@@ -39,9 +39,10 @@
+ TRUNCATED_NOTE = ("Your previous response was cut off at the output token limit, so none of it ran. "
+                   "Send a shorter step: keep the thought brief and split long work over several steps, "
+                   "keeping intermediate results in variables.")
+-LAST_STEPS = 3  # From this many remaining steps, each observation says how many remain.
+-STEPS_NOTE = ("{left} of {total} steps remain. Work that no accepted answer holds is lost when the steps run out: "
+-              "call final_answer with the best result you have before then.")
++LAST_STEPS = 6  # From this many remaining steps, each observation says how many remain.
++STEPS_NOTE = ("{left} of {total} steps remain. Stop exploring new Files and call submit(...) or final_answer(...) now "
++              "for the Files you have already inspected (even 1-2 Files is enough; unsubmitted work is lost when steps "
++              "run out, and remaining Files stay in the queue for the next visit).")
+ CODE_TOOL_NOTE = ("Run code by calling the `code` function: put your reasoning in `thought` and the Python source in "
+                   "`code`. Call `code` in every step, also for final_answer(...).")
+ NO_CALL_NOTE = "Your response called no `code` function, so nothing ran. Call `code` with the Python for this step."
+--- a/ogda/construction.py
++++ b/ogda/construction.py
+@@ -156,6 +156,35 @@
+         self.log("iteration_end", iteration=pending["iteration"], stage=stage,
+                  new_accepted=sum(c.status in {"verified", "accepted"} for c in claims),
+                  unresolved=progress["remaining_work"])
++        if stage == "induction":
++            if progressed:
++                progress.pop("override_batch_size", None)
++                progress["incomplete_streak"] = 0
++            else:
++                streak = progress["incomplete_streak"] = progress.get("incomplete_streak", 0) + 1
++                batch_files = [induction.relative(p, self.store.lake_root) for p in pending["task"].get("files", [])
++                               if induction.relative(p, self.store.lake_root) not in progress["files"]]
++                if streak <= 6 and len(batch_files) > 1:
++                    next_size = max(1, len(batch_files) // 2)
++                    progress["override_batch_size"] = next_size
++                    self.log("proposer_incomplete_retry", iteration=pending["iteration"],
++                             previous_batch=len(batch_files), next_batch=next_size, streak=streak)
++                    del progress["pending_iteration"]
++                    self.store.save(ontology)
++                    return None
++                if streak <= 6 and len(batch_files) == 1:
++                    stuck = batch_files[0]
++                    progress["files"][stuck] = {
++                        "status": "unresolved",
++                        "reason": "Proposer did not submit a disposition within max_steps",
++                    }
++                    if stuck in progress["groups"]:
++                        induction.fan_out(self, ontology, progress, pending, stuck)
++                    progress.pop("override_batch_size", None)
++                    self.log("file_skipped_incomplete", iteration=pending["iteration"], path=stuck, streak=streak)
++                    del progress["pending_iteration"]
++                    self.store.save(ontology)
++                    return None
+         del progress["pending_iteration"]
+         self.store.save(ontology)
+         return None if progressed else "proposer_incomplete"
+--- a/ogda/induction.py
++++ b/ogda/induction.py
+@@ -61,7 +61,19 @@
+         progress["seen"] += fresh
+     waiting = {m for rep, members in progress["groups"].items() if rep not in progress["files"] for m in members}
+     queue = [path for path in progress["seen"] if path not in progress["files"] and path not in waiting]
+-    return batches(queue, run.config.files_per_visit)[0] if queue else []
++    if not queue:
++        return []
++    batch_size = progress.get("override_batch_size") or run.config.files_per_visit
++    layout_sizes = {rep: len(members) + 1 for rep, members in progress["groups"].items()}
++    batch = batches(queue, batch_size, layout_sizes=layout_sizes)[0]
++    if len(batch) > 1:
++        excel_exts = {".xlsx", ".xlsm"}
++        if Path(batch[0]).suffix.lower() in excel_exts:
++            return batch[:1]
++        for idx, p in enumerate(batch):
++            if Path(p).suffix.lower() in excel_exts:
++                return batch[:idx]
++    return batch
+ 
+ 
+ def task(run, harness: Harness, progress: dict, files: list[str]) -> dict:
+--- a/ogda/lake.py
++++ b/ogda/lake.py
+@@ -107,9 +107,11 @@
+     return ref, None
+ 
+ 
+-def batches(files: list[str], size: int) -> list[list[str]]:
++def batches(files: list[str], size: int, layout_sizes: dict[str, int] | None = None) -> list[list[str]]:
+     """Group Files by directory, prioritizing Documentation candidates in each group.
+ 
++    When `layout_sizes` is given, directories and files with larger multi-file layout groups and standard tabular
++    formats are scheduled ahead of single opaque/non-tabular files so high-coverage tables are induced first.
+     Names affect visit order only; the Proposer must establish whether a candidate is Documentation.
+     """
+     if size < 1:
+@@ -117,8 +119,27 @@
+     groups: dict[str, list[str]] = {}
+     for path in files:
+         groups.setdefault(str(Path(path).parent), []).append(path)
+-    ordered = [sorted(group, key=lambda path: (not documentation_candidate(path), path))
+-               for _, group in sorted(groups.items())]
++    if layout_sizes is None:
++        ordered = [sorted(group, key=lambda path: (not documentation_candidate(path), path))
++                   for _, group in sorted(groups.items())]
++        return [group[i:i + size] for group in ordered for i in range(0, len(group), size)]
++
++    tabular_exts = TABULAR | {".parquet"}
++
++    def _file_key(path: str) -> tuple:
++        gsize = layout_sizes.get(path, 1)
++        is_doc = documentation_candidate(path)
++        is_tab = Path(path).suffix.lower() in tabular_exts
++        return (not is_doc, -(gsize if gsize > 1 else 0), not is_tab, path)
++
++    def _dir_key(item: tuple[str, list[str]]) -> tuple:
++        directory, group = item
++        max_group = max((layout_sizes.get(p, 1) for p in group), default=1)
++        has_tab = any(Path(p).suffix.lower() in tabular_exts for p in group)
++        has_doc = any(documentation_candidate(p) for p in group)
++        return (-(max_group if max_group > 1 else 0), not has_tab, not has_doc, directory)
++
++    ordered = [sorted(group, key=_file_key) for _, group in sorted(groups.items(), key=_dir_key)]
+     return [group[i:i + size] for group in ordered for i in range(0, len(group), size)]
+ 
+ 
+--- a/ogda/sandbox/executor.py
++++ b/ogda/sandbox/executor.py
+@@ -35,6 +35,8 @@
+ IMPORTS = ["pandas", "numpy", "numpy.*", "scipy", "scipy.*", "statsmodels", "statsmodels.*", "pathlib", "os", "posixpath", "glob", "shutil", "io", "json", "csv", "math", "statistics", "datetime",
+            "re", "collections", "itertools", "sqlite3", "duckdb", "time", "openpyxl", "yaml",
+            "struct", "zlib", "gzip", "bz2", "lzma", "zipfile", "tarfile", "tempfile",
++           "html", "html.*", "xml", "xml.*", "lxml", "lxml.*", "urllib.parse", "unicodedata",
++           "string", "decimal", "fractions", "dataclasses", "typing",
+            # Geospatial Files (GeoPackage, shapefile) and their coordinate systems, CDF, TLE orbits, NRLMSISE-00.
+            "geopandas", "geopandas.*", "shapely", "shapely.*", "pyogrio", "pyogrio.*", "pyproj", "pyproj.*",
+            "cdflib", "cdflib.*", "sgp4", "sgp4.*", "skyfield", "skyfield.*", "pymsis", "pymsis.*"]

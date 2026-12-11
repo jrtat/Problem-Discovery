@@ -1,0 +1,271 @@
+version: 0.2.0.dev0
+name: Superstore
+description: >-
+  Ontology for US Superstore retail sales: orders and their line items,
+  region-scoped customers and products, and the values used for money,
+  quantities, discounts, dates, shipping and geography.
+ontology:
+  - concept: RowID
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate integer identifier of an order line.
+
+  - concept: OrderID
+    type: ValueType
+    extends: [String]
+    description: Business identifier shared by all line items of one order.
+
+  - concept: CustomerID
+    type: ValueType
+    extends: [String]
+    description: Customer identifier printed on a regional customer record; it is not unique without the region.
+
+  - concept: ProductID
+    type: ValueType
+    extends: [String]
+    description: Product identifier printed on a regional product entry; it is not unique without the region.
+
+  - concept: CustomerName
+    type: ValueType
+    extends: [String]
+    description: Display name of a customer.
+
+  - concept: ProductName
+    type: ValueType
+    extends: [String]
+    description: Display name of a product in one regional catalog; the same Product ID may use different names in different regions.
+
+  - concept: SegmentName
+    type: ValueType
+    extends: [String]
+    requires:
+      - "SegmentName IN ('Consumer', 'Corporate', 'Home Office')"
+    description: Market segment to which a customer belongs.
+
+  - concept: RegionName
+    type: ValueType
+    extends: [String]
+    requires:
+      - "RegionName IN ('Central', 'East', 'South', 'West')"
+    description: US sales region used to partition customers, products and orders.
+
+  - concept: CityName
+    type: ValueType
+    extends: [String]
+    description: City name of a customer location.
+
+  - concept: StateName
+    type: ValueType
+    extends: [String]
+    description: US state name of a customer location.
+
+  - concept: PostalCode
+    type: ValueType
+    extends: [Integer]
+    requires:
+      - "PostalCode >= 0"
+      - "PostalCode <= 99999"
+    description: US ZIP code of a customer location, held as an integer so leading zeros are not preserved.
+
+  - concept: CountryName
+    type: ValueType
+    extends: [String]
+    requires:
+      - "CountryName = 'United States'"
+    description: Country name of a customer location.
+
+  - concept: CategoryName
+    type: ValueType
+    extends: [String]
+    requires:
+      - "CategoryName IN ('Furniture', 'Office Supplies', 'Technology')"
+    description: Top-level product category.
+
+  - concept: SubCategoryName
+    type: ValueType
+    extends: [String]
+    requires:
+      - "SubCategoryName IN ('Accessories', 'Appliances', 'Art', 'Binders', 'Bookcases', 'Chairs', 'Copiers', 'Envelopes', 'Fasteners', 'Furnishings', 'Labels', 'Machines', 'Paper', 'Phones', 'Storage', 'Supplies', 'Tables')"
+    description: Product sub-category within a category.
+
+  - concept: ShipMode
+    type: ValueType
+    extends: [String]
+    requires:
+      - "ShipMode IN ('Standard Class', 'Second Class', 'First Class', 'Same Day')"
+    description: Shipping service class selected for an order.
+
+  - concept: MoneyUSD
+    type: ValueType
+    extends: [Decimal]
+    description: Monetary amount in US dollars; it may be negative for profit.
+
+  - concept: Quantity
+    type: ValueType
+    extends: [Integer]
+    requires:
+      - "Quantity >= 1"
+      - "Quantity <= 14"
+    description: Count of units sold on an order line.
+
+  - concept: DiscountRate
+    type: ValueType
+    extends: [Decimal]
+    requires:
+      - "DiscountRate >= 0"
+      - "DiscountRate <= 1"
+    description: Fractional discount applied to an order line, where 0.2 means 20 percent off rather than 20 percent points.
+
+  - concept: OrderDate
+    type: ValueType
+    extends: [Date]
+    description: Calendar date on which an order was placed.
+
+  - concept: ShipDate
+    type: ValueType
+    extends: [Date]
+    description: Calendar date on which an order was shipped; it is on or after the order date.
+
+  - concept: Event
+    type: EntityType
+    description: EOB convention root for entities that represent events.
+
+  - concept: Customer
+    type: EntityType
+    identify_by: [customer_id, region]
+    description: >-
+      A customer record as maintained in one sales region. Customer ID plus
+      Region identifies the record; the same Customer ID can occur in several
+      regions with a region-specific city, state and postal code.
+    relationships:
+      - name: customer_id
+        roles: [{concept: CustomerID}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} is identified by {CustomerID}']
+      - name: region
+        roles: [{concept: RegionName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} is recorded in {RegionName}']
+      - name: name
+        roles: [{concept: CustomerName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} is named {CustomerName}']
+      - name: segment
+        roles: [{concept: SegmentName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} belongs to segment {SegmentName}']
+      - name: city
+        roles: [{concept: CityName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} is located in city {CityName}']
+      - name: state
+        roles: [{concept: StateName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} is located in state {StateName}']
+      - name: postal_code
+        roles: [{concept: PostalCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} has postal code {PostalCode}']
+      - name: country
+        roles: [{concept: CountryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} is located in {CountryName}']
+
+  - concept: Product
+    type: EntityType
+    identify_by: [product_id, region]
+    description: >-
+      A product catalog entry as maintained in one sales region. Product ID plus
+      Region identifies the entry; category and sub-category are region-invariant,
+      while the display name may differ across regions.
+    relationships:
+      - name: product_id
+        roles: [{concept: ProductID}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} is identified by {ProductID}']
+      - name: region
+        roles: [{concept: RegionName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} is offered in {RegionName}']
+      - name: name
+        roles: [{concept: ProductName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} is named {ProductName}']
+      - name: category
+        roles: [{concept: CategoryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} belongs to category {CategoryName}']
+      - name: subcategory
+        roles: [{concept: SubCategoryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} belongs to sub-category {SubCategoryName}']
+
+  - concept: Order
+    type: EntityType
+    extends: [Event]
+    identify_by: [order_id]
+    description: >-
+      A customer order with its order date, ship date, shipping mode, customer
+      and sales region; it groups one or more order lines.
+    relationships:
+      - name: order_id
+        roles: [{concept: OrderID}]
+        multiplicity: OneToOne
+        verbalizes: ['{Order} is identified by {OrderID}']
+      - name: order_date
+        roles: [{concept: OrderDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Order} was placed on {OrderDate}']
+      - name: ship_date
+        roles: [{concept: ShipDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Order} was shipped on {ShipDate}']
+      - name: ship_mode
+        roles: [{concept: ShipMode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Order} uses shipping mode {ShipMode}']
+      - name: customer
+        roles: [{concept: Customer}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Order} is placed by {Customer}']
+      - name: region
+        roles: [{concept: RegionName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Order} is booked in {RegionName}']
+
+  - concept: OrderLine
+    type: EntityType
+    extends: [Event]
+    identify_by: [line_id]
+    description: >-
+      A single line item of an order, giving the product- and line-level
+      quantity, sales, discount and profit. Also called a sale or sales line.
+    relationships:
+      - name: line_id
+        roles: [{concept: RowID}]
+        multiplicity: OneToOne
+        verbalizes: ['{OrderLine} is identified by {RowID}']
+      - name: order
+        roles: [{concept: Order}]
+        multiplicity: ManyToOne
+        verbalizes: ['{OrderLine} belongs to {Order}']
+      - name: product
+        roles: [{concept: Product}]
+        multiplicity: ManyToOne
+        verbalizes: ['{OrderLine} is for {Product}']
+      - name: quantity
+        roles: [{concept: Quantity}]
+        multiplicity: ManyToOne
+        verbalizes: ['{OrderLine} has quantity {Quantity}']
+      - name: sales_amount
+        roles: [{concept: MoneyUSD}]
+        multiplicity: ManyToOne
+        verbalizes: ['{OrderLine} has sales amount {MoneyUSD}']
+      - name: discount
+        roles: [{concept: DiscountRate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{OrderLine} has discount {DiscountRate}']
+      - name: profit
+        roles: [{concept: MoneyUSD}]
+        multiplicity: ManyToOne
+        verbalizes: ['{OrderLine} has profit {MoneyUSD}']

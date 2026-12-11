@@ -1,0 +1,133 @@
+# Demonstrates EOB extensions: conditional mappings, non-equi joins, value labels, Power BI relationship attributes, and nl_only fallback.
+# Four compact illustrative scenarios combined with example table/column names.
+version: 0.2.0.dev0
+name: ext_demo
+custom_extensions:
+  - vendor_name: EOB
+    data: '{"eob_version": "0.2", "provenance": {"method": "human", "author": "example"}}'
+datasets:
+  # (1) EAV long table: meaning of `value` depends on `line_item` (melted financial statement style)
+  - name: fin_facts
+    source: "SELECT * FROM (UNPIVOT raw.segment_table ON COLUMNS(* EXCLUDE (line_item, segment)) INTO NAME period VALUE value)"
+    primary_key: [line_item, segment, period]
+    fields:
+      - name: line_item
+        expression: {dialects: [{dialect: ANSI_SQL, expression: line_item}]}
+        datatype: String
+      - name: segment
+        expression: {dialects: [{dialect: ANSI_SQL, expression: segment}]}
+        datatype: String
+      - name: period
+        expression: {dialects: [{dialect: ANSI_SQL, expression: period}]}
+        datatype: String
+        dimension: {is_time: true}
+      - name: value
+        expression: {dialects: [{dialect: ANSI_SQL, expression: value}]}
+        datatype: Decimal
+        description: Reported amount; meaning depends on line_item
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "USD", "scale": 1000000},
+               "polysemous": {"discriminator": "fin_facts.line_item",
+                              "description": "The concept of this value is given by line_item, see conditional_mappings"}}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "html_table",
+           "transforms": [{"op": "unpivot", "description": "period header columns -> (period, value) rows"}],
+           "grain": ["line_item", "segment", "period"]}
+  # (2) Non-equi join: 3-hour Kp index intervals vs arbitrary timestamp density observations
+  - name: kp_index
+    source: "SELECT * FROM read_csv('omni2/omni2_Kp_Index.lst', delim=' ')"
+    primary_key: [window_start]
+    fields:
+      - name: window_start
+        expression: {dialects: [{dialect: ANSI_SQL, expression: window_start}]}
+        datatype: DateTime
+      - name: kp
+        expression: {dialects: [{dialect: ANSI_SQL, expression: kp}]}
+        datatype: Integer
+  - name: density
+    source: "SELECT * FROM read_csv('swarmb/*.txt', comment='#')"
+    primary_key: [ts]
+    fields:
+      - name: ts
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ts}]}
+        datatype: DateTime
+      - name: dens
+        expression: {dialects: [{dialect: ANSI_SQL, expression: dens}]}
+        datatype: Float
+  # (3) Value labels (BIRD value_description style)
+  - name: patients
+    source: thrombosis.Patient
+    primary_key: [ID]
+    fields:
+      - name: ID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ID}]}
+        datatype: Integer
+      - name: SEX
+        expression: {dialects: [{dialect: ANSI_SQL, expression: SEX}]}
+        datatype: String
+        description: Sex of the patient
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"M": "male", "F": "female"}}'
+      - name: Admission
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Admission}]}
+        datatype: String
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"+": "admitted (inpatient)", "-": "followed at outpatient clinic"},
+               "description": "Empty string also occurs and means unknown"}
+  # (4) Power BI: two relationships from the same fact table to the date table, one inactive
+  - name: orders
+    source: raw.Orders
+    primary_key: [OrderID]
+    fields:
+      - name: OrderID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: OrderID}]}
+      - name: OrderDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: OrderDate}]}
+        datatype: Date
+      - name: ShipDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ShipDate}]}
+        datatype: Date
+  - name: dates
+    source: raw.Date
+    primary_key: [Date]
+    fields:
+      - name: Date
+        expression: {dialects: [{dialect: ANSI_SQL, expression: Date}]}
+        datatype: Date
+relationships:
+  - name: density_to_kp
+    from: density
+    to: kp_index
+    from_columns: [ts]              # columns involved in join; full predicate in EOB condition
+    to_columns: [window_start]
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"join_type": "range",
+           "condition": "kp_index.window_start <= density.ts AND density.ts < kp_index.window_start + INTERVAL 3 HOUR",
+           "description": "Each density sample falls into exactly one 3-hour Kp window"}
+  - name: orders_to_dates_order
+    from: orders
+    to: dates
+    from_columns: [OrderDate]
+    to_columns: [Date]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"cardinality": "many_to_one", "cross_filter": "single", "active": true}'
+  - name: orders_to_dates_ship
+    from: orders
+    to: dates
+    from_columns: [ShipDate]
+    to_columns: [Date]
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"cardinality": "many_to_one", "cross_filter": "single", "active": false,
+           "description": "Inactive; activate only for ship-date analysis (USERELATIONSHIP in DAX)"}

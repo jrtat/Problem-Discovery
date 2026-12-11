@@ -1,0 +1,39 @@
+version: 0.2.0.dev0
+name: ext_demo_mapping
+ontology_ref: {name: ExtDemo, iri: ./ext_demo.ontology.yaml}
+semantic_model_ref: {name: ext_demo, iri: ./ext_demo.semantic_model.yaml}
+concept_mappings:
+  # Standard (whole-column) mappings written as usual
+  - concept: Patient
+    object_mappings:
+      - referent_mappings:
+          - {relationship: id, expression: patients.ID}
+    link_mappings:
+      - object_mapping:
+          referent_mappings:
+            - {relationship: id, expression: patients.ID}
+        children:
+          - relationship: sex
+            object_mapping: {concept: Sex, expression: patients.SEX}
+  - concept: Segment
+    object_mappings:
+      - referent_mappings:
+          - {relationship: name, expression: fin_facts.segment}
+custom_extensions:
+  - vendor_name: EOB
+    data: |
+      {"eob_version": "0.2",
+       "conditional_mappings": [
+         {"target": "Segment.revenue_in",
+          "when": "fin_facts.line_item IN ('Revenues', 'Total revenues', 'Net sales')",
+          "roles": {"Segment": "fin_facts.segment", "FiscalPeriod": "fin_facts.period", "Revenues": "fin_facts.value"},
+          "description": "Rows whose line item is a revenue line give segment revenue per period"},
+         {"target": "Segment.operating_income_in",
+          "when": "fin_facts.line_item = 'Operating income (loss)'",
+          "roles": {"Segment": "fin_facts.segment", "FiscalPeriod": "fin_facts.period", "OperatingIncomeLoss": "fin_facts.value"}}
+       ],
+       "annotations": [
+         {"target": "Segment", "nl_only": true,
+          "description": "Segments were reorganized in FY2024; 'Americas' before FY2024 covers both North and Latin America",
+          "note": "from 10-K Note 18; no structured way to express time-varying segment membership"}
+       ]}

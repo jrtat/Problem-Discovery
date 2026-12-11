@@ -1,0 +1,1401 @@
+# Semantic layer for the university lake (24 CSV files).
+# Each dataset corresponds to exactly one lake file; source is a read_csv query and EOB parse/raw record the physical path.
+version: 0.2.0.dev0
+name: university
+description: 'University operations: departments, campuses, buildings, people, courses, teaching, registrations, and grades.'
+ai_context:
+  instructions: Treat Denormalized dotted columns as copies of the entity they name. Grades is the canonical grade snapshot; grades_change and course_registration_insert are change logs. students_with_low_grades, course_catalog and professor_info are derived views that replicate base rows across teaching or campus-term combinations. Result is Pass when CGPA >= 2.50, but nine Pass rows carry letter grade F.
+  synonyms: [university, college, academic records, student information system]
+  examples: ['How many students are assigned to each advisor?', 'What is the pass rate by course?', 'Which professors teach courses at more than one campus?']
+custom_extensions:
+- {vendor_name: EOB, data: '{"eob_version": "0.2", "source": {"dataset": "bi-bench", "item": "280113507-university"}, "provenance": {"method": "llm", "author": "lead"}, "note": "All 24 CSV files are UTF-8, comma-delimited, have one header row, contain no null values and no numeric sentinel values, and store timestamps as ''YYYY-MM-DD HH:MM:SS.mmm'' text.", "confidence": 0.99}'}
+datasets:
+- name: department
+  source: SELECT * FROM read_csv('lake/Department.csv', header = true, delim = ',')
+  primary_key: [DepartmentID]
+  description: Academic departments and their official names.
+  unique_keys:
+  - [DepartmentName]
+  fields:
+  - name: DepartmentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: DepartmentID}
+    datatype: Integer
+    description: Unique numeric identifier of an academic department.
+  - name: DepartmentName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: DepartmentName}
+    datatype: String
+    description: Official name of the department.
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/Department.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["DepartmentID"], "note": "11 rows; DepartmentID and DepartmentName are each unique. Referenced by Advisor, Building, Professor, professor_info, students_with_low_grades and no_of_students_assigned_by_advisor.", "confidence": 0.99}'}
+- name: university_campus
+  source: SELECT * FROM read_csv('lake/UniversityCampus.csv', header = true, delim = ',')
+  primary_key: [CampusID]
+  description: University campuses, their names, and the city where each is located.
+  unique_keys:
+  - [CampusName]
+  fields:
+  - name: CampusID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CampusID}
+    datatype: Integer
+    description: Unique numeric identifier of a university campus.
+  - name: CampusName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CampusName}
+    datatype: String
+    description: Official name of the campus.
+  - name: CampusLocation
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CampusLocation}
+    datatype: String
+    description: City where the campus is located.
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/UniversityCampus.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["CampusID"], "note": "10 rows; CampusID and CampusName are each unique; all 10 campuses are used by Building, CourseCatalog and professor_info.", "confidence": 0.99}'}
+- name: building
+  source: SELECT * FROM read_csv('lake/Building.csv', header = true, delim = ',')
+  primary_key: [BuildingID]
+  description: Buildings, the campus that contains each building, and the department housed in it.
+  unique_keys:
+  - [BuildingName]
+  fields:
+  - name: BuildingID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: BuildingID}
+    datatype: Integer
+    description: Unique numeric identifier of the building.
+  - name: BuildingName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: BuildingName}
+    datatype: String
+    description: Name of the building.
+  - name: BuildingLocation
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: BuildingLocation}
+    datatype: String
+    description: Street, neighborhood, or district location of the building.
+  - name: CampusID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CampusID}
+    datatype: Integer
+    description: Campus that contains the building.
+  - name: DepartmentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: DepartmentID}
+    datatype: Integer
+    description: Department housed in the building.
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/Building.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["BuildingID"], "note": "20 rows; BuildingID and BuildingName are unique; CampusID matched 20/20 and DepartmentID 20/20. 9 of 11 departments have at least one building.", "confidence": 0.99}'}
+- name: section
+  source: SELECT * FROM read_csv('lake/Section.csv', header = true, delim = ',')
+  primary_key: [SectionID]
+  description: Student sections (cohorts) and the hall or location associated with each section.
+  fields:
+  - name: SectionID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: SectionID}
+    datatype: Integer
+    description: Unique numeric identifier of the section.
+  - name: Location
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Location}
+    datatype: String
+    description: Hall or location associated with the section.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Location is not unique: Dodge Hall appears for sections 5, 7 and 10.", "confidence": 0.99}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/Section.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["SectionID"], "note": "20 rows; SectionID unique; Location is not unique (Dodge Hall repeats 3 times). No building or campus key is present, and location names do not match BuildingName.", "confidence": 0.99}'}
+- name: advisor
+  source: SELECT * FROM read_csv('lake/Advisor.csv', header = true, delim = ',')
+  primary_key: [AdvisorID]
+  description: Student advisors, each affiliated with a department.
+  unique_keys:
+  - [AdvisorName]
+  fields:
+  - name: AdvisorID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: AdvisorID}
+    datatype: Integer
+    description: Unique numeric identifier of the advisor.
+  - name: DepartmentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: DepartmentID}
+    datatype: Integer
+    description: Department the advisor belongs to.
+  - name: AdvisorName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: AdvisorName}
+    datatype: String
+    description: Full name of the advisor.
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/Advisor.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["AdvisorID"], "note": "20 rows; AdvisorID and AdvisorName are unique; 20/20 DepartmentID values matched Department. Student counts by AdvisorID match no_of_students_assigned_by_advisor exactly.", "confidence": 0.99}'}
+- name: professor
+  source: SELECT * FROM read_csv('lake/Professor.csv', header = true, delim = ',')
+  primary_key: [ProfessorID]
+  description: Faculty members, their department, office location, and employment type.
+  unique_keys:
+  - [ProfessorName]
+  fields:
+  - name: ProfessorID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: ProfessorID}
+    datatype: Integer
+    description: Unique numeric identifier of the professor.
+  - name: DepartmentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: DepartmentID}
+    datatype: Integer
+    description: Department the professor belongs to.
+  - name: ProfessorName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: ProfessorName}
+    datatype: String
+    description: Full name of the professor.
+  - name: Location
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Location}
+    datatype: String
+    description: Office location in building-and-room form, e.g. Robinson 411.
+  - name: ProfessorType
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: ProfessorType}
+    datatype: String
+    description: Employment type code.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"P": "permanent", "C": "contract"}, "note": "P rows are exactly the PProfID set in ProfPermanent; C rows are exactly the CProfID set in ProfContract.", "confidence": 0.99}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/Professor.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["ProfessorID"], "note": "20 rows; ProfessorID and ProfessorName are unique; DepartmentID matched 20/20. Type P and C each contain 10 professors and split exactly across ProfPermanent and ProfContract.", "confidence": 0.99}'}
+- name: staff
+  source: SELECT * FROM read_csv('lake/Staff.csv', header = true, delim = ',')
+  primary_key: [StaffID]
+  description: Non-faculty employees and their employment type.
+  unique_keys:
+  - [StaffName]
+  fields:
+  - name: StaffID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: StaffID}
+    datatype: Integer
+    description: Unique numeric identifier of the staff member.
+  - name: StaffName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: StaffName}
+    datatype: String
+    description: Full name of the staff member.
+  - name: StaffType
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: StaffType}
+    datatype: String
+    description: Employment type code.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"P": "permanent", "C": "contract"}, "note": "P rows equal the PStaffID set in StaffPermanent; C rows equal the CStaffID set in StaffContract.", "confidence": 0.99}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/Staff.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["StaffID"], "note": "20 rows; StaffID and StaffName are unique; StaffType P and C each contain 10 staff and split exactly across StaffPermanent and StaffContract. No department or campus column exists.", "confidence": 0.99}'}
+- name: course
+  source: SELECT * FROM read_csv('lake/CourseOffering.csv', header = true, delim = ',')
+  primary_key: [CourseID]
+  description: Catalog courses with description, credit hours, and delivery type.
+  unique_keys:
+  - [CourseName]
+  fields:
+  - name: CourseID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CourseID}
+    datatype: Integer
+    description: Unique numeric identifier of the course.
+  - name: CourseName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CourseName}
+    datatype: String
+    description: Official course title.
+  - name: CourseDescription
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CourseDescription}
+    datatype: String
+    description: Short catalog description of the course content.
+  - name: Credits
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Credits}
+    datatype: Integer
+    description: Credit hours carried by the course.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"unit": {"fixed": "credit_hours"}, "note": "Constant 4 for all 11 courses.", "confidence": 0.99}'}
+  - name: CourseType
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CourseType}
+    datatype: String
+    description: Delivery mode code.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"InPerson": "in-person delivery", "Online": "online delivery"}, "confidence": 0.99}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/CourseOffering.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["CourseID"], "note": "11 rows; CourseID and CourseName are unique; Credits is constant 4; CourseType has 6 InPerson and 5 Online courses. This file is the course master, not a term-specific offering.", "confidence": 0.99}'}
+- name: student
+  source: SELECT * FROM read_csv('lake/Student.csv', header = true, delim = ',')
+  primary_key: [StudentID]
+  description: Students with section, advisor, progress level, and login name.
+  unique_keys:
+  - [Username]
+  - [StudentName]
+  fields:
+  - name: StudentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: StudentID}
+    datatype: Integer
+    description: Unique numeric identifier of the student.
+  - name: SectionID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: SectionID}
+    datatype: Integer
+    description: Section the student belongs to.
+  - name: AdvisorID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: AdvisorID}
+    datatype: Integer
+    description: Advisor assigned to the student.
+  - name: StudentName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: StudentName}
+    datatype: String
+    description: Full name of the student.
+  - name: Semester
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Semester}
+    datatype: Integer
+    description: Student progress level from 1 to 4.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Equals the teaching semester of the student''s graded course for only 25.6% of rows, so it is a student level, not a course term.", "confidence": 0.9}'}
+  - name: Advisor.AdvisorID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"Advisor.AdvisorID"'}
+    datatype: Integer
+    description: Denormalized copy of the advisor identifier.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Equals AdvisorID in all 301 rows.", "confidence": 0.99}'}
+  - name: Advisor.DepartmentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"Advisor.DepartmentID"'}
+    datatype: Integer
+    description: Denormalized copy of the advisor's department identifier.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Matches Advisor.DepartmentID through AdvisorID in all 301 rows.", "confidence": 0.99}'}
+  - name: Advisor.AdvisorName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"Advisor.AdvisorName"'}
+    datatype: String
+    description: Denormalized copy of the advisor name.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Matches Advisor.AdvisorName through AdvisorID in all 301 rows.", "confidence": 0.99}'}
+  - name: Section.SectionID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"Section.SectionID"'}
+    datatype: Integer
+    description: Denormalized copy of the section identifier.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Equals SectionID in all 301 rows.", "confidence": 0.99}'}
+  - name: Username
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Username}
+    datatype: String
+    description: Login name of the student.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Identical to StudentName in all 301 rows.", "confidence": 0.99}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/Student.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["StudentID"], "transforms": [{"op": "other", "description": "Columns with Advisor.* and Section.* prefixes are denormalized copies of joined Advisor and Section attributes and are kept as-is."}], "note": "301 rows; StudentID unique; AdvisorID 301/301 matched Advisor and SectionID 301/301 matched Section. Dotted columns are denormalized copies with zero mismatches. 20 advisors and 20 sections are used.", "confidence": 0.99}'}
+- name: grades
+  source: SELECT * FROM read_csv('lake/Grades.csv', header = true, delim = ',')
+  primary_key: [CourseID, StudentID]
+  description: Final grade of each student in one course.
+  fields:
+  - name: CourseID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CourseID}
+    datatype: Integer
+    description: Course in which the grade was earned.
+  - name: StudentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: StudentID}
+    datatype: Integer
+    description: Student who earned the grade.
+  - name: CGPA
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CGPA}
+    datatype: Decimal
+    description: Cumulative grade point average on a 0.00 to 4.00 scale.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"unit": {"fixed": "grade_points", "scale": 1, "range": [0.0, 4.0]}, "note": "Range 1.11-3.98; Result is Pass iff CGPA >= 2.50 (max Fail 2.49, min Pass 2.53).", "confidence": 0.97}'}
+  - name: Result
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Result}
+    datatype: String
+    description: Pass or fail outcome for the course.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"Pass": "passed (CGPA >= 2.50)", "Fail": "failed (CGPA < 2.50)"}, "note": "189 Pass and 112 Fail. Pass/Fail is consistent with the CGPA 2.50 threshold, but 9 Pass rows carry letter grade F.", "confidence": 0.95}'}
+  - name: Grade
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Grade}
+    datatype: String
+    description: 'Letter grade for the course: A, A-, B, C, D, or F.'
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Letter grades track CGPA bands except for 9 rows with CGPA 3.20-3.90 that are coded F; do not derive Result from Grade.", "confidence": 0.9}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/Grades.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["CourseID", "StudentID"], "note": "301 rows; (CourseID, StudentID) unique; 301/301 matched Course and Student. Each of the 301 students has exactly one grade row in this snapshot. CGPA 1.11-3.98.", "confidence": 0.99}'}
+- name: grades_change
+  source: SELECT * FROM read_csv('lake/GradesChange.csv', header = true, delim = ',')
+  primary_key: [CourseID, StudentID, ActionDate]
+  description: Change-log records for grades.
+  fields:
+  - name: CourseID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CourseID}
+    datatype: Integer
+    description: Course of the logged grade change.
+  - name: StudentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: StudentID}
+    datatype: Integer
+    description: Student of the logged grade change.
+  - name: CGPA
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CGPA}
+    datatype: Decimal
+    description: Cumulative grade point average in the logged record.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"unit": {"fixed": "grade_points", "scale": 1, "range": [0.0, 4.0]}, "confidence": 0.97}'}
+  - name: Result
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Result}
+    datatype: String
+    description: Pass or fail value in the logged record.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"Pass": "passed (CGPA >= 2.50)", "Fail": "failed (CGPA < 2.50)"}}'}
+  - name: Grade
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Grade}
+    datatype: String
+    description: Letter grade in the logged record.
+  - name: Action
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Action}
+    datatype: String
+    description: Change action code.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"I": "insert", "U": "update"}, "note": "All 301 rows are I; no U rows occur.", "confidence": 0.99}'}
+  - name: ActionDate
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: ActionDate}
+    datatype: DateTime
+    description: Timestamp of the logged change event.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "All events fall on 2021-11-30 between 14:30:34.020 and 14:30:34.073.", "confidence": 0.99}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/GradesChange.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["CourseID", "StudentID", "ActionDate"], "transforms": [{"op": "other", "description": "Initial-load change log: all rows are insert events and duplicate the Grades snapshot."}, {"op": "cast", "description": "ActionDate parsed from ''YYYY-MM-DD HH:MM:SS.mmm'' text to DateTime."}], "note": "301 rows; all Action values are I; (CourseID, StudentID) is unique and grade values are identical to Grades. Interpreted as the initial-load change log rather than a second grade population.", "confidence": 0.9}'}
+- name: course_registration
+  source: SELECT * FROM read_csv('lake/CourseRegistration.csv', header = true, delim = ',')
+  primary_key: [RegID]
+  description: Course registrations with status, date, and denormalized course and student details.
+  unique_keys:
+  - [CourseID, StudentID]
+  fields:
+  - name: RegID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: RegID}
+    datatype: Integer
+    description: Unique identifier of the registration.
+  - name: RegStatus
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: RegStatus}
+    datatype: String
+    description: Registration status.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"Web Registered": "registered through the web", "Waitlisted": "on the waitlist", "Dropped": "registration dropped"}, "note": "372 Web Registered, 155 Waitlisted, 20 Dropped.", "confidence": 0.99}'}
+  - name: RegDate
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: RegDate}
+    datatype: DateTime
+    description: Date the registration was created or last updated.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Time part is always 00:00:00.000. Most rows fall in 2021-04 to 2021-06; 55 rows carry 2023-05-05 (likely a year typo) and RegID 7407 carries 2021-11-30, matching its update event.", "confidence": 0.85}'}
+  - name: CourseID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CourseID}
+    datatype: Integer
+    description: Course being registered.
+  - name: StudentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: StudentID}
+    datatype: Integer
+    description: Student registering for the course.
+  - name: CourseOffering.CourseID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"CourseOffering.CourseID"'}
+    datatype: Integer
+    description: Denormalized course identifier.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Equals CourseID in all 547 rows.", "confidence": 0.99}'}
+  - name: CourseOffering.CourseName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"CourseOffering.CourseName"'}
+    datatype: String
+    description: Denormalized course name.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Matches Course.CourseName through CourseID in all 547 rows.", "confidence": 0.99}'}
+  - name: CourseOffering.CourseDescription
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"CourseOffering.CourseDescription"'}
+    datatype: String
+    description: Denormalized course description.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Matches Course.CourseDescription through CourseID in all 547 rows.", "confidence": 0.99}'}
+  - name: CourseOffering.CourseType
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"CourseOffering.CourseType"'}
+    datatype: String
+    description: Denormalized course delivery type.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"InPerson": "in-person delivery", "Online": "online delivery"}, "note": "Matches Course.CourseType through CourseID in all 547 rows.", "confidence": 0.99}'}
+  - name: Student.StudentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"Student.StudentID"'}
+    datatype: Integer
+    description: Denormalized student identifier.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Equals StudentID in all 547 rows.", "confidence": 0.99}'}
+  - name: Student.StudentName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"Student.StudentName"'}
+    datatype: String
+    description: Denormalized student name.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Matches Student.StudentName through StudentID in all 547 rows.", "confidence": 0.99}'}
+  - name: Student.Semester
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"Student.Semester"'}
+    datatype: Integer
+    description: Denormalized student progress level.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Matches Student.Semester through StudentID in all 547 rows.", "confidence": 0.99}'}
+  - name: RegStatusFlag
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: RegStatusFlag}
+    datatype: Integer
+    description: Binary waitlist flag.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"0": "not waitlisted", "1": "waitlisted"}, "note": "Exactly 1 for the 155 Waitlisted rows and 0 for all Web Registered and Dropped rows.", "confidence": 0.99}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/CourseRegistration.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["RegID"], "transforms": [{"op": "other", "description": "Denormalized view: CourseOffering.* and Student.* columns copy the joined Course and Student rows."}, {"op": "cast", "description": "RegDate parsed from ''YYYY-MM-DD HH:MM:SS.mmm'' text to DateTime."}], "note": "547 rows; RegID and (CourseID, StudentID) are unique; 547/547 matched Course and Student. 10 of 11 courses have registrations (6006 has none); 293 of 301 students appear. Dotted columns are denormalized copies with zero mismatches.", "confidence": 0.99}'}
+- name: course_registration_insert
+  source: SELECT * FROM read_csv('lake/CourseRegistrationInsert.csv', header = true, delim = ',')
+  primary_key: [RegID, ActionDate]
+  description: Change-log records for course registrations (inserts and updates).
+  fields:
+  - name: RegID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: RegID}
+    datatype: Integer
+    description: Registration affected by the change event.
+  - name: RegStatus
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: RegStatus}
+    datatype: String
+    description: Registration status carried by the event.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"Web Registered": "registered through the web", "Waitlisted": "on the waitlist", "Dropped": "registration dropped"}}'}
+  - name: RegDate
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: RegDate}
+    datatype: DateTime
+    description: Registration date carried by the event.
+  - name: CourseID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CourseID}
+    datatype: Integer
+    description: Course of the registration event.
+  - name: StudentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: StudentID}
+    datatype: Integer
+    description: Student of the registration event.
+  - name: Action
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Action}
+    datatype: String
+    description: Change action code.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"I": "insert", "U": "update"}, "note": "547 I rows and 1 U row; RegID 7407 is the only registration with both an I and a U event.", "confidence": 0.95}'}
+  - name: ActionDate
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: ActionDate}
+    datatype: DateTime
+    description: Timestamp of the logged insert or update.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "2021-11-30 14:30:33.780 to 14:30:34.280; the U event for RegID 7407 is 0.5 seconds after its I event.", "confidence": 0.99}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/CourseRegistrationInsert.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["RegID", "ActionDate"], "transforms": [{"op": "other", "description": "Change log: Action I inserts, U updates; 547 initial inserts plus one update event."}, {"op": "cast", "description": "RegDate and ActionDate parsed from ''YYYY-MM-DD HH:MM:SS.mmm'' text to DateTime."}], "note": "548 rows and 547 distinct RegID. The extra row is the U event for RegID 7407. The I/U rows still carry the pre-update Waitlisted status while the final CourseRegistration row is Dropped, so the log is not a pure current-state copy.", "confidence": 0.9}'}
+- name: course_catalog
+  source: SELECT * FROM read_csv('lake/CourseCatalog.csv', header = true, delim = ',')
+  primary_key: [CourseID, CampusID, AcademicTerm, CourseOffering.Grades.StudentID]
+  description: Campus and term course catalog with the grade roster replicated for each offering.
+  fields:
+  - name: CourseID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CourseID}
+    datatype: Integer
+    description: Course listed in the catalog.
+  - name: CampusID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CampusID}
+    datatype: Integer
+    description: Campus where the course is offered.
+  - name: RevisionDate
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: RevisionDate}
+    datatype: DateTime
+    description: Catalog revision date.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Only five dates (2020-12-12 and 2021-11-15..18); they are shared across terms and are not a term key.", "confidence": 0.9}'}
+  - name: AcademicTerm
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: AcademicTerm}
+    datatype: String
+    dimension: {is_time: true}
+    description: Academic term of the catalog offering.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"Fall": "fall term", "Spring": "spring term", "Summer": "summer term"}, "note": "Only 12 of 20 course-term pairs coincide with Teaches.Term, so the catalog term is independent of the teaching term.", "confidence": 0.9}'}
+  - name: CourseOffering.CourseID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"CourseOffering.CourseID"'}
+    datatype: Integer
+    description: Denormalized course identifier.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Equals CourseID in all 1017 rows.", "confidence": 0.99}'}
+  - name: CourseOffering.CourseName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"CourseOffering.CourseName"'}
+    datatype: String
+    description: Denormalized course name.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Matches Course.CourseName through CourseID in all 1017 rows.", "confidence": 0.99}'}
+  - name: CourseOffering.CourseType
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"CourseOffering.CourseType"'}
+    datatype: String
+    description: Denormalized course delivery type.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"InPerson": "in-person delivery", "Online": "online delivery"}, "note": "Matches Course.CourseType through CourseID in all 1017 rows.", "confidence": 0.99}'}
+  - name: CourseOffering.Grades.CourseID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"CourseOffering.Grades.CourseID"'}
+    datatype: Integer
+    description: Denormalized grade course identifier.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Equals CourseID in all 1017 rows.", "confidence": 0.99}'}
+  - name: CourseOffering.Grades.StudentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"CourseOffering.Grades.StudentID"'}
+    datatype: Integer
+    description: Student whose grade appears in the catalog row.
+  - name: CourseOffering.Grades.CGPA
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"CourseOffering.Grades.CGPA"'}
+    datatype: Decimal
+    description: Cumulative grade point average of the listed grade.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"unit": {"fixed": "grade_points", "scale": 1, "range": [0.0, 4.0]}, "note": "Identical to Grades.CGPA for all 301 student-course pairs.", "confidence": 0.99}'}
+  - name: CourseOffering.Grades.Result
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"CourseOffering.Grades.Result"'}
+    datatype: String
+    description: Pass or fail outcome of the listed grade.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"Pass": "passed (CGPA >= 2.50)", "Fail": "failed (CGPA < 2.50)"}, "note": "Identical to Grades.Result for all 301 student-course pairs.", "confidence": 0.99}'}
+  - name: CourseOffering.Grades.Grade
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: '"CourseOffering.Grades.Grade"'}
+    datatype: String
+    description: Letter grade of the listed grade.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Identical to Grades.Grade for all 301 student-course pairs.", "confidence": 0.99}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/CourseCatalog.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["CourseID", "CampusID", "AcademicTerm", "CourseOffering.Grades.StudentID"], "transforms": [{"op": "other", "description": "Denormalized roster: each grade row is replicated once per campus and academic-term offering of its course."}, {"op": "cast", "description": "RevisionDate parsed from ''YYYY-MM-DD HH:MM:SS.mmm'' text to DateTime."}], "note": "1017 rows; (CourseID, CampusID, AcademicTerm, StudentID) unique; 1017/1017 matched Course, Campus and Student. The 301 grade rows are replicated across 37 campus-term offerings (1-6 rows per course-student pair).", "confidence": 0.95}'}
+- name: teaches
+  source: SELECT * FROM read_csv('lake/Teaches.csv', header = true, delim = ',')
+  primary_key: [CourseID, ProfessorID, Semester]
+  description: Teaching assignments linking a professor to a course in a semester and term.
+  unique_keys:
+  - [CourseID, ProfessorID]
+  fields:
+  - name: CourseID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CourseID}
+    datatype: Integer
+    description: Course being taught.
+  - name: ProfessorID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: ProfessorID}
+    datatype: Integer
+    description: Professor teaching the course.
+  - name: Semester
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Semester}
+    datatype: Integer
+    dimension: {is_time: true}
+    description: Semester index of the teaching assignment, 1 to 4.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "All four semester values occur with all three terms; semester and term are independent in this snapshot.", "confidence": 0.9}'}
+  - name: Term
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Term}
+    datatype: String
+    dimension: {is_time: true}
+    description: Academic term of the teaching assignment.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"Fall": "fall term", "Spring": "spring term", "Summer": "summer term"}}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/Teaches.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["CourseID", "ProfessorID", "Semester"], "note": "20 rows; (CourseID, ProfessorID, Semester) and (CourseID, ProfessorID) are both unique; 20/20 matched Course and Professor. The 10 teaching professors cover all 11 courses, with 1-3 courses each.", "confidence": 0.95}'}
+- name: professor_info
+  source: SELECT * FROM read_csv('lake/professorInfo.csv', header = true, delim = ',')
+  primary_key: [campusid, professorid, courseid]
+  description: Denormalized teaching view with professor, department, course, and campus names.
+  fields:
+  - name: campusname
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: campusname}
+    datatype: String
+    description: Denormalized campus name.
+  - name: campusid
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: campusid}
+    datatype: Integer
+    description: Campus where the course is offered.
+  - name: professorid
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: professorid}
+    datatype: Integer
+    description: Professor who teaches the course.
+  - name: professorname
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: professorname}
+    datatype: String
+    description: Denormalized professor name.
+  - name: departmentid
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: departmentid}
+    datatype: Integer
+    description: Department of the professor.
+  - name: departmentname
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: departmentname}
+    datatype: String
+    description: Denormalized department name.
+  - name: courseid
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: courseid}
+    datatype: Integer
+    description: Course being taught.
+  - name: coursename
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: coursename}
+    datatype: String
+    description: Denormalized course name.
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/professorInfo.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["campusid", "professorid", "courseid"], "transforms": [{"op": "other", "description": "Denormalized view: Teaches professor-course pairs crossed with the campuses offering each course."}], "note": "65 rows; (campusid, professorid, courseid) unique; 65/65 matched Campus, Professor, Department and Course. Exactly the 20 Teaches professor-course pairs crossed with the campuses where each course is offered (per-course campus sets match CourseCatalog). departmentid equals the professor''s department in all rows.", "confidence": 0.95}'}
+- name: students_with_low_grades
+  source: SELECT * FROM read_csv('lake/StudentsWithLowGrades.csv', header = true, delim = ',')
+  primary_key: [StudentID, CourseID, ProfessorID]
+  description: Derived view of failing grades enriched with the teaching professor and department.
+  fields:
+  - name: DepartmentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: DepartmentID}
+    datatype: Integer
+    description: Department of the professor teaching the course, not the student's advisor department.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Matches Professor.DepartmentID through ProfessorID in all 201 rows.", "confidence": 0.95}'}
+  - name: StudentID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: StudentID}
+    datatype: Integer
+    description: Student with the failing grade.
+  - name: SectionID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: SectionID}
+    datatype: Integer
+    description: Section of the student.
+  - name: StudentName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: StudentName}
+    datatype: String
+    description: Denormalized student name.
+  - name: CourseID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CourseID}
+    datatype: Integer
+    description: Course in which the student failed.
+  - name: CGPA
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CGPA}
+    datatype: Decimal
+    description: Cumulative grade point average of the failing grade.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"unit": {"fixed": "grade_points", "scale": 1, "range": [0.0, 4.0]}, "note": "Range 1.11-2.49; all rows are Fail.", "confidence": 0.99}'}
+  - name: Result
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Result}
+    datatype: String
+    description: Assessment outcome of the failing grade.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"Fail": "failed (CGPA < 2.50)"}, "note": "All 201 rows are Fail by construction.", "confidence": 0.99}'}
+  - name: CourseName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CourseName}
+    datatype: String
+    description: Denormalized course name.
+  - name: CourseType
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CourseType}
+    datatype: String
+    description: Denormalized course delivery type.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"value_labels": {"InPerson": "in-person delivery", "Online": "online delivery"}}'}
+  - name: Semester
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Semester}
+    datatype: Integer
+    dimension: {is_time: true}
+    description: Teaching semester of the course, 1 to 4.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"note": "Taken from Teaches.Semester, not Student.Semester.", "confidence": 0.95}'}
+  - name: ProfessorID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: ProfessorID}
+    datatype: Integer
+    description: Professor teaching the course.
+  - name: ProfessorName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: ProfessorName}
+    datatype: String
+    description: Denormalized professor name.
+  - name: DepartmentName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: DepartmentName}
+    datatype: String
+    description: Denormalized department name.
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/StudentsWithLowGrades.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["StudentID", "CourseID", "ProfessorID"], "transforms": [{"op": "other", "description": "Derived view: Grades filtered to Result = Fail and joined to Teaches, Professor, Department, Student, Section and Course."}], "note": "201 rows; (StudentID, CourseID, ProfessorID) unique. Exactly reproduced by Grades (Result=Fail) join Teaches on CourseID join Professor and Department: 112 failing students expand to 201 rows because courses have 1-2 teachers. DepartmentID/Semester come from the teaching assignment, not from the student''s advisor.", "confidence": 0.98}'}
+- name: no_of_students_by_course
+  source: SELECT * FROM read_csv('lake/NoOfStudentsByCourse.csv', header = true, delim = ',')
+  primary_key: [courseid]
+  description: Aggregate count of registrations per course.
+  fields:
+  - name: courseid
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: courseid}
+    datatype: Integer
+    description: Course being counted.
+  - name: coursename
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: coursename}
+    datatype: String
+    description: Denormalized course name.
+  - name: TotalStudents
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: TotalStudents}
+    datatype: Integer
+    description: Number of CourseRegistration rows for the course, counting all statuses.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"unit": {"fixed": "students"}, "note": "Matches CourseRegistration group counts exactly; the 10 values sum to 547.", "confidence": 0.99}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/NoOfStudentsByCourse.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["courseid"], "transforms": [{"op": "aggregate", "description": "COUNT of CourseRegistration rows grouped by CourseID, across all registration statuses."}], "note": "10 rows, one for each course that has registrations (6006 is absent). TotalStudents equals the CourseRegistration row count per course exactly and sums to 547.", "confidence": 0.99}'}
+- name: no_of_students_assigned_by_advisor
+  source: SELECT * FROM read_csv('lake/NoOfStudentsAssignedbyAdvisor.csv', header = true, delim = ',')
+  primary_key: [advisorid]
+  description: Aggregate count of students assigned to each advisor.
+  fields:
+  - name: advisorid
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: advisorid}
+    datatype: Integer
+    description: Advisor being counted.
+  - name: advisorname
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: advisorname}
+    datatype: String
+    description: Denormalized advisor name.
+  - name: departmentid
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: departmentid}
+    datatype: Integer
+    description: Denormalized advisor department.
+  - name: NoOfStudents
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: NoOfStudents}
+    datatype: Integer
+    description: Number of students assigned to the advisor.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"unit": {"fixed": "students"}, "note": "Matches Student group counts exactly; values range 7-27 and sum to 301.", "confidence": 0.99}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/NoOfStudentsAssignedbyAdvisor.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["advisorid"], "transforms": [{"op": "aggregate", "description": "COUNT of Student rows grouped by AdvisorID."}], "note": "20 rows, one per advisor. NoOfStudents matches Student.AdvisorID group counts exactly; advisorid, advisorname and departmentid match Advisor.", "confidence": 0.99}'}
+- name: number_of_courses_by_professors
+  source: SELECT * FROM read_csv('lake/NumberofCoursesByProfessors.csv', header = true, delim = ',')
+  primary_key: [professorID]
+  description: Aggregate count of teaching assignments per professor.
+  fields:
+  - name: professorID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: professorID}
+    datatype: Integer
+    description: Professor being counted.
+  - name: professorName
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: professorName}
+    datatype: String
+    description: Denormalized professor name.
+  - name: CountOfCourses
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CountOfCourses}
+    datatype: Integer
+    description: Number of Teaches rows for the professor.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"unit": {"fixed": "courses"}, "note": "Matches Teaches group counts exactly; values are 1-3 and sum to 20.", "confidence": 0.99}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/NumberofCoursesByProfessors.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["professorID"], "transforms": [{"op": "aggregate", "description": "COUNT of Teaches rows grouped by ProfessorID."}], "note": "10 rows, one per teaching professor. CountOfCourses matches Teaches group counts exactly; all names match Professor.", "confidence": 0.99}'}
+- name: prof_contract
+  source: SELECT * FROM read_csv('lake/ProfContract.csv', header = true, delim = ',')
+  primary_key: [CProfID]
+  description: Hourly-rate contract details for contract professors.
+  fields:
+  - name: CProfID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CProfID}
+    datatype: Integer
+    description: Professor identifier for a contract professor.
+  - name: HourlyRate
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: HourlyRate}
+    datatype: Decimal
+    description: Hourly teaching rate.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"unit": {"fixed": "USD", "scale": 1, "period": "hour"}, "note": "No currency column exists; USD is inferred from the US campus cities. Values 55.5-77.0.", "confidence": 0.75}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/ProfContract.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["CProfID"], "note": "10 rows; CProfID is unique and equals exactly the set of Professor rows with ProfessorType=C. HourlyRate 55.5-77.0; currency not stated in the data.", "confidence": 0.9}'}
+- name: prof_permanent
+  source: SELECT * FROM read_csv('lake/ProfPermanent.csv', header = true, delim = ',')
+  primary_key: [PProfID]
+  description: Annual salary details for permanent professors.
+  fields:
+  - name: PProfID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: PProfID}
+    datatype: Integer
+    description: Professor identifier for a permanent professor.
+  - name: Salary
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Salary}
+    datatype: Decimal
+    description: Annual salary.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"unit": {"fixed": "USD", "scale": 1, "period": "year"}, "note": "No currency column exists; USD is inferred from the US campus cities. Values 35000-80000.", "confidence": 0.75}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/ProfPermanent.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["PProfID"], "note": "10 rows; PProfID is unique and equals exactly the set of Professor rows with ProfessorType=P. Salary 35000-80000; currency not stated in the data.", "confidence": 0.9}'}
+- name: staff_contract
+  source: SELECT * FROM read_csv('lake/StaffContract.csv', header = true, delim = ',')
+  primary_key: [CStaffID]
+  description: Hourly-rate contract details for contract staff.
+  fields:
+  - name: CStaffID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: CStaffID}
+    datatype: Integer
+    description: Staff identifier for a contract staff member.
+  - name: HourlyRate
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: HourlyRate}
+    datatype: Decimal
+    description: Hourly pay rate.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"unit": {"fixed": "USD", "scale": 1, "period": "hour"}, "note": "No currency column exists; USD is inferred from the US campus cities. Values 26.0-45.2.", "confidence": 0.75}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/StaffContract.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["CStaffID"], "note": "10 rows; CStaffID is unique and equals exactly the set of Staff rows with StaffType=C. HourlyRate 26.0-45.2; currency not stated in the data.", "confidence": 0.9}'}
+- name: staff_permanent
+  source: SELECT * FROM read_csv('lake/StaffPermanent.csv', header = true, delim = ',')
+  primary_key: [PStaffID]
+  description: Annual salary details for permanent staff.
+  fields:
+  - name: PStaffID
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: PStaffID}
+    datatype: Integer
+    description: Staff identifier for a permanent staff member.
+  - name: Salary
+    expression:
+      dialects:
+      - {dialect: ANSI_SQL, expression: Salary}
+    datatype: Decimal
+    description: Annual salary.
+    custom_extensions:
+    - {vendor_name: EOB, data: '{"unit": {"fixed": "USD", "scale": 1, "period": "year"}, "note": "No currency column exists; USD is inferred from the US campus cities. Values 15000-50000.", "confidence": 0.75}'}
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"source_kind": "csv", "raw": {"path": "lake/StaffPermanent.csv"}, "parse": {"format": "csv", "header": true, "header_rows": 1, "delimiter": ",", "quotechar": "\"", "encoding": "UTF-8", "na_values": []}, "grain": ["PStaffID"], "note": "10 rows; PStaffID is unique and equals exactly the set of Staff rows with StaffType=P. Salary 15000-50000; currency not stated in the data.", "confidence": 0.9}'}
+relationships:
+- name: advisor_to_department
+  from: advisor
+  to: department
+  from_columns: [DepartmentID]
+  to_columns: [DepartmentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "20/20 advisor rows matched a department; 7 of 11 departments are used; many advisors per department.", "confidence": 0.99}'}
+- name: building_to_campus
+  from: building
+  to: university_campus
+  from_columns: [CampusID]
+  to_columns: [CampusID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "20/20 building rows matched a campus; all 10 campuses are used; many buildings per campus.", "confidence": 0.99}'}
+- name: building_to_department
+  from: building
+  to: department
+  from_columns: [DepartmentID]
+  to_columns: [DepartmentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "20/20 building rows matched a department; 9 of 11 departments own at least one building.", "confidence": 0.99}'}
+- name: student_to_section
+  from: student
+  to: section
+  from_columns: [SectionID]
+  to_columns: [SectionID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "301/301 student rows matched a section; all 20 sections are used; many students per section.", "confidence": 0.99}'}
+- name: student_to_advisor
+  from: student
+  to: advisor
+  from_columns: [AdvisorID]
+  to_columns: [AdvisorID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "301/301 student rows matched an advisor; all 20 advisors are used; 7-27 students per advisor.", "confidence": 0.99}'}
+- name: professor_to_department
+  from: professor
+  to: department
+  from_columns: [DepartmentID]
+  to_columns: [DepartmentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "20/20 professor rows matched a department; 9 of 11 departments employ professors.", "confidence": 0.99}'}
+- name: grades_to_course
+  from: grades
+  to: course
+  from_columns: [CourseID]
+  to_columns: [CourseID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "301/301 grade rows matched a course; all 11 courses are used; 27-28 grades per course.", "confidence": 0.99}'}
+- name: grades_to_student
+  from: grades
+  to: student
+  from_columns: [StudentID]
+  to_columns: [StudentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "301/301 grade rows matched a student; each of the 301 students has exactly one grade row in this snapshot.", "confidence": 0.99}'}
+- name: grades_change_to_course
+  from: grades_change
+  to: course
+  from_columns: [CourseID]
+  to_columns: [CourseID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "301/301 change-log rows matched a course; same course set as Grades.", "confidence": 0.99}'}
+- name: grades_change_to_student
+  from: grades_change
+  to: student
+  from_columns: [StudentID]
+  to_columns: [StudentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "301/301 change-log rows matched a student; each student appears once.", "confidence": 0.99}'}
+- name: grades_change_to_grades
+  from: grades_change
+  to: grades
+  from_columns: [CourseID, StudentID]
+  to_columns: [CourseID, StudentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "one_to_one", "note": "301/301 change-log rows matched a grade pair; exactly one initial-insert row per grade in this snapshot.", "confidence": 0.99}'}
+- name: registration_to_course
+  from: course_registration
+  to: course
+  from_columns: [CourseID]
+  to_columns: [CourseID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "547/547 registrations matched a course; 10 of 11 courses have registrations (6006 has none).", "confidence": 0.99}'}
+- name: registration_to_student
+  from: course_registration
+  to: student
+  from_columns: [StudentID]
+  to_columns: [StudentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "547/547 registrations matched a student; 293 of 301 students have at least one registration.", "confidence": 0.99}'}
+- name: registration_insert_to_course
+  from: course_registration_insert
+  to: course
+  from_columns: [CourseID]
+  to_columns: [CourseID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "548/548 change-log rows matched a course; same course set as CourseRegistration.", "confidence": 0.99}'}
+- name: registration_insert_to_student
+  from: course_registration_insert
+  to: student
+  from_columns: [StudentID]
+  to_columns: [StudentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "548/548 change-log rows matched a student; 293 distinct students.", "confidence": 0.99}'}
+- name: registration_insert_to_registration
+  from: course_registration_insert
+  to: course_registration
+  from_columns: [RegID]
+  to_columns: [RegID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "548/548 change-log rows matched a registration; 547 distinct RegID because RegID 7407 has both an I and a U row.", "confidence": 0.99}'}
+- name: course_catalog_to_course
+  from: course_catalog
+  to: course
+  from_columns: [CourseID]
+  to_columns: [CourseID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "1017/1017 catalog rows matched a course; all 11 courses appear.", "confidence": 0.99}'}
+- name: course_catalog_to_campus
+  from: course_catalog
+  to: university_campus
+  from_columns: [CampusID]
+  to_columns: [CampusID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "1017/1017 catalog rows matched a campus; all 10 campuses appear.", "confidence": 0.99}'}
+- name: course_catalog_to_student
+  from: course_catalog
+  to: student
+  from_columns: [CourseOffering.Grades.StudentID]
+  to_columns: [StudentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "1017/1017 catalog rows matched a student; all 301 students appear.", "confidence": 0.99}'}
+- name: course_catalog_to_grades
+  from: course_catalog
+  to: grades
+  from_columns: [CourseID, CourseOffering.Grades.StudentID]
+  to_columns: [CourseID, StudentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "1017/1017 catalog rows matched a grade pair; the 301 grade rows are replicated 1-6 times across campus-term offerings.", "confidence": 0.99}'}
+- name: teaches_to_course
+  from: teaches
+  to: course
+  from_columns: [CourseID]
+  to_columns: [CourseID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "20/20 teaching rows matched a course; all 11 courses are taught.", "confidence": 0.99}'}
+- name: teaches_to_professor
+  from: teaches
+  to: professor
+  from_columns: [ProfessorID]
+  to_columns: [ProfessorID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "20/20 teaching rows matched a professor; 10 of 20 professors teach.", "confidence": 0.99}'}
+- name: professor_info_to_campus
+  from: professor_info
+  to: university_campus
+  from_columns: [campusid]
+  to_columns: [CampusID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "65/65 rows matched a campus; all 10 campuses appear.", "confidence": 0.99}'}
+- name: professor_info_to_professor
+  from: professor_info
+  to: professor
+  from_columns: [professorid]
+  to_columns: [ProfessorID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "65/65 rows matched a professor; the same 10 teaching professors as Teaches.", "confidence": 0.99}'}
+- name: professor_info_to_department
+  from: professor_info
+  to: department
+  from_columns: [departmentid]
+  to_columns: [DepartmentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "65/65 rows matched a department; 8 departments appear and equal the professor''s department in every row.", "confidence": 0.99}'}
+- name: professor_info_to_course
+  from: professor_info
+  to: course
+  from_columns: [courseid]
+  to_columns: [CourseID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "65/65 rows matched a course; all 11 courses appear.", "confidence": 0.99}'}
+- name: professor_info_to_teaches
+  from: professor_info
+  to: teaches
+  from_columns: [courseid, professorid]
+  to_columns: [CourseID, ProfessorID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "65/65 rows matched a unique (course, professor) teaching pair; professor_info crosses that pair with the course''s campus offerings.", "confidence": 0.99}'}
+- name: low_grades_to_student
+  from: students_with_low_grades
+  to: student
+  from_columns: [StudentID]
+  to_columns: [StudentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "201/201 rows matched a student; 112 distinct failing students.", "confidence": 0.99}'}
+- name: low_grades_to_section
+  from: students_with_low_grades
+  to: section
+  from_columns: [SectionID]
+  to_columns: [SectionID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "201/201 rows matched a section; all 20 sections appear.", "confidence": 0.99}'}
+- name: low_grades_to_course
+  from: students_with_low_grades
+  to: course
+  from_columns: [CourseID]
+  to_columns: [CourseID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "201/201 rows matched a course; all 11 courses appear.", "confidence": 0.99}'}
+- name: low_grades_to_professor
+  from: students_with_low_grades
+  to: professor
+  from_columns: [ProfessorID]
+  to_columns: [ProfessorID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "201/201 rows matched a professor; the same 10 teaching professors as Teaches.", "confidence": 0.99}'}
+- name: low_grades_to_department
+  from: students_with_low_grades
+  to: department
+  from_columns: [DepartmentID]
+  to_columns: [DepartmentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "201/201 rows matched a department; 8 departments appear and equal the professor''s department.", "confidence": 0.99}'}
+- name: low_grades_to_grades
+  from: students_with_low_grades
+  to: grades
+  from_columns: [StudentID, CourseID]
+  to_columns: [StudentID, CourseID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "201/201 rows matched a Fail grade; a grade appears once or twice depending on how many professors teach the course.", "confidence": 0.99}'}
+- name: low_grades_to_teaches
+  from: students_with_low_grades
+  to: teaches
+  from_columns: [CourseID, ProfessorID]
+  to_columns: [CourseID, ProfessorID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "201/201 rows matched a unique teaching pair.", "confidence": 0.99}'}
+- name: students_by_course_to_course
+  from: no_of_students_by_course
+  to: course
+  from_columns: [courseid]
+  to_columns: [CourseID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "one_to_one", "note": "10/10 rows matched a course; 6006 is absent because it has no registrations.", "confidence": 0.99}'}
+- name: students_by_advisor_to_advisor
+  from: no_of_students_assigned_by_advisor
+  to: advisor
+  from_columns: [advisorid]
+  to_columns: [AdvisorID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "one_to_one", "note": "20/20 rows matched an advisor; one summary row per advisor.", "confidence": 0.99}'}
+- name: students_by_advisor_to_department
+  from: no_of_students_assigned_by_advisor
+  to: department
+  from_columns: [departmentid]
+  to_columns: [DepartmentID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "20/20 rows matched a department; 7 of 11 departments are used.", "confidence": 0.99}'}
+- name: courses_by_professor_to_professor
+  from: number_of_courses_by_professors
+  to: professor
+  from_columns: [professorID]
+  to_columns: [ProfessorID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "one_to_one", "note": "10/10 rows matched a teaching professor; one summary row per professor.", "confidence": 0.99}'}
+- name: prof_contract_to_professor
+  from: prof_contract
+  to: professor
+  from_columns: [CProfID]
+  to_columns: [ProfessorID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "one_to_one", "note": "10/10 rows matched a professor and exactly equal the ProfessorType=C set; one contract row per professor.", "confidence": 0.99}'}
+- name: prof_permanent_to_professor
+  from: prof_permanent
+  to: professor
+  from_columns: [PProfID]
+  to_columns: [ProfessorID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "one_to_one", "note": "10/10 rows matched a professor and exactly equal the ProfessorType=P set; one permanent row per professor.", "confidence": 0.99}'}
+- name: staff_contract_to_staff
+  from: staff_contract
+  to: staff
+  from_columns: [CStaffID]
+  to_columns: [StaffID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "one_to_one", "note": "10/10 rows matched a staff member and exactly equal the StaffType=C set; one contract row per staff member.", "confidence": 0.99}'}
+- name: staff_permanent_to_staff
+  from: staff_permanent
+  to: staff
+  from_columns: [PStaffID]
+  to_columns: [StaffID]
+  custom_extensions:
+  - {vendor_name: EOB, data: '{"join_type": "equi", "cardinality": "one_to_one", "note": "10/10 rows matched a staff member and exactly equal the StaffType=P set; one permanent row per staff member.", "confidence": 0.99}'}
+metrics:
+- name: average_cgpa
+  expression:
+    dialects:
+    - {dialect: ANSI_SQL, expression: AVG(grades.CGPA)}
+  datatype: Decimal
+  description: Mean CGPA across all grade rows.
+- name: pass_rate
+  expression:
+    dialects:
+    - {dialect: ANSI_SQL, expression: SUM(CASE WHEN grades.Result = 'Pass' THEN 1 ELSE 0 END) * 1.0 / COUNT(grades.StudentID)}
+  datatype: Float
+  description: Share of grade rows whose Result is Pass.
+- name: waitlisted_registration_count
+  expression:
+    dialects:
+    - {dialect: ANSI_SQL, expression: COUNT(CASE WHEN course_registration.RegStatus = 'Waitlisted' THEN 1 END)}
+  datatype: Integer
+  description: Number of registrations currently waitlisted.
+- name: total_students
+  expression:
+    dialects:
+    - {dialect: ANSI_SQL, expression: COUNT(student.StudentID)}
+  datatype: Integer
+  description: Number of student records.
+- name: total_teaching_assignments
+  expression:
+    dialects:
+    - {dialect: ANSI_SQL, expression: COUNT(teaches.CourseID)}
+  datatype: Integer
+  description: Number of professor-course teaching assignments.
+- name: average_professor_hourly_rate
+  expression:
+    dialects:
+    - {dialect: ANSI_SQL, expression: AVG(prof_contract.HourlyRate)}
+  datatype: Decimal
+  description: Mean hourly rate among contract professors.
+- name: total_permanent_professor_salary
+  expression:
+    dialects:
+    - {dialect: ANSI_SQL, expression: SUM(prof_permanent.Salary)}
+  datatype: Decimal
+  description: Sum of annual salaries for permanent professors.

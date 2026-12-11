@@ -1,0 +1,497 @@
+# Ontology layer for the World Bank World Development Indicators lake.
+# No table or column names appear here; the mapping layer binds them.
+version: 0.2.0.dev0
+name: WorldDevelopmentIndicators
+description: >
+  Concepts of the World Development Indicators: an economy, an indicator (series) definition, a
+  published annual observation, and the three kinds of notes that qualify a series, a
+  country-series pair or a single data point.
+ai_context:
+  instructions: >
+    An Observation is the unit of analysis and is identified by the economy, the indicator and
+    the year. An Indicator owns the unit of measure, so a value is only interpretable together
+    with the indicator it belongs to. Notes are annotations, not measurements: a Footnote points
+    at one Observation, a CountryNote at the whole country-indicator pair and a SeriesNote at the
+    indicator-year across all economies.
+  synonyms:
+    - WDI
+    - World Bank development indicators
+prefixes:
+  sdmx-dimension: http://purl.org/linked-data/sdmx/2009/dimension#
+  sdmx-measure: http://purl.org/linked-data/sdmx/2009/measure#
+  dcterms: http://purl.org/dc/terms/
+ontology:
+  # ---------------------------------------------------------------------------------- value types
+  - concept: CountryCode
+    type: ValueType
+    extends: [String]
+    description: >
+      Three-letter World Bank code identifying one reporting economy or one aggregate of
+      economies, for example IND for India or WLD for the World aggregate.
+  - concept: CountryName
+    type: ValueType
+    extends: [String]
+    description: Short human-readable name of an economy as used in WDI tables.
+  - concept: CountryOfficialName
+    type: ValueType
+    extends: [String]
+    description: Official long-form name of an economy.
+  - concept: Alpha2Code
+    type: ValueType
+    extends: [String]
+    description: Two-letter ISO 3166-1 alpha-2 code of an economy; blank for three entries.
+  - concept: Wb2Code
+    type: ValueType
+    extends: [String]
+    description: Two-character World Bank code used inside the Bank's own tables.
+  - concept: CurrencyName
+    type: ValueType
+    extends: [String]
+    description: Name of the local currency of an economy.
+  - concept: RegionName
+    type: ValueType
+    extends: [String]
+    description: Geographic region an economy belongs to.
+    requires:
+      - "RegionName IN ('East Asia & Pacific', 'Europe & Central Asia', 'Latin America & Caribbean', 'Middle East & North Africa', 'North America', 'South Asia', 'Sub-Saharan Africa', '')"
+  - concept: IncomeGroupName
+    type: ValueType
+    extends: [String]
+    description: World Bank income classification of an economy.
+    requires:
+      - "IncomeGroupName IN ('High income: OECD', 'High income: nonOECD', 'Upper middle income', 'Lower middle income', 'Low income', '')"
+  - concept: LendingCategory
+    type: ValueType
+    extends: [String]
+    description: World Bank lending window through which an economy borrows.
+    requires:
+      - "LendingCategory IN ('IBRD', 'IDA', 'Blend', '')"
+  - concept: MembershipGroup
+    type: ValueType
+    extends: [String]
+    description: Further World Bank grouping an economy belongs to, such as HIPC or the Euro area.
+  - concept: ReferencePeriod
+    type: ValueType
+    extends: [String]
+    description: >
+      A period reference that may be a single year, a range such as 2002/03 or 1990-95, or a
+      qualifier such as Rolling. It labels when statistics were collected, not when they were
+      measured.
+  - concept: ReferenceYear
+    type: ValueType
+    extends: [Integer]
+    description: A year, held as an integer, in which the most recent data of one kind were observed.
+  - concept: MethodStatement
+    type: ValueType
+    extends: [String]
+    description: >
+      A statement of the methodological concept or manual an economy follows for one statistical
+      domain, for example the System of National Accounts version or the trade system.
+  - concept: SurveyReference
+    type: ValueType
+    extends: [String]
+    description: Name and year of a survey that is the source of an economy's data.
+  - concept: VitalRegistrationFlag
+    type: ValueType
+    extends: [String]
+    description: Whether an economy has a complete vital registration system.
+    requires:
+      - "VitalRegistrationFlag LIKE 'Yes%' OR VitalRegistrationFlag = ''"
+  - concept: NoteText
+    type: ValueType
+    extends: [String]
+    description: Free-text prose that documents sources, methods, limitations or caveats.
+    iri: dcterms:description
+  - concept: IndicatorCode
+    type: ValueType
+    extends: [String]
+    description: >
+      Machine-readable identifier of an indicator, built from dot-separated segments such as
+      NY.GDP.MKTP.CD. Codes are case sensitive.
+  - concept: IndicatorName
+    type: ValueType
+    extends: [String]
+    description: Human-readable name of an indicator, normally ending with its unit in parentheses.
+  - concept: TopicName
+    type: ValueType
+    extends: [String]
+    description: Topic path that places an indicator in the WDI subject taxonomy.
+  - concept: DefinitionText
+    type: ValueType
+    extends: [String]
+    description: Prose definition or methodology of an indicator.
+  - concept: UnitOfMeasure
+    type: ValueType
+    extends: [String]
+    description: Unit in which an indicator's values are expressed, such as percent or PPP dollars.
+  - concept: Periodicity
+    type: ValueType
+    extends: [String]
+    description: Frequency at which an indicator is reported.
+    requires:
+      - "Periodicity = 'Annual'"
+  - concept: AggregationMethod
+    type: ValueType
+    extends: [String]
+    description: Rule by which member economies are combined into a regional or income aggregate.
+    requires:
+      - "AggregationMethod IN ('Sum', 'Weighted average', 'Unweighted average', 'Median', 'Gap-filled total', 'Linear mixed-effect model estimates', '')"
+  - concept: SourceCitation
+    type: ValueType
+    extends: [String]
+    description: Citation of the dataset, publication or web resource that supplied values.
+    iri: dcterms:source
+  - concept: WebLink
+    type: ValueType
+    extends: [String]
+    description: A URL that points to related material for an indicator.
+  - concept: LicenseType
+    type: ValueType
+    extends: [String]
+    description: Redistribution licence of an indicator's values.
+    requires:
+      - "LicenseType IN ('Open', 'Restricted')"
+  - concept: CalendarYear
+    type: ValueType
+    extends: [Integer]
+    description: A calendar year, used both as the time grain of an observation and as the year a note refers to.
+    iri: sdmx-dimension:refPeriod
+    requires:
+      - "CalendarYear >= 1960"
+      - "CalendarYear <= 2015"
+  - concept: IndicatorValue
+    type: ValueType
+    extends: [Float]
+    description: >
+      A measured quantity of one indicator for one economy in one year. It has no unit of its own:
+      unit and scale, and therefore meaning, come from the indicator.
+    iri: sdmx-measure:obsValue
+  # ---------------------------------------------------------------------------------- base types
+  - concept: Event
+    type: EntityType
+    description: Root of the concepts that record a measurement made at a point in time.
+  - concept: Annotation
+    type: EntityType
+    description: Root of the concepts that document the sources, methods or quality of published data.
+  # ------------------------------------------------------------------------------------ entities
+  - concept: Country
+    type: EntityType
+    description: >
+      A reporting economy or a group of economies in the World Bank catalogue. The 33 aggregates
+      (World, Euro area, income groups) are modelled as the same type as countries, with an empty
+      region and income group.
+    identify_by: [code]
+    relationships:
+      - name: code
+        roles: [{concept: CountryCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{Country} is identified by {CountryCode}']
+      - name: name
+        roles: [{concept: CountryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} is named {CountryName}']
+      - name: table_label
+        roles: [{concept: CountryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} appears as {CountryName} in WDI table headings']
+      - name: official_name
+        roles: [{concept: CountryOfficialName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} is officially called {CountryOfficialName}']
+      - name: alpha2_code
+        roles: [{concept: Alpha2Code}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} has ISO alpha-2 code {Alpha2Code}']
+      - name: wb2_code
+        roles: [{concept: Wb2Code}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} has World Bank code {Wb2Code}']
+      - name: currency
+        roles: [{concept: CurrencyName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} uses {CurrencyName}']
+      - name: region
+        roles: [{concept: RegionName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} lies in {RegionName}']
+      - name: income_group
+        roles: [{concept: IncomeGroupName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} is classified as {IncomeGroupName}']
+      - name: lending_category
+        roles: [{concept: LendingCategory}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} borrows from {LendingCategory}']
+      - name: other_groups
+        roles: [{concept: MembershipGroup}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} also belongs to {MembershipGroup}']
+      - name: special_notes
+        roles: [{concept: NoteText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} carries the caveats {NoteText}']
+      - name: national_accounts_base_year
+        roles: [{concept: ReferencePeriod}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} bases its national accounts on {ReferencePeriod}']
+      - name: national_accounts_reference_year
+        roles: [{concept: ReferencePeriod}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} references its national accounts to {ReferencePeriod}']
+      - name: sna_price_valuation
+        roles: [{concept: MethodStatement}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} values national accounts with {MethodStatement}']
+      - name: system_of_national_accounts
+        roles: [{concept: MethodStatement}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} compiles national accounts using {MethodStatement}']
+      - name: alternative_conversion_factor
+        roles: [{concept: ReferencePeriod}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} applied an alternative conversion factor in {ReferencePeriod}']
+      - name: ppp_survey_year
+        roles: [{concept: ReferencePeriod}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} took part in the PPP survey of {ReferencePeriod}']
+      - name: balance_of_payments_manual
+        roles: [{concept: MethodStatement}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} reports the balance of payments under {MethodStatement}']
+      - name: external_debt_reporting_status
+        roles: [{concept: MethodStatement}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} reports external debt with status {MethodStatement}']
+      - name: system_of_trade
+        roles: [{concept: MethodStatement}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} records trade under {MethodStatement}']
+      - name: government_accounting_concept
+        roles: [{concept: MethodStatement}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} reports government finance with {MethodStatement}']
+      - name: imf_data_dissemination_standard
+        roles: [{concept: MethodStatement}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} subscribes to {MethodStatement}']
+      - name: latest_population_census
+        roles: [{concept: ReferencePeriod}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} last held a population census in {ReferencePeriod}']
+      - name: latest_household_survey
+        roles: [{concept: SurveyReference}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} was last surveyed by {SurveyReference}']
+      - name: income_expenditure_data_source
+        roles: [{concept: SurveyReference}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} income and expenditure data come from {SurveyReference}']
+      - name: vital_registration_complete
+        roles: [{concept: VitalRegistrationFlag}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} vital registration is {VitalRegistrationFlag}']
+      - name: latest_agricultural_census
+        roles: [{concept: ReferencePeriod}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} last held an agricultural census in {ReferencePeriod}']
+      - name: latest_industrial_data
+        roles: [{concept: ReferenceYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} has industrial data up to {ReferenceYear}']
+      - name: latest_trade_data
+        roles: [{concept: ReferenceYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} has trade data up to {ReferenceYear}']
+      - name: latest_water_withdrawal_data
+        roles: [{concept: ReferenceYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Country} has water withdrawal data up to {ReferenceYear}']
+  - concept: Indicator
+    type: EntityType
+    description: >
+      One WDI series definition, identified by its code. It fixes what is measured, in which unit,
+      at which frequency and from which source, and therefore gives meaning to every Observation
+      value reported for it.
+    identify_by: [code]
+    relationships:
+      - name: code
+        roles: [{concept: IndicatorCode}]
+        multiplicity: OneToOne
+        verbalizes: ['{Indicator} is identified by {IndicatorCode}']
+      - name: name
+        roles: [{concept: IndicatorName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} is named {IndicatorName}']
+      - name: topic
+        roles: [{concept: TopicName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} belongs to topic {TopicName}']
+      - name: short_definition
+        roles: [{concept: DefinitionText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} is briefly defined as {DefinitionText}']
+      - name: long_definition
+        roles: [{concept: DefinitionText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} is defined as {DefinitionText}']
+      - name: unit_of_measure
+        roles: [{concept: UnitOfMeasure}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} is measured in {UnitOfMeasure}']
+      - name: periodicity
+        roles: [{concept: Periodicity}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} is reported with periodicity {Periodicity}']
+      - name: base_period
+        roles: [{concept: ReferencePeriod}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} is indexed to {ReferencePeriod}']
+      - name: other_notes
+        roles: [{concept: NoteText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} carries the notes {NoteText}']
+      - name: aggregation_method
+        roles: [{concept: AggregationMethod}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} aggregates economies with {AggregationMethod}']
+      - name: limitations_and_exceptions
+        roles: [{concept: NoteText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} is limited by {NoteText}']
+      - name: source_notes
+        roles: [{concept: SourceCitation}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} carries source notes {SourceCitation}']
+      - name: general_comments
+        roles: [{concept: NoteText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} carries the comments {NoteText}']
+      - name: source
+        roles: [{concept: SourceCitation}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} is sourced from {SourceCitation}']
+      - name: methodology
+        roles: [{concept: DefinitionText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} follows the methodology {DefinitionText}']
+      - name: development_relevance
+        roles: [{concept: NoteText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} matters because {NoteText}']
+      - name: related_source_links
+        roles: [{concept: SourceCitation}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} links to source material {SourceCitation}']
+      - name: other_web_links
+        roles: [{concept: WebLink}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} has the web link {WebLink}']
+      - name: related_indicators
+        roles: [{concept: IndicatorCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} is related to {IndicatorCode}']
+      - name: license
+        roles: [{concept: LicenseType}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Indicator} is distributed under {LicenseType}']
+  - concept: Observation
+    type: EntityType
+    extends: [Event]
+    description: >
+      The publication of one indicator value for one economy in one calendar year. Its identifier
+      is the economy-indicator-year triple, so a set of observations is a sparse cube: an absent
+      triple means the value is not available.
+    identify_by: [country, indicator, year]
+    relationships:
+      - name: country
+        roles: [{concept: Country}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Observation} is about {Country}']
+      - name: indicator
+        roles: [{concept: Indicator}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Observation} measures {Indicator}']
+      - name: year
+        roles: [{concept: CalendarYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Observation} refers to {CalendarYear}']
+      - name: value
+        roles: [{concept: IndicatorValue}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Observation} reports {IndicatorValue}']
+      - name: reported_country_name
+        roles: [{concept: CountryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Observation} prints the economy name {CountryName}']
+      - name: reported_indicator_name
+        roles: [{concept: IndicatorName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Observation} prints the indicator name {IndicatorName}']
+  - concept: CountryNote
+    type: EntityType
+    extends: [Annotation]
+    description: >
+      A note that documents one economy-indicator pair without fixing a year, typically the
+      source or the estimation method behind that whole series for that economy.
+    identify_by: [country, indicator]
+    relationships:
+      - name: country
+        roles: [{concept: Country}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountryNote} is about {Country}']
+      - name: indicator
+        roles: [{concept: Indicator}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountryNote} is about {Indicator}']
+      - name: note
+        roles: [{concept: NoteText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{CountryNote} says {NoteText}']
+  - concept: Footnote
+    type: EntityType
+    extends: [Annotation]
+    description: >
+      A note that documents one published data point, identified by economy, indicator and year.
+      It qualifies the observation it points at rather than the series as a whole.
+    identify_by: [country, indicator, year]
+    relationships:
+      - name: country
+        roles: [{concept: Country}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Footnote} is about {Country}']
+      - name: indicator
+        roles: [{concept: Indicator}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Footnote} is about {Indicator}']
+      - name: year
+        roles: [{concept: CalendarYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Footnote} refers to {CalendarYear}']
+      - name: note
+        roles: [{concept: NoteText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Footnote} says {NoteText}']
+      - name: observation
+        roles: [{concept: Observation}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Footnote} annotates {Observation}']
+  - concept: SeriesNote
+    type: EntityType
+    extends: [Annotation]
+    description: >
+      A note that documents an indicator in a given year for every economy, for example that the
+      year was interpolated. It is not attached to a single economy.
+    identify_by: [indicator, year]
+    relationships:
+      - name: indicator
+        roles: [{concept: Indicator}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SeriesNote} is about {Indicator}']
+      - name: year
+        roles: [{concept: CalendarYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SeriesNote} refers to {CalendarYear}']
+      - name: note
+        roles: [{concept: NoteText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SeriesNote} says {NoteText}']

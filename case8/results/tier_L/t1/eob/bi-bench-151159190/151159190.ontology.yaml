@@ -1,0 +1,936 @@
+# Ontology layer: business concepts and their relationships, independent of any
+# table or column name. Value types carry the unit/code semantics; entity types
+# carry the identifiers and the links that connect them.
+version: 0.2.0.dev0
+name: RetailDW
+description: Ontology for a retail sales warehouse, covering customers, products, stores, promotions, geographies, sales territories and online sale lines.
+ontology:
+  # ============================================================ key value types
+  - concept: CustomerKey
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a customer.
+  - concept: ProductKey
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a product.
+  - concept: ProductId
+    type: ValueType
+    extends: [String]
+    description: 13-digit business product identifier that starts with a zero.
+  - concept: ProductLabel
+    type: ValueType
+    extends: [String]
+    description: 7-digit product business code used on labels and price tags.
+  - concept: StoreKey
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a store or selling channel.
+  - concept: StoreEntityKey
+    type: ValueType
+    extends: [Integer]
+    description: Integration identifier of a store in the source ERP system.
+  - concept: PromotionKey
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a promotion.
+  - concept: PromotionLabel
+    type: ValueType
+    extends: [String]
+    description: 3-digit promotion code with a leading zero.
+  - concept: GeographyKey
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a city-level geography.
+  - concept: SalesTerritoryKey
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a sales territory.
+  - concept: SalesTerritoryLabel
+    type: ValueType
+    extends: [String]
+    description: 9-digit sales territory code with a leading zero.
+  - concept: CategoryKey
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a product category.
+  - concept: CategoryLabel
+    type: ValueType
+    extends: [String]
+    description: 2-digit product category code with a leading zero.
+  - concept: SubcategoryKey
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a product subcategory.
+  - concept: SubcategoryLabel
+    type: ValueType
+    extends: [String]
+    description: 4-digit product subcategory code whose first two digits are the category code.
+  - concept: BrandId
+    type: ValueType
+    extends: [String]
+    description: Business identifier of a product brand, e.g. litwr0000007.
+  - concept: OrderNumber
+    type: ValueType
+    extends: [String]
+    description: Business number of a sales order.
+  - concept: OrderLineNumber
+    type: ValueType
+    extends: [Integer]
+    description: Position of a line inside its sales order.
+  - concept: ManagerId
+    type: ValueType
+    extends: [Integer]
+    description: Employee identifier of a store or territory manager.
+  - concept: DateKey
+    type: ValueType
+    extends: [Integer]
+    description: Calendar date encoded as a yyyymmdd integer.
+  # ================================================== names, labels and codes
+  - concept: CustomerName
+    type: ValueType
+    extends: [String]
+    description: Display name of a customer.
+  - concept: CustomerTypeCode
+    type: ValueType
+    extends: [String]
+    description: Whether a customer is an individual person or a business account.
+    requires: ["CustomerTypeCode IN ('Person', 'Company')"]
+  - concept: MaritalStatusCode
+    type: ValueType
+    extends: [String]
+    description: Marital status of a person customer.
+    requires: ["MaritalStatusCode IN ('M', 'S')"]
+  - concept: GenderCode
+    type: ValueType
+    extends: [String]
+    description: Gender of a person customer.
+    requires: ["GenderCode IN ('M', 'F')"]
+  - concept: EducationLevel
+    type: ValueType
+    extends: [String]
+    description: Highest education level reached by a person customer.
+  - concept: OccupationType
+    type: ValueType
+    extends: [String]
+    description: Occupation category of a person customer.
+  - concept: HouseOwnerFlag
+    type: ValueType
+    extends: [Boolean]
+    description: Whether a customer owns a house.
+  - concept: ProductName
+    type: ValueType
+    extends: [String]
+    description: Marketing name of a product.
+  - concept: ProductDescriptionText
+    type: ValueType
+    extends: [String]
+    description: Free-text feature description of a product.
+  - concept: ProductSizeText
+    type: ValueType
+    extends: [String]
+    description: Free-text product dimensions such as 40 x 38 x 35.
+  - concept: ClassCode
+    type: ValueType
+    extends: [Integer]
+    description: Product class code (Economy, Regular, Deluxe).
+  - concept: ClassName
+    type: ValueType
+    extends: [String]
+    description: Product class name.
+  - concept: StyleCode
+    type: ValueType
+    extends: [Integer]
+    description: Product style code.
+  - concept: StyleName
+    type: ValueType
+    extends: [String]
+    description: Product style label; it is product-specific, so it does not describe a shared style.
+  - concept: ColorCode
+    type: ValueType
+    extends: [Integer]
+    description: Product color code.
+  - concept: ColorName
+    type: ValueType
+    extends: [String]
+    description: Product color name.
+  - concept: StockTypeCode
+    type: ValueType
+    extends: [Integer]
+    description: Stock level band code.
+  - concept: StockTypeName
+    type: ValueType
+    extends: [String]
+    description: Stock level band name (High, Mid, Low).
+  - concept: ProductSaleStatus
+    type: ValueType
+    extends: [String]
+    description: Availability flag of a product for sale.
+  - concept: WeightUnit
+    type: ValueType
+    extends: [String]
+    description: Unit of measure of a product weight.
+  - concept: LengthUnit
+    type: ValueType
+    extends: [String]
+    description: Unit of measure of a product size.
+  - concept: SubcategoryName
+    type: ValueType
+    extends: [String]
+    description: Name of a product subcategory.
+  - concept: SubcategoryDescriptionText
+    type: ValueType
+    extends: [String]
+    description: Description of a product subcategory.
+  - concept: CategoryName
+    type: ValueType
+    extends: [String]
+    description: Name of a product category.
+  - concept: CategoryDescriptionText
+    type: ValueType
+    extends: [String]
+    description: Description of a product category.
+  - concept: BrandName
+    type: ValueType
+    extends: [String]
+    description: Name of a product brand.
+  - concept: ManufacturerName
+    type: ValueType
+    extends: [String]
+    description: Name of the company that manufactures a brand.
+  - concept: StoreName
+    type: ValueType
+    extends: [String]
+    description: Name of a store.
+  - concept: StoreDescriptionText
+    type: ValueType
+    extends: [String]
+    description: Description of a store.
+  - concept: StoreTypeCode
+    type: ValueType
+    extends: [String]
+    description: Selling channel type of a store (Store, Online, Catalog, Reseller).
+  - concept: StoreStatusCode
+    type: ValueType
+    extends: [String]
+    description: Operating status of a store.
+  - concept: StoreCloseReasonCode
+    type: ValueType
+    extends: [String]
+    description: Reason why a store was closed.
+  - concept: ZipCode
+    type: ValueType
+    extends: [String]
+    description: Postal code of a store location; kept as text because postal codes are identifiers.
+  - concept: ZipCodeExtension
+    type: ValueType
+    extends: [String]
+    description: Extension of a store postal code.
+  - concept: PromotionName
+    type: ValueType
+    extends: [String]
+    description: Name of a promotion campaign.
+  - concept: PromotionDescriptionText
+    type: ValueType
+    extends: [String]
+    description: Description of a promotion campaign.
+  - concept: PromotionTypeCode
+    type: ValueType
+    extends: [String]
+    description: Kind of promotion (seasonal discount or no discount).
+  - concept: PromotionCategoryCode
+    type: ValueType
+    extends: [String]
+    description: Channel category a promotion applies to.
+  - concept: SalesTerritoryName
+    type: ValueType
+    extends: [String]
+    description: Name of a sales territory, usually its city.
+  - concept: TerritoryGroupName
+    type: ValueType
+    extends: [String]
+    description: Top-level sales region group (North America, Europe, Asia).
+  - concept: TerritoryLevel
+    type: ValueType
+    extends: [Integer]
+    description: Hierarchy level of a sales territory; 4 means city level.
+  - concept: TerritoryStatusCode
+    type: ValueType
+    extends: [String]
+    description: Status of the current territory assignment.
+  - concept: ContinentName
+    type: ValueType
+    extends: [String]
+    description: Name of a continent.
+  - concept: ContinentCode
+    type: ValueType
+    extends: [String]
+    description: Two-letter code of a continent.
+  - concept: CountryName
+    type: ValueType
+    extends: [String]
+    description: Common name of a country.
+  - concept: CountryFormalName
+    type: ValueType
+    extends: [String]
+    description: Formal name of a country.
+  - concept: CountryCodeA2
+    type: ValueType
+    extends: [String]
+    description: ISO 3166-1 alpha-2 country code.
+  - concept: CountryCodeA3
+    type: ValueType
+    extends: [String]
+    description: ISO 3166-1 alpha-3 country code.
+  - concept: RegionName
+    type: ValueType
+    extends: [String]
+    description: Name of a state, province or region.
+  - concept: RegionCodeA2
+    type: ValueType
+    extends: [String]
+    description: ISO 3166-2 region code such as US-WA.
+  - concept: RegionCodeA4
+    type: ValueType
+    extends: [String]
+    description: Short local subdivision code such as WA.
+  - concept: CityName
+    type: ValueType
+    extends: [String]
+    description: Name of a city.
+  - concept: CityAlternateName
+    type: ValueType
+    extends: [String]
+    description: Alternative or localized name of a city.
+  - concept: ChannelCode
+    type: ValueType
+    extends: [Integer]
+    description: Numeric code of the sales channel of a sale.
+  # ===================================================== measures and amounts
+  - concept: MoneyUSD
+    type: ValueType
+    extends: [Decimal]
+    description: Monetary amount in US dollars.
+  - concept: PersonalAnnualIncome
+    type: ValueType
+    extends: [MoneyUSD]
+    description: Yearly income of an individual person in US dollars.
+  - concept: CompanyAnnualRevenue
+    type: ValueType
+    extends: [MoneyUSD]
+    description: Yearly revenue of a company customer in US dollars.
+  - concept: DiscountRate
+    type: ValueType
+    extends: [Decimal]
+    description: Discount rate stored as a fraction of the list price, where 0.05 means five percent.
+    requires: ["DiscountRate >= 0", "DiscountRate <= 1"]
+  - concept: Quantity
+    type: ValueType
+    extends: [Integer]
+    description: Number of product units on a sale line.
+  - concept: ProductWeight
+    type: ValueType
+    extends: [Decimal]
+    description: Weight of a product in the unit recorded by its weight unit.
+    requires: ["ProductWeight > 0"]
+  - concept: SellingAreaSize
+    type: ValueType
+    extends: [Integer]
+    description: Selling area of a store, measured in square feet.
+  - concept: EmployeeCount
+    type: ValueType
+    extends: [Integer]
+    description: Number of employees working at a store.
+  - concept: Latitude
+    type: ValueType
+    extends: [Float]
+    description: Latitude of a city in decimal degrees.
+    requires: ["Latitude >= -90", "Latitude <= 90"]
+  - concept: Longitude
+    type: ValueType
+    extends: [Float]
+    description: Longitude of a city in decimal degrees.
+    requires: ["Longitude >= -180", "Longitude <= 180"]
+  # ================================================================ dates
+  - concept: BirthDate
+    type: ValueType
+    extends: [Date]
+    description: Date of birth of a person customer.
+  - concept: FirstPurchaseDate
+    type: ValueType
+    extends: [Date]
+    description: Date of a customer's first purchase.
+  - concept: OrderDate
+    type: ValueType
+    extends: [Date]
+    description: Calendar date on which a sale line was sold.
+  - concept: ProductAvailableDate
+    type: ValueType
+    extends: [Date]
+    description: Date a product became available for sale.
+  - concept: ProductStopSaleDate
+    type: ValueType
+    extends: [Date]
+    description: Date a product stopped being sold.
+  - concept: StoreOpenDate
+    type: ValueType
+    extends: [Date]
+    description: Date a store opened.
+  - concept: StoreCloseDate
+    type: ValueType
+    extends: [Date]
+    description: Date a store closed.
+  - concept: RemodelTimestamp
+    type: ValueType
+    extends: [DateTime]
+    description: Date and time of the last store remodel.
+  - concept: PromotionStartDate
+    type: ValueType
+    extends: [Date]
+    description: First day a promotion is valid.
+  - concept: PromotionEndDate
+    type: ValueType
+    extends: [Date]
+    description: Last day a promotion is valid.
+  - concept: TerritoryStartDate
+    type: ValueType
+    extends: [Date]
+    description: Date the current territory assignment started.
+  - concept: TerritoryEndDate
+    type: ValueType
+    extends: [Date]
+    description: Date the territory assignment ended.
+  # ============================================================ entity types
+  - concept: Event
+    type: EntityType
+    description: Root of the business event concepts; Apache Ossie has no built-in event type.
+  - concept: Customer
+    type: EntityType
+    description: A person or a company that buys products through the online channel.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: CustomerKey}]
+        multiplicity: OneToOne
+        verbalizes: ['{Customer} is identified by {CustomerKey}']
+      - name: name
+        roles: [{concept: CustomerName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} is named {CustomerName}']
+      - name: type
+        roles: [{concept: CustomerTypeCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} is of type {CustomerTypeCode}']
+      - name: geography
+        roles: [{concept: Geography}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} lives in {Geography}']
+      - name: yearly_income
+        roles: [{concept: PersonalAnnualIncome}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} earns {PersonalAnnualIncome} per year']
+        description: Applies to person customers; for company customers the same source value is annual revenue.
+      - name: annual_revenue
+        roles: [{concept: CompanyAnnualRevenue}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} has annual revenue {CompanyAnnualRevenue}']
+        description: Applies to company customers only.
+      - name: birth_date
+        roles: [{concept: BirthDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} was born on {BirthDate}']
+      - name: marital_status
+        roles: [{concept: MaritalStatusCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} has marital status {MaritalStatusCode}']
+      - name: gender
+        roles: [{concept: GenderCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} has gender {GenderCode}']
+      - name: education
+        roles: [{concept: EducationLevel}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} reached education level {EducationLevel}']
+      - name: occupation
+        roles: [{concept: OccupationType}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} works as {OccupationType}']
+      - name: total_children
+        roles: [{concept: Integer}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} has {Integer} children in total']
+      - name: children_at_home
+        roles: [{concept: Integer}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} has {Integer} children living at home']
+      - name: house_owner
+        roles: [{concept: HouseOwnerFlag}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} house ownership is {HouseOwnerFlag}']
+      - name: cars_owned
+        roles: [{concept: Integer}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} owns {Integer} cars']
+      - name: first_purchase_date
+        roles: [{concept: FirstPurchaseDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Customer} first purchased on {FirstPurchaseDate}']
+  - concept: Geography
+    type: EntityType
+    description: A city-level location with its continent, country, region and coordinates, used for customer addresses and store locations.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: GeographyKey}]
+        multiplicity: OneToOne
+        verbalizes: ['{Geography} is identified by {GeographyKey}']
+      - name: continent_name
+        roles: [{concept: ContinentName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Geography} is in {ContinentName}']
+      - name: continent_code
+        roles: [{concept: ContinentCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Geography} has continent code {ContinentCode}']
+      - name: country
+        roles: [{concept: CountryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Geography} is in {CountryName}']
+      - name: country_formal
+        roles: [{concept: CountryFormalName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Geography} is in the country formally named {CountryFormalName}']
+      - name: country_code_a2
+        roles: [{concept: CountryCodeA2}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Geography} has country code {CountryCodeA2}']
+      - name: country_code_a3
+        roles: [{concept: CountryCodeA3}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Geography} has country code {CountryCodeA3}']
+      - name: region
+        roles: [{concept: RegionName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Geography} is in region {RegionName}']
+      - name: region_code_a2
+        roles: [{concept: RegionCodeA2}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Geography} has region code {RegionCodeA2}']
+      - name: region_code_a4
+        roles: [{concept: RegionCodeA4}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Geography} has short region code {RegionCodeA4}']
+      - name: city
+        roles: [{concept: CityName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Geography} is the city of {CityName}']
+      - name: city_alternate_name
+        roles: [{concept: CityAlternateName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Geography} is also known as {CityAlternateName}']
+      - name: latitude
+        roles: [{concept: Latitude}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Geography} has latitude {Latitude}']
+      - name: longitude
+        roles: [{concept: Longitude}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Geography} has longitude {Longitude}']
+  - concept: Store
+    type: EntityType
+    description: "A selling channel outlet such as a physical store, an online store, a catalog channel or a reseller."
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: StoreKey}]
+        multiplicity: OneToOne
+        verbalizes: ['{Store} is identified by {StoreKey}']
+      - name: entity_key
+        roles: [{concept: StoreEntityKey}]
+        multiplicity: OneToOne
+        verbalizes: ['{Store} has ERP key {StoreEntityKey}']
+      - name: name
+        roles: [{concept: StoreName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} is named {StoreName}']
+      - name: description
+        roles: [{concept: StoreDescriptionText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} is described as {StoreDescriptionText}']
+      - name: type
+        roles: [{concept: StoreTypeCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} is of type {StoreTypeCode}']
+      - name: status
+        roles: [{concept: StoreStatusCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} has status {StoreStatusCode}']
+      - name: open_date
+        roles: [{concept: StoreOpenDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} opened on {StoreOpenDate}']
+      - name: close_date
+        roles: [{concept: StoreCloseDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} closed on {StoreCloseDate}']
+      - name: close_reason
+        roles: [{concept: StoreCloseReasonCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} closed because of {StoreCloseReasonCode}']
+      - name: employee_count
+        roles: [{concept: EmployeeCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} employs {EmployeeCount} people']
+      - name: selling_area
+        roles: [{concept: SellingAreaSize}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} has selling area {SellingAreaSize}']
+      - name: last_remodel
+        roles: [{concept: RemodelTimestamp}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} was last remodeled at {RemodelTimestamp}']
+      - name: zip_code
+        roles: [{concept: ZipCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} has postal code {ZipCode}']
+      - name: zip_code_extension
+        roles: [{concept: ZipCodeExtension}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} has postal code extension {ZipCodeExtension}']
+      - name: manager
+        roles: [{concept: ManagerId}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} is managed by employee {ManagerId}']
+      - name: geography
+        roles: [{concept: Geography}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} is located in {Geography}']
+      - name: territory
+        roles: [{concept: SalesTerritory}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Store} belongs to {SalesTerritory}']
+  - concept: SalesTerritory
+    type: EntityType
+    description: A city-level sales territory with a manager and a region, country and group hierarchy.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: SalesTerritoryKey}]
+        multiplicity: OneToOne
+        verbalizes: ['{SalesTerritory} is identified by {SalesTerritoryKey}']
+      - name: label
+        roles: [{concept: SalesTerritoryLabel}]
+        multiplicity: OneToOne
+        verbalizes: ['{SalesTerritory} has code {SalesTerritoryLabel}']
+      - name: name
+        roles: [{concept: SalesTerritoryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SalesTerritory} is named {SalesTerritoryName}']
+      - name: region
+        roles: [{concept: RegionName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SalesTerritory} covers region {RegionName}']
+      - name: country
+        roles: [{concept: CountryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SalesTerritory} is in {CountryName}']
+      - name: group
+        roles: [{concept: TerritoryGroupName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SalesTerritory} belongs to group {TerritoryGroupName}']
+      - name: level
+        roles: [{concept: TerritoryLevel}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SalesTerritory} is at hierarchy level {TerritoryLevel}']
+      - name: manager
+        roles: [{concept: ManagerId}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SalesTerritory} is managed by employee {ManagerId}']
+      - name: start_date
+        roles: [{concept: TerritoryStartDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SalesTerritory} assignment started on {TerritoryStartDate}']
+      - name: end_date
+        roles: [{concept: TerritoryEndDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SalesTerritory} assignment ended on {TerritoryEndDate}']
+      - name: status
+        roles: [{concept: TerritoryStatusCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SalesTerritory} has status {TerritoryStatusCode}']
+      - name: geography
+        roles: [{concept: Geography}]
+        multiplicity: ManyToOne
+        verbalizes: ['{SalesTerritory} is located in {Geography}']
+  - concept: Product
+    type: EntityType
+    description: A product for sale, with its brand, class, style, color, size and category hierarchy.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: ProductKey}]
+        multiplicity: OneToOne
+        verbalizes: ['{Product} is identified by {ProductKey}']
+      - name: product_id
+        roles: [{concept: ProductId}]
+        multiplicity: OneToOne
+        verbalizes: ['{Product} has business identifier {ProductId}']
+      - name: label
+        roles: [{concept: ProductLabel}]
+        multiplicity: OneToOne
+        verbalizes: ['{Product} has label {ProductLabel}']
+      - name: name
+        roles: [{concept: ProductName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} is named {ProductName}']
+      - name: description
+        roles: [{concept: ProductDescriptionText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} is described as {ProductDescriptionText}']
+      - name: brand
+        roles: [{concept: Brand}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} is sold under {Brand}']
+      - name: subcategory
+        roles: [{concept: Subcategory}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} belongs to {Subcategory}']
+      - name: category
+        roles: [{concept: Category}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} belongs to {Category}']
+      - name: class_code
+        roles: [{concept: ClassCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} has class {ClassCode}']
+      - name: class_name
+        roles: [{concept: ClassName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} has class name {ClassName}']
+      - name: style_code
+        roles: [{concept: StyleCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} has style {StyleCode}']
+      - name: style_name
+        roles: [{concept: StyleName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} has style name {StyleName}']
+      - name: color_code
+        roles: [{concept: ColorCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} has color {ColorCode}']
+      - name: color_name
+        roles: [{concept: ColorName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} has color name {ColorName}']
+      - name: size
+        roles: [{concept: ProductSizeText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} has size {ProductSizeText}']
+      - name: weight
+        roles: [{concept: ProductWeight}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} weighs {ProductWeight}']
+      - name: weight_unit
+        roles: [{concept: WeightUnit}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} weight is measured in {WeightUnit}']
+      - name: length_unit
+        roles: [{concept: LengthUnit}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} size is measured in {LengthUnit}']
+      - name: stock_type_code
+        roles: [{concept: StockTypeCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} has stock type {StockTypeCode}']
+      - name: stock_type
+        roles: [{concept: StockTypeName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} has stock type name {StockTypeName}']
+      - name: available_date
+        roles: [{concept: ProductAvailableDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} became available on {ProductAvailableDate}']
+      - name: stop_sale_date
+        roles: [{concept: ProductStopSaleDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} stopped being sold on {ProductStopSaleDate}']
+      - name: sale_status
+        roles: [{concept: ProductSaleStatus}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Product} has sale status {ProductSaleStatus}']
+  - concept: Subcategory
+    type: EntityType
+    description: A product subcategory inside a product category, such as Washers & Dryers.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: SubcategoryKey}]
+        multiplicity: OneToOne
+        verbalizes: ['{Subcategory} is identified by {SubcategoryKey}']
+      - name: label
+        roles: [{concept: SubcategoryLabel}]
+        multiplicity: OneToOne
+        verbalizes: ['{Subcategory} has code {SubcategoryLabel}']
+      - name: name
+        roles: [{concept: SubcategoryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Subcategory} is named {SubcategoryName}']
+      - name: description
+        roles: [{concept: SubcategoryDescriptionText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Subcategory} is described as {SubcategoryDescriptionText}']
+      - name: category
+        roles: [{concept: Category}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Subcategory} belongs to {Category}']
+  - concept: Category
+    type: EntityType
+    description: A top-level product category such as Home Appliances or TV and Video.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: CategoryKey}]
+        multiplicity: OneToOne
+        verbalizes: ['{Category} is identified by {CategoryKey}']
+      - name: label
+        roles: [{concept: CategoryLabel}]
+        multiplicity: OneToOne
+        verbalizes: ['{Category} has code {CategoryLabel}']
+      - name: name
+        roles: [{concept: CategoryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Category} is named {CategoryName}']
+      - name: description
+        roles: [{concept: CategoryDescriptionText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Category} is described as {CategoryDescriptionText}']
+  - concept: Brand
+    type: EntityType
+    description: A product brand, each tied to exactly one manufacturer.
+    identify_by: [id]
+    relationships:
+      - name: id
+        roles: [{concept: BrandId}]
+        multiplicity: OneToOne
+        verbalizes: ['{Brand} is identified by {BrandId}']
+      - name: name
+        roles: [{concept: BrandName}]
+        multiplicity: OneToOne
+        verbalizes: ['{Brand} is named {BrandName}']
+      - name: manufacturer
+        roles: [{concept: ManufacturerName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Brand} is made by {ManufacturerName}']
+  - concept: Promotion
+    type: EntityType
+    description: A discount campaign with a validity period and a discount rate.
+    identify_by: [key]
+    relationships:
+      - name: key
+        roles: [{concept: PromotionKey}]
+        multiplicity: OneToOne
+        verbalizes: ['{Promotion} is identified by {PromotionKey}']
+      - name: label
+        roles: [{concept: PromotionLabel}]
+        multiplicity: OneToOne
+        verbalizes: ['{Promotion} has code {PromotionLabel}']
+      - name: name
+        roles: [{concept: PromotionName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Promotion} is named {PromotionName}']
+      - name: description
+        roles: [{concept: PromotionDescriptionText}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Promotion} is described as {PromotionDescriptionText}']
+      - name: discount
+        roles: [{concept: DiscountRate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Promotion} grants discount {DiscountRate}']
+      - name: type
+        roles: [{concept: PromotionTypeCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Promotion} is of type {PromotionTypeCode}']
+      - name: category
+        roles: [{concept: PromotionCategoryCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Promotion} applies to category {PromotionCategoryCode}']
+      - name: start_date
+        roles: [{concept: PromotionStartDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Promotion} starts on {PromotionStartDate}']
+      - name: end_date
+        roles: [{concept: PromotionEndDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Promotion} ends on {PromotionEndDate}']
+  - concept: Sale
+    type: EntityType
+    extends: [Event]
+    description: "A single line of a sales order, covering one product sold to one customer by one channel store on a calendar date."
+    identify_by: [order_number, line_number]
+    relationships:
+      - name: order_number
+        roles: [{concept: OrderNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} belongs to order {OrderNumber}']
+      - name: line_number
+        roles: [{concept: OrderLineNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} is line {OrderLineNumber} of its order']
+      - name: order_date
+        roles: [{concept: OrderDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} was sold on {OrderDate}']
+      - name: date_key
+        roles: [{concept: DateKey}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} is dated by key {DateKey}']
+      - name: customer
+        roles: [{concept: Customer}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} is bought by {Customer}']
+      - name: product
+        roles: [{concept: Product}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} is of {Product}']
+      - name: store
+        roles: [{concept: Store}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} was made by {Store}']
+      - name: promotion
+        roles: [{concept: Promotion}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} uses {Promotion}']
+      - name: geography
+        roles: [{concept: Geography}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} happened in {Geography}']
+        description: The city of the selling store, not the customer's city.
+      - name: channel
+        roles: [{concept: ChannelCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} was made through channel {ChannelCode}']
+      - name: quantity
+        roles: [{concept: Quantity}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} contains {Quantity} units']
+      - name: return_quantity
+        roles: [{concept: Integer}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} has {Integer} returned units']
+      - name: sales_amount
+        roles: [{concept: MoneyUSD}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} has revenue {MoneyUSD}']
+      - name: return_amount
+        roles: [{concept: MoneyUSD}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} has returned amount {MoneyUSD}']
+      - name: discount_amount
+        roles: [{concept: MoneyUSD}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} has discount amount {MoneyUSD}']
+      - name: total_cost
+        roles: [{concept: MoneyUSD}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Sale} has product cost {MoneyUSD}']

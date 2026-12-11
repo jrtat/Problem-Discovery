@@ -1,0 +1,544 @@
+# Ontology layer for Formula One: entity types, value types and conceptual relationships.
+# Physical identifiers (circuitId, resultId, ...) are modelled as identifier value types;
+# natural identifiers (circuitRef, year plus round, race plus driver) are preferred where
+# the data shows them to be unique.
+version: 0.2.0.dev0
+name: FormulaOne
+description: Concepts of the Formula One World Championship, covering circuits, constructors, drivers, races, race outcomes, qualifying sessions and championship standings.
+ontology:
+  # ---------------------------------------------------------------------------
+  # Value types: identifiers
+  # ---------------------------------------------------------------------------
+  - concept: CircuitId
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a circuit.
+  - concept: ConstructorId
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a constructor.
+  - concept: DriverId
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a driver.
+  - concept: RaceId
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a race.
+  - concept: ResultId
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a race result.
+  - concept: QualifyId
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a qualifying result.
+  - concept: DriverStandingId
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a driver standing snapshot.
+  - concept: ConstructorStandingId
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a constructor standing snapshot.
+  - concept: ConstructorResultId
+    type: ValueType
+    extends: [Integer]
+    description: Surrogate identifier of a constructor race record.
+
+  # ---------------------------------------------------------------------------
+  # Value types: names, labels and places
+  # ---------------------------------------------------------------------------
+  - concept: CircuitRef
+    type: ValueType
+    extends: [String]
+    description: Stable short reference name of a circuit.
+  - concept: CircuitName
+    type: ValueType
+    extends: [String]
+    description: Official name of a circuit.
+  - concept: LocationName
+    type: ValueType
+    extends: [String]
+    description: Town, region or city where a circuit is located.
+  - concept: CountryName
+    type: ValueType
+    extends: [String]
+    description: Name of a country.
+  - concept: ConstructorRef
+    type: ValueType
+    extends: [String]
+    description: Stable short reference name of a constructor.
+  - concept: ConstructorName
+    type: ValueType
+    extends: [String]
+    description: Name of a constructor team.
+  - concept: DriverRef
+    type: ValueType
+    extends: [String]
+    description: Stable short reference name of a driver.
+  - concept: DriverCode
+    type: ValueType
+    extends: [String]
+    description: Three-letter abbreviation used to identify a driver.
+  - concept: Forename
+    type: ValueType
+    extends: [String]
+    description: Given name of a person.
+  - concept: Surname
+    type: ValueType
+    extends: [String]
+    description: Family name of a person.
+  - concept: Nationality
+    type: ValueType
+    extends: [String]
+    description: Nationality of a person or team.
+  - concept: RaceName
+    type: ValueType
+    extends: [String]
+    description: Event name of a race.
+
+  # ---------------------------------------------------------------------------
+  # Value types: measures, positions and times
+  # ---------------------------------------------------------------------------
+  - concept: Latitude
+    type: ValueType
+    extends: [Float]
+    description: Latitude in decimal degrees.
+    requires: ["Latitude >= -90", "Latitude <= 90"]
+  - concept: Longitude
+    type: ValueType
+    extends: [Float]
+    description: Longitude in decimal degrees.
+    requires: ["Longitude >= -180", "Longitude <= 180"]
+  - concept: Altitude
+    type: ValueType
+    extends: [Float]
+    description: Height above sea level in metres.
+  - concept: SeasonYear
+    type: ValueType
+    extends: [Integer]
+    description: Calendar year of a championship season.
+    requires: ["SeasonYear >= 1950"]
+  - concept: RoundNumber
+    type: ValueType
+    extends: [Integer]
+    description: Ordinal of a race within its championship season.
+    requires: ["RoundNumber >= 1"]
+  - concept: RaceDate
+    type: ValueType
+    extends: [DateTime]
+    description: Date and, when known, start time of a race.
+  - concept: StartTime
+    type: ValueType
+    extends: [String]
+    description: Clock time of day at which a race starts, expressed as HH:MM:SS.
+  - concept: QualifyingDate
+    type: ValueType
+    extends: [DateTime]
+    description: Date assigned to a qualifying session.
+  - concept: StandingDate
+    type: ValueType
+    extends: [DateTime]
+    description: Date of the race after which a championship table is taken.
+  - concept: DateOfBirth
+    type: ValueType
+    extends: [Date]
+    description: Calendar date on which a person was born.
+  - concept: CarNumber
+    type: ValueType
+    extends: [Integer]
+    description: Race car number carried by a driver.
+  - concept: GridPosition
+    type: ValueType
+    extends: [Integer]
+    description: Starting position on the grid, where zero denotes no grid slot, either a non-start or a pit-lane start.
+    requires: ["GridPosition >= 0"]
+  - concept: FinishingPosition
+    type: ValueType
+    extends: [Integer]
+    description: Classified finishing position in a race.
+  - concept: ClassificationPosition
+    type: ValueType
+    extends: [Integer]
+    description: Official classification order, including cars that were not classified.
+  - concept: QualifyingPosition
+    type: ValueType
+    extends: [Integer]
+    description: Classification position in a qualifying session.
+  - concept: ChampionshipPosition
+    type: ValueType
+    extends: [Integer]
+    description: Position in the championship table after a race.
+  - concept: LapCount
+    type: ValueType
+    extends: [Integer]
+    description: Number of laps completed.
+    requires: ["LapCount >= 0"]
+  - concept: WinCount
+    type: ValueType
+    extends: [Integer]
+    description: Number of race wins in a season to date.
+    requires: ["WinCount >= 0"]
+  - concept: DurationMilliseconds
+    type: ValueType
+    extends: [Integer]
+    description: Elapsed time in milliseconds.
+    requires: ["DurationMilliseconds >= 0"]
+  - concept: FastestLapNumber
+    type: ValueType
+    extends: [Integer]
+    description: Lap number on which a driver set their fastest lap.
+  - concept: FastestLapRank
+    type: ValueType
+    extends: [Integer]
+    description: Rank of a driver fastest lap among the drivers in the race, where zero denotes no rank.
+    requires: ["FastestLapRank >= 0"]
+  - concept: Points
+    type: ValueType
+    extends: [Float]
+    description: Championship points, including fractional points from shared drives and historic scoring systems.
+    requires: ["Points >= 0"]
+  - concept: RaceStatus
+    type: ValueType
+    extends: [Integer]
+    description: Coded description of how a driver finished or retired from a race.
+    requires: ["RaceStatus >= 1", "RaceStatus <= 141"]
+
+  # ---------------------------------------------------------------------------
+  # Base event type
+  # ---------------------------------------------------------------------------
+  - concept: Event
+    type: EntityType
+    description: Base concept for race-weekend and championship events.
+
+  # ---------------------------------------------------------------------------
+  # Entities
+  # ---------------------------------------------------------------------------
+  - concept: Circuit
+    type: EntityType
+    identify_by: [ref]
+    description: A motor-racing circuit that hosts Formula One races.
+    relationships:
+      - name: key
+        roles: [{concept: CircuitId}]
+        multiplicity: OneToOne
+        verbalizes: ['{Circuit} is identified by {CircuitId}']
+      - name: ref
+        roles: [{concept: CircuitRef}]
+        multiplicity: OneToOne
+        verbalizes: ['{Circuit} has reference name {CircuitRef}']
+      - name: name
+        roles: [{concept: CircuitName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Circuit} is named {CircuitName}']
+      - name: location
+        roles: [{concept: LocationName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Circuit} is located in {LocationName}']
+      - name: country
+        roles: [{concept: CountryName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Circuit} is located in {CountryName}']
+      - name: latitude
+        roles: [{concept: Latitude}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Circuit} has latitude {Latitude}']
+      - name: longitude
+        roles: [{concept: Longitude}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Circuit} has longitude {Longitude}']
+      - name: altitude
+        roles: [{concept: Altitude}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Circuit} has altitude {Altitude}']
+
+  - concept: Constructor
+    type: EntityType
+    identify_by: [ref]
+    description: A team that designs, enters and races Formula One cars.
+    relationships:
+      - name: key
+        roles: [{concept: ConstructorId}]
+        multiplicity: OneToOne
+        verbalizes: ['{Constructor} is identified by {ConstructorId}']
+      - name: ref
+        roles: [{concept: ConstructorRef}]
+        multiplicity: OneToOne
+        verbalizes: ['{Constructor} has reference name {ConstructorRef}']
+      - name: name
+        roles: [{concept: ConstructorName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Constructor} is named {ConstructorName}']
+      - name: nationality
+        roles: [{concept: Nationality}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Constructor} has nationality {Nationality}']
+
+  - concept: Driver
+    type: EntityType
+    identify_by: [ref]
+    description: A person who races Formula One cars.
+    relationships:
+      - name: key
+        roles: [{concept: DriverId}]
+        multiplicity: OneToOne
+        verbalizes: ['{Driver} is identified by {DriverId}']
+      - name: ref
+        roles: [{concept: DriverRef}]
+        multiplicity: OneToOne
+        verbalizes: ['{Driver} has reference name {DriverRef}']
+      - name: code
+        roles: [{concept: DriverCode}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Driver} is abbreviated as {DriverCode}']
+      - name: forename
+        roles: [{concept: Forename}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Driver} has forename {Forename}']
+      - name: surname
+        roles: [{concept: Surname}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Driver} has surname {Surname}']
+      - name: date_of_birth
+        roles: [{concept: DateOfBirth}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Driver} was born on {DateOfBirth}']
+      - name: nationality
+        roles: [{concept: Nationality}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Driver} has nationality {Nationality}']
+
+  - concept: Race
+    type: EntityType
+    extends: [Event]
+    identify_by: [season, round]
+    description: One round of the World Championship, held at a circuit on a date.
+    relationships:
+      - name: key
+        roles: [{concept: RaceId}]
+        multiplicity: OneToOne
+        verbalizes: ['{Race} is identified by {RaceId}']
+      - name: season
+        roles: [{concept: SeasonYear}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Race} belongs to season {SeasonYear}']
+      - name: round
+        roles: [{concept: RoundNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Race} is round {RoundNumber} of its season']
+      - name: name
+        roles: [{concept: RaceName}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Race} is named {RaceName}']
+      - name: date
+        roles: [{concept: RaceDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Race} takes place on {RaceDate}']
+      - name: start_time
+        roles: [{concept: StartTime}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Race} is scheduled to start at {StartTime}']
+      - name: circuit
+        roles: [{concept: Circuit}]
+        multiplicity: ManyToOne
+        verbalizes: ['{Race} is held at {Circuit}']
+
+  - concept: RaceResult
+    type: EntityType
+    extends: [Event]
+    identify_by: [key]
+    description: The classification and performance of one driver and constructor entry in one race.
+    relationships:
+      - name: key
+        roles: [{concept: ResultId}]
+        multiplicity: OneToOne
+        verbalizes: ['{RaceResult} is identified by {ResultId}']
+      - name: race
+        roles: [{concept: Race}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} is a result of {Race}']
+      - name: driver
+        roles: [{concept: Driver}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} is attributed to {Driver}']
+      - name: constructor
+        roles: [{concept: Constructor}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} is attributed to {Constructor}']
+      - name: car_number
+        roles: [{concept: CarNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} was set with car number {CarNumber}']
+      - name: grid_position
+        roles: [{concept: GridPosition}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} started from grid position {GridPosition}']
+      - name: finishing_position
+        roles: [{concept: FinishingPosition}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} finished in position {FinishingPosition}']
+      - name: position_order
+        roles: [{concept: ClassificationPosition}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} is classified in order {ClassificationPosition}']
+      - name: points
+        roles: [{concept: Points}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} scored {Points}']
+      - name: laps
+        roles: [{concept: LapCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} completed {LapCount} laps']
+      - name: total_time
+        roles: [{concept: DurationMilliseconds}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} has total race time {DurationMilliseconds}']
+      - name: fastest_lap
+        roles: [{concept: FastestLapNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} set its fastest lap on lap {FastestLapNumber}']
+      - name: fastest_lap_rank
+        roles: [{concept: FastestLapRank}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} has fastest lap rank {FastestLapRank}']
+      - name: status
+        roles: [{concept: RaceStatus}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} has status {RaceStatus}']
+      - name: date
+        roles: [{concept: RaceDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{RaceResult} occurred on {RaceDate}']
+
+  - concept: QualifyingResult
+    type: EntityType
+    extends: [Event]
+    identify_by: [race, driver]
+    description: The qualifying classification of one driver in one race weekend.
+    relationships:
+      - name: key
+        roles: [{concept: QualifyId}]
+        multiplicity: OneToOne
+        verbalizes: ['{QualifyingResult} is identified by {QualifyId}']
+      - name: race
+        roles: [{concept: Race}]
+        multiplicity: ManyToOne
+        verbalizes: ['{QualifyingResult} belongs to {Race}']
+      - name: driver
+        roles: [{concept: Driver}]
+        multiplicity: ManyToOne
+        verbalizes: ['{QualifyingResult} is attributed to {Driver}']
+      - name: constructor
+        roles: [{concept: Constructor}]
+        multiplicity: ManyToOne
+        verbalizes: ['{QualifyingResult} is attributed to {Constructor}']
+      - name: car_number
+        roles: [{concept: CarNumber}]
+        multiplicity: ManyToOne
+        verbalizes: ['{QualifyingResult} was set with car number {CarNumber}']
+      - name: qualifying_position
+        roles: [{concept: QualifyingPosition}]
+        multiplicity: ManyToOne
+        verbalizes: ['{QualifyingResult} qualified in position {QualifyingPosition}']
+      - name: session_date
+        roles: [{concept: QualifyingDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{QualifyingResult} took place on {QualifyingDate}']
+
+  - concept: DriverStanding
+    type: EntityType
+    extends: [Event]
+    identify_by: [race, driver]
+    description: A driver position in the championship table after a race.
+    relationships:
+      - name: key
+        roles: [{concept: DriverStandingId}]
+        multiplicity: OneToOne
+        verbalizes: ['{DriverStanding} is identified by {DriverStandingId}']
+      - name: race
+        roles: [{concept: Race}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DriverStanding} is taken after {Race}']
+      - name: driver
+        roles: [{concept: Driver}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DriverStanding} is about {Driver}']
+      - name: points
+        roles: [{concept: Points}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DriverStanding} has {Points}']
+      - name: position
+        roles: [{concept: ChampionshipPosition}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DriverStanding} has championship position {ChampionshipPosition}']
+      - name: wins
+        roles: [{concept: WinCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DriverStanding} has {WinCount} wins']
+      - name: date
+        roles: [{concept: StandingDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{DriverStanding} is dated {StandingDate}']
+
+  - concept: ConstructorStanding
+    type: EntityType
+    extends: [Event]
+    identify_by: [race, constructor]
+    description: A constructor position in the championship table after a race.
+    relationships:
+      - name: key
+        roles: [{concept: ConstructorStandingId}]
+        multiplicity: OneToOne
+        verbalizes: ['{ConstructorStanding} is identified by {ConstructorStandingId}']
+      - name: race
+        roles: [{concept: Race}]
+        multiplicity: ManyToOne
+        verbalizes: ['{ConstructorStanding} is taken after {Race}']
+      - name: constructor
+        roles: [{concept: Constructor}]
+        multiplicity: ManyToOne
+        verbalizes: ['{ConstructorStanding} is about {Constructor}']
+      - name: points
+        roles: [{concept: Points}]
+        multiplicity: ManyToOne
+        verbalizes: ['{ConstructorStanding} has {Points}']
+      - name: position
+        roles: [{concept: ChampionshipPosition}]
+        multiplicity: ManyToOne
+        verbalizes: ['{ConstructorStanding} has championship position {ChampionshipPosition}']
+      - name: wins
+        roles: [{concept: WinCount}]
+        multiplicity: ManyToOne
+        verbalizes: ['{ConstructorStanding} has {WinCount} wins']
+      - name: date
+        roles: [{concept: StandingDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{ConstructorStanding} is dated {StandingDate}']
+
+  - concept: ConstructorResult
+    type: EntityType
+    extends: [Event]
+    identify_by: [race, constructor]
+    description: The points scored by one constructor in one race.
+    relationships:
+      - name: key
+        roles: [{concept: ConstructorResultId}]
+        multiplicity: OneToOne
+        verbalizes: ['{ConstructorResult} is identified by {ConstructorResultId}']
+      - name: race
+        roles: [{concept: Race}]
+        multiplicity: ManyToOne
+        verbalizes: ['{ConstructorResult} is a result of {Race}']
+      - name: constructor
+        roles: [{concept: Constructor}]
+        multiplicity: ManyToOne
+        verbalizes: ['{ConstructorResult} is attributed to {Constructor}']
+      - name: points
+        roles: [{concept: Points}]
+        multiplicity: ManyToOne
+        verbalizes: ['{ConstructorResult} scored {Points}']
+      - name: date
+        roles: [{concept: RaceDate}]
+        multiplicity: ManyToOne
+        verbalizes: ['{ConstructorResult} occurred on {RaceDate}']

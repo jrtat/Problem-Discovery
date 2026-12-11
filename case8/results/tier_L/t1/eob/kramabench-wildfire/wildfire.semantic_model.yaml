@@ -1,0 +1,2211 @@
+version: 0.2.0.dev0
+name: wildfire
+description: Wildfire activity, fire weather, suppression response and related demographic/air-quality context in the United States.
+custom_extensions:
+  - vendor_name: EOB
+    data: |-
+      {"eob_version": "0.2", "source": {"dataset": "kramabench", "item": "wildfire"}, "provenance": {"method": "llm", "author": "ontology-builder"}, "coverage": {"lake_files": 22, "logical_tables": 20, "excluded": [{"path": "lake/load_data.py", "reason": "Python loader script that references external Kaggle downloads; not a data table."}, {"path": "lake/Fire_Weather_Data_2002-2014_2016.csv", "reason": "Byte-identical duplicate of lake/noaa_wildfires.csv (same MD5); represented once."}], "note": "Every other file under lake/ is represented by exactly one dataset."}}
+datasets:
+  - name: noaa_wildfire_incidents
+    source: lake/noaa_wildfires.csv
+    primary_key:
+      - incident_number
+      - start_date
+    description: One row per NOAA/ICS-209 western-US wildfire incident larger than 100 acres, 2002-2016.
+    fields:
+      - name: start_year
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: start_year
+        datatype: Integer
+        description: Calendar year in which the incident was discovered.
+        dimension:
+          is_time: true
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Discovery years run 2002-2016; no incidents have start_year 2015."}
+      - name: region_ind
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: region_ind
+        datatype: Integer
+        description: Numeric code 1-6 for the NOAA region.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"1": "Northwest", "2": "Inland Empire", "3": "Great Basin", "4": "Rocky Mountain Front", "5": "Southwest", "6": "California"}, "note": "One-to-one with region in all 6658 rows."}
+      - name: incident_number
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: incident_number
+        datatype: String
+        description: ICS-209 incident identifier assigned by the dispatch unit.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "6536 distinct values for 6658 rows; 122 identifiers are reused across years."}
+      - name: avrh_mean
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: avrh_mean
+        datatype: Integer
+        description: Mean daily relative humidity during the incident.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "%"}, "note": "Observed range 3-86."}
+      - name: wind_med
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: wind_med
+        datatype: Integer
+        description: Median daily wind speed within the incident area.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "mph"}, "note": "Observed range 0-38."}
+      - name: erc_med
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: erc_med
+        datatype: Integer
+        description: Median energy release component during the incident.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "BTU per square foot"}, "note": "One null; observed range 0-317."}
+      - name: rain_sum
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: rain_sum
+        datatype: Integer
+        description: Total daily precipitation over the incident period.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "inches"}, "note": "Observed range 0-31; 5193 rows are zero."}
+      - name: region
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: region
+        datatype: String
+        description: NOAA region label for the discovery location.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Six western regions. These are not GACC coordination areas; do not join directly to nifc_geographic_areas."}
+      - name: state
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: state
+        datatype: String
+        description: Two-letter USPS code of the discovery state.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "11 western states; all 11 codes occur in state_abbreviation_to_state.json."}
+      - name: incident_name
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: incident_name
+        datatype: String
+        description: Free-text incident name.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Two blank values."}
+      - name: cause
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: cause
+        datatype: String
+        description: Declared ignition cause code.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"H": "human", "L": "lightning", "N": "natural", "U": "unknown", "O": "other", "": "not reported"}, "note": "Counts: L 3593, H 1691, U 1310, N 52, O 4, blank 8."}
+      - name: dominant_strategy_25_s
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: dominant_strategy_25_s
+        datatype: String
+        description: Full Suppression when at least 25% of reported strategies were full suppression, otherwise Other.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"Full Suppression": "at least 25% full suppression", "Other": "below the 25% threshold"}}
+      - name: dominant_strategy_50_s
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: dominant_strategy_50_s
+        datatype: String
+        description: Full Suppression when at least 50% of reported strategies were full suppression, otherwise Other.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"Full Suppression": "at least 50% full suppression", "Other": "below the 50% threshold"}}
+      - name: dominant_strategy_75_s
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: dominant_strategy_75_s
+        datatype: String
+        description: Full Suppression when at least 75% of reported strategies were full suppression, otherwise Other.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"Full Suppression": "at least 75% full suppression", "Other": "below the 75% threshold"}}
+      - name: subdom_strategy
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: subdom_strategy
+        datatype: String
+        description: Most frequent suppression strategy reported in ICS-209.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"Combo": "combination of strategies", "Confine": "confine", "Full Suppression": "full suppression", "Monitor": "monitor", "nonFS_Combo": "non-Forest-Service combination", "Point Zone Protection": "point zone protection", "": "not reported"}, "note": "3131 of 6658 values are blank."}
+      - name: start_date
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: start_date
+        datatype: Date
+        description: Date the incident was discovered.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "MM/DD/YYYY in the source."}
+      - name: controlled_date
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: controlled_date
+        datatype: Date
+        description: Date the incident was declared controlled.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "MM/DD/YYYY in the source."}
+      - name: duration
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: duration
+        datatype: Integer
+        description: Days from discovery to control as published.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Equals controlled_date - start_date + 1 for 6621 of 6658 rows; 37 disagree."}
+      - name: prim_threatened_aggregate
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: prim_threatened_aggregate
+        datatype: Integer
+        description: Number of primary residences threatened.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Max 147,938; 3905 rows are zero."}
+      - name: comm_threatened_aggregate
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: comm_threatened_aggregate
+        datatype: Integer
+        description: Number of commercial buildings threatened.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Max 18,550; 5536 rows are zero."}
+      - name: outb_threatened_aggregate
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: outb_threatened_aggregate
+        datatype: Integer
+        description: Number of other buildings threatened.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Max 71,000; 4568 rows are zero."}
+      - name: injuries_to_date_last
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: injuries_to_date_last
+        datatype: Integer
+        description: Cumulative human injuries attributed to the incident.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Total 6900; max 113."}
+      - name: fatalities_last
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: fatalities_last
+        datatype: Integer
+        description: Cumulative human fatalities attributed to the incident.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Total 121; max 19."}
+      - name: latitude
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: latitude
+        datatype: Float
+        description: Discovery latitude in decimal degrees.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "decimal degrees"}, "note": "Stored as whole-degree integers (31-49), so precision is about 1 degree (~111 km)."}
+      - name: longitude
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: longitude
+        datatype: Float
+        description: Discovery longitude in decimal degrees.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "decimal degrees"}, "note": "Stored as whole-degree integers (-134 to -100), so precision is about 1 degree."}
+      - name: start_day_of_year
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: start_day_of_year
+        datatype: Integer
+        description: Day of year of discovery (1-366).
+        dimension:
+          is_time: true
+      - name: control_year
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: control_year
+        datatype: Integer
+        description: Calendar year in which the incident was controlled.
+        dimension:
+          is_time: true
+      - name: control_day_of_year
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: control_day_of_year
+        datatype: Integer
+        description: Day of year of control (1-366).
+        dimension:
+          is_time: true
+      - name: gt_100
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: gt_100
+        datatype: Integer
+        description: Indicator that the fire exceeded 100 acres.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"1": "greater than 100 acres"}, "note": "All 6658 rows are 1; this file is already the >100-acre subset."}
+      - name: dom_strat_ind_75
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: dom_strat_ind_75
+        datatype: Integer
+        description: Suppression-strategy indicator at the 75% threshold.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"0": "full suppression", "1": "other / not full suppression"}, "note": "Observed coding is inverted relative to the published data dictionary: 1 occurs for 904 Other-strategy rows, 0 for all 5633 Full-Suppression rows plus 121 Other rows.", "confidence": 0.8}
+      - name: dom_strat_ind_25
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: dom_strat_ind_25
+        datatype: Integer
+        description: Suppression-strategy indicator at the 25% threshold.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"0": "full suppression", "1": "other / not full suppression"}, "note": "Same inverted coding as dom_strat_ind_75; 838 rows are 1.", "confidence": 0.8}
+      - name: dom_strat_ind_50
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: dom_strat_ind_50
+        datatype: Integer
+        description: Suppression-strategy indicator at the 50% threshold.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"0": "full suppression", "1": "other / not full suppression"}, "note": "Same inverted coding as dom_strat_ind_75; 872 rows are 1.", "confidence": 0.8}
+      - name: station_verified_in_psa
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: station_verified_in_psa
+        datatype: String
+        description: RAWS/NWS station number used for the incident weather data.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Six-digit NWS identifiers with leading zeros stripped: 779 distinct values, 758 match RAWS NWS ID after zero-padding; 6549 of 6658 rows match."}
+      - name: hec
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: hec
+        datatype: Integer
+        description: Incident size in hectares.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "hectares"}, "note": "Minimum 41 ha = 101.3 acres, consistent with the gt_100 filter; maximum 263,862 ha."}
+      - name: size_acres
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: hec * 2.47105
+        datatype: Float
+        description: Incident size converted to acres.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "acres"}, "note": "Derived from hec at 2.47105 acres per hectare; 41 ha = 101.3 acres."}
+      - name: cause_ind
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: cause_ind
+        datatype: Integer
+        description: Human-ignition indicator.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"0": "lightning, natural, unknown or other", "1": "human"}, "note": "Equals 1 exactly when cause = H (1691 rows)."}
+      - name: total_fire_region
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: total_fire_region
+        datatype: Integer
+        description: Count of >100-acre incidents in the same NOAA region and discovery year.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Derived denormalization: equals the row count for every (start_year, region) group in this file (84/84 groups)."}
+      - name: total_fire_west
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: total_fire_west
+        datatype: Integer
+        description: Count of >100-acre incidents in the western US for the same discovery year.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Derived denormalization: equals the row count for every start_year in this file (14/14 years)."}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/noaa_wildfires.csv", "duplicate_paths": ["lake/Fire_Weather_Data_2002-2014_2016.csv"], "duplicate_md5": "1c349d93b5690df58e4b14d1b79b28ac"}, "parse": {"header": true, "delimiter": ",", "encoding": "utf-8"}, "grain": ["incident_number", "start_date"], "doc_refs": ["lake/noaa_wildfires_variabledescrip.csv"], "note": "6658 rows x 37 source columns plus the derived size_acres. incident_number is not unique (6536 distinct; 122 reused), but (incident_number, start_date) is unique. Discovery years are 2002-2014 and 2016 (2015 absent). latitude/longitude are whole-degree integers. total_fire_region and total_fire_west are derived counts of this filtered set, not independent measures. Fire_Weather_Data_2002-2014_2016.csv is byte-identical (same MD5).", "confidence": 0.96}
+  - name: noaa_wildfires_monthly_stats
+    source: lake/noaa_wildfires_monthly_stats.csv
+    primary_key:
+      - Date
+    description: National monthly wildfire totals from January 2000 through March 2025; the first three lines are a title/missing-value preamble.
+    fields:
+      - name: Date
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Date
+        datatype: Integer
+        description: Month key formatted YYYYMM.
+        dimension:
+          is_time: true
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "303 consecutive months, 200001-202503; 2025-04 through 2025-12 are absent."}
+      - name: Acres Burned
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Acres Burned"'
+        datatype: Integer
+        description: National acres burned in the month.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "acres"}}
+      - name: Number of Fires
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Number of Fires"'
+        datatype: Integer
+        description: National count of wildfires in the month.
+      - name: Acres Burned per Fire
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Acres Burned per Fire"'
+        datatype: Float
+        description: Average acres burned per fire in the month.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "acres per fire"}, "note": "Equals Acres Burned / Number of Fires within 0.005 for all rows."}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/noaa_wildfires_monthly_stats.csv"}, "parse": {"skiprows": 3, "header_row": 4, "delimiter": ",", "encoding": "utf-8", "na_values": [-999]}, "grain": ["Date"], "note": "Preamble reads 'Title:U.S. Wildfires December' and 'Missing:-999'; no -999 values occur. Annual sums equal nifc_wildfires exactly for 2000-2011 (2004 confirms that the annual file's '*' is only a footnote) but differ from 2012 on, so the two files are different vintages after 2011. National scope, unlike the western >100-acre incident file.", "confidence": 0.9}
+  - name: noaa_wildfires_variabledescrip
+    source: lake/noaa_wildfires_variabledescrip.csv
+    primary_key:
+      - variable_name
+    description: Published data dictionary for the 37 NOAA wildfire incident variables.
+    fields:
+      - name: variable_name
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: variable_name
+        datatype: String
+        description: Name of the NOAA incident variable.
+      - name: young_et_al_2020_table_1
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: young_et_al_2020_table_1
+        datatype: String
+        description: Label used for the variable in Young et al. (2020), Table 1.
+      - name: alternative_description
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: alternative_description
+        datatype: String
+        description: Long-form definition, unit and coding notes.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/noaa_wildfires_variabledescrip.csv"}, "parse": {"header": true, "delimiter": ",", "encoding": "latin-1", "rename": {"Variable Name ": "variable_name", "Young et al. 2020, Table 1": "young_et_al_2020_table_1", "Alternative description": "alternative_description"}}, "transforms": [{"op": "other", "description": "Strip the trailing space in the first header."}], "grain": ["variable_name"], "note": "37 rows, exactly one per data column of noaa_wildfires.csv. Some published definitions disagree with the observed coding, notably dom_strat_ind_*.", "confidence": 0.98}
+  - name: nifc_wildfires
+    source: lake/nifc_wildfires.csv
+    primary_key:
+      - Year
+    description: National wildfire counts and acres burned by calendar year, 1983-2024.
+    fields:
+      - name: Year
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Year
+        datatype: Integer
+        description: Calendar year.
+        dimension:
+          is_time: true
+      - name: Fires
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Fires
+        datatype: Integer
+        description: Number of reported wildfires in the year.
+      - name: Acres
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Acres
+        datatype: Integer
+        description: Acres burned in the year.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "acres"}, "note": "The 2004 value is stored as '*8,097,880'; the leading asterisk is a footnote and must be stripped."}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/nifc_wildfires.csv"}, "parse": {"header": true, "delimiter": "\t", "encoding": "utf-8-sig"}, "transforms": [{"op": "other", "description": "Strip a leading '*' footnote marker from Acres."}], "grain": ["Year"], "note": "42 rows, 1983-2024. After stripping '*', the 2004 acres (8,097,880) match the monthly-stats 2004 sum exactly. National all-fire totals; not the western >100-acre subset of the NOAA incident file.", "confidence": 0.96}
+  - name: nifc_suppression_costs
+    source: lake/nifc_suppression_costs.csv
+    primary_key:
+      - Year
+    description: Annual federal wildland fire suppression costs (Forest Service and DOI agencies), 1985-2023.
+    fields:
+      - name: Year
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Year
+        datatype: Integer
+        description: Calendar year.
+        dimension:
+          is_time: true
+      - name: Fires
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Fires
+        datatype: Integer
+        description: Number of reported wildfires in the year.
+      - name: Acres
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Acres
+        datatype: Integer
+        description: Acres burned in the year.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "acres"}}
+      - name: Forest Service
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Forest Service"'
+        datatype: Decimal
+        description: Forest Service suppression cost.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "USD"}, "note": "Stored as a currency string such as '$161,505,000'."}
+      - name: DOI Agencies
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"DOI Agencies"'
+        datatype: Decimal
+        description: Department of the Interior suppression cost.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "USD"}}
+      - name: Total
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Total
+        datatype: Decimal
+        description: Total suppression cost.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "USD"}, "note": "Equals Forest Service + DOI Agencies for all 39 rows."}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/nifc_suppression_costs.csv"}, "parse": {"header": true, "delimiter": "\t", "encoding": "utf-8-sig"}, "transforms": [{"op": "other", "description": "Parse '$' and thousands separators in the three cost columns."}], "grain": ["Year"], "note": "39 rows, 1985-2023. Total = Forest Service + DOI Agencies exactly. The Fires/Acres columns mostly match nifc_wildfires but differ in 2000 (acres), 2014 and 2016 (both), so the two files are not the same vintage; cost columns are the reliable content here.", "confidence": 0.96}
+  - name: nifc_human_caused_acres
+    source: "SELECT CAST(TRIM(CAST(Year AS VARCHAR)) AS INTEGER) AS Year, TRIM(REPLACE(Region, '*', '')) AS Region, CAST(NULLIF(REPLACE(Acres, ',', ''), 'N/A') AS INTEGER) AS Acres FROM (UNPIVOT (SELECT\
+      \ * FROM read_csv('lake/nifc_human_caused_acres.csv', delim='\t', header=true)) ON COLUMNS(* EXCLUDE (Year, Total)) INTO NAME Region VALUE Acres)"
+    primary_key:
+      - Year
+      - Region
+    description: Annual acres by NIFC geographic area for human-caused fires (one row per year and region).
+    fields:
+      - name: Year
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Year
+        datatype: Integer
+        description: Calendar year of the fire season.
+        dimension:
+          is_time: true
+      - name: Region
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Region
+        datatype: String
+        description: NIFC geographic-area label.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Crosswalk to GACC abbreviations is in nifc_geographic_areas.nifc_region_label."}
+      - name: Acres
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Acres
+        datatype: Integer
+        description: Acres burned by human-caused fires.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "acres"}}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/nifc_human_caused_acres.csv"}, "parse": {"header": true, "delimiter": "\t", "encoding": "utf-8-sig", "na_values": ["N/A"]}, "transforms": [{"op": "unpivot", "description": "The 11 region columns become (Region, Acres) rows; the Total column is excluded."}], "grain": ["Year", "Region"], "note": "24 years (2001-2024) x 11 regions = 264 rows, of which 254 are non-null after 'N/A' removal. Total equals the 11-region sum for all 24 years. Western Great Basin is N/A for 2015-2024, consistent with the area being retired after 2014.", "confidence": 0.9}
+  - name: nifc_human_caused_wildfires
+    source: "SELECT CAST(TRIM(CAST(Year AS VARCHAR)) AS INTEGER) AS Year, TRIM(REPLACE(Region, '*', '')) AS Region, CAST(NULLIF(REPLACE(Fires, ',', ''), 'N/A') AS INTEGER) AS Fires FROM (UNPIVOT (SELECT\
+      \ * FROM read_csv('lake/nifc_human_caused_wildfires.csv', delim='\t', header=true)) ON COLUMNS(* EXCLUDE (Year, Total)) INTO NAME Region VALUE Fires)"
+    primary_key:
+      - Year
+      - Region
+    description: Annual fires by NIFC geographic area for human-caused fires (one row per year and region).
+    fields:
+      - name: Year
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Year
+        datatype: Integer
+        description: Calendar year of the fire season.
+        dimension:
+          is_time: true
+      - name: Region
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Region
+        datatype: String
+        description: NIFC geographic-area label.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Crosswalk to GACC abbreviations is in nifc_geographic_areas.nifc_region_label."}
+      - name: Fires
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Fires
+        datatype: Integer
+        description: Human-caused fire counts.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/nifc_human_caused_wildfires.csv"}, "parse": {"header": true, "delimiter": "\t", "encoding": "utf-8-sig", "na_values": ["N/A"]}, "transforms": [{"op": "unpivot", "description": "The 11 region columns become (Region, Fires) rows; the Total column is excluded."}], "grain": ["Year", "Region"], "note": "24 years x 11 regions; 254 non-null cells. Total equals the region sum in 21 of 24 years (maximum difference 40 fires). Western Great Basin is N/A for 2015-2024.", "confidence": 0.9}
+  - name: nifc_lightning_caused_acres
+    source: "SELECT CASE WHEN TRIM(CAST(Year AS VARCHAR)) = '038' THEN 2018 ELSE CAST(TRIM(CAST(Year AS VARCHAR)) AS INTEGER) END AS Year, TRIM(REPLACE(Region, '*', '')) AS Region, CAST(NULLIF(REPLACE(Acres,\
+      \ ',', ''), 'N/A') AS INTEGER) AS Acres FROM (UNPIVOT (SELECT * FROM read_csv('lake/nifc_lightning_caused_acres.csv', delim='\t', header=true)) ON COLUMNS(* EXCLUDE (Year, Total)) INTO NAME Region\
+      \ VALUE Acres)"
+    primary_key:
+      - Year
+      - Region
+    description: Annual acres by NIFC geographic area for lightning-caused fires (one row per year and region).
+    fields:
+      - name: Year
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Year
+        datatype: Integer
+        description: Calendar year of the fire season.
+        dimension:
+          is_time: true
+      - name: Region
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Region
+        datatype: String
+        description: NIFC geographic-area label.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Crosswalk to GACC abbreviations is in nifc_geographic_areas.nifc_region_label."}
+      - name: Acres
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Acres
+        datatype: Integer
+        description: Acres burned by lightning-caused fires.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "acres"}}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/nifc_lightning_caused_acres.csv"}, "parse": {"header": true, "delimiter": "\t", "encoding": "utf-8-sig", "na_values": ["N/A"]}, "transforms": [{"op": "unpivot", "description": "The 11 region columns become (Region, Acres) rows; the Total column is excluded."}], "grain": ["Year", "Region"], "note": "24 years (2001-2024) x 11 regions; 254 non-null cells. The 2018 Year cell is '038' (a truncation typo) and is repaired by sequence between 2019 and 2017. The Western Great Basin header carries a footnote '*'. Total equals the region sum in 20 of 24 years (maximum difference 45,000). Western Great Basin is N/A for 2015-2024.", "confidence": 0.85}
+  - name: nifc_lightning_caused_wildfires
+    source: "SELECT CAST(TRIM(CAST(Year AS VARCHAR)) AS INTEGER) AS Year, TRIM(REPLACE(Region, '*', '')) AS Region, CAST(NULLIF(REPLACE(Fires, ',', ''), 'N/A') AS INTEGER) AS Fires FROM (UNPIVOT (SELECT\
+      \ * FROM read_csv('lake/nifc_lightning_caused_wildfires.csv', delim='\t', header=true)) ON COLUMNS(* EXCLUDE (Year, Total)) INTO NAME Region VALUE Fires)"
+    primary_key:
+      - Year
+      - Region
+    description: Annual fires by NIFC geographic area for lightning-caused fires (one row per year and region).
+    fields:
+      - name: Year
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Year
+        datatype: Integer
+        description: Calendar year of the fire season.
+        dimension:
+          is_time: true
+      - name: Region
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Region
+        datatype: String
+        description: NIFC geographic-area label.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Crosswalk to GACC abbreviations is in nifc_geographic_areas.nifc_region_label."}
+      - name: Fires
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Fires
+        datatype: Integer
+        description: Lightning-caused fire counts.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/nifc_lightning_caused_wildfires.csv"}, "parse": {"header": true, "delimiter": "\t", "encoding": "utf-8-sig", "na_values": ["N/A"]}, "transforms": [{"op": "unpivot", "description": "The 11 region columns become (Region, Fires) rows; the Total column is excluded."}], "grain": ["Year", "Region"], "note": "24 years x 11 regions; 254 non-null cells. Year '2019 ' has a trailing space; 'Great Basin*' and 'Western Great Basin*' carry footnote asterisks. Total equals the region sum in 23 of 24 years (maximum difference 3). Western Great Basin is N/A for 2015-2024.", "confidence": 0.9}
+  - name: nifc_geographic_areas
+    source: SELECT GACCAbbreviation, ANY_VALUE(GACCName) AS GACCName, ANY_VALUE(GACCUnitID) AS GACCUnitID, ANY_VALUE(GACCLocation) AS GACCLocation, ANY_VALUE(ContactPhone) AS ContactPhone, ANY_VALUE(Comments)
+      AS Comments, ANY_VALUE(DateCurrent) AS DateCurrent, ANY_VALUE(MapMethod) AS MapMethod, COUNT(*) AS polygon_count, CASE GACCAbbreviation WHEN 'AICC' THEN 'Alaska' WHEN 'NWCC' THEN 'Northwest' WHEN
+      'ONCC' THEN 'Northern California' WHEN 'OSCC' THEN 'Southern California' WHEN 'NRCC' THEN 'Northern Rockies' WHEN 'GBCC' THEN 'Great Basin' WHEN 'SWCC' THEN 'Southwest' WHEN 'RMCC' THEN 'Rocky Mountains'
+      WHEN 'EACC' THEN 'Eastern Area' WHEN 'SACC' THEN 'Southern Area' END AS nifc_region_label FROM ST_Read('lake/nifc_geographic_areas.gpkg', layer='National_GACC_Final_20250113') GROUP BY GACCAbbreviation
+    primary_key:
+      - GACCAbbreviation
+    unique_keys:
+      - - nifc_region_label
+    description: The 10 Geographic Area Coordination Centers (GACCs) that partition the United States for wildland fire response.
+    fields:
+      - name: GACCAbbreviation
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: GACCAbbreviation
+        datatype: String
+        description: Four-letter GACC abbreviation.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"AICC": "Alaska Interagency Coordination Center", "EACC": "Eastern Area Coordination Center", "GBCC": "Great Basin Coordination Center", "ONCC": "Northern California Geographic Area Coordination Center", "NRCC": "Northern Rockies Coordination Center", "NWCC": "Northwest Interagency Coordination Center", "RMCC": "Rocky Mountain Area Coordination Center", "SACC": "Southern Area Coordination Center", "OSCC": "Southern California Coordination Center", "SWCC": "Southwest Area Coordination Center"}, "note": "Ten values, one per coordination center."}
+      - name: GACCName
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: GACCName
+        datatype: String
+        description: Official coordination-center name.
+      - name: GACCUnitID
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: GACCUnitID
+        datatype: String
+        description: Interagency unit identifier of the center.
+      - name: GACCLocation
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: GACCLocation
+        datatype: String
+        description: City and state of the coordination center.
+      - name: ContactPhone
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: ContactPhone
+        datatype: String
+        description: Contact telephone number.
+      - name: Comments
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Comments
+        datatype: String
+        description: Free-text notes about the area boundary.
+      - name: DateCurrent
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: DateCurrent
+        datatype: DateTime
+        description: Date the boundary record was last updated.
+      - name: MapMethod
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: MapMethod
+        datatype: String
+        description: Method used to construct the boundary.
+      - name: polygon_count
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: polygon_count
+        datatype: Integer
+        description: Number of source multipolygon features aggregated into this area.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "1 to 50 features per center; 120 features in total."}
+      - name: nifc_region_label
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: CASE GACCAbbreviation WHEN 'AICC' THEN 'Alaska' WHEN 'NWCC' THEN 'Northwest' WHEN 'ONCC' THEN 'Northern California' WHEN 'OSCC' THEN 'Southern California' WHEN 'NRCC' THEN 'Northern
+                Rockies' WHEN 'GBCC' THEN 'Great Basin' WHEN 'SWCC' THEN 'Southwest' WHEN 'RMCC' THEN 'Rocky Mountains' WHEN 'EACC' THEN 'Eastern Area' WHEN 'SACC' THEN 'Southern Area' END
+        datatype: String
+        description: Short NIFC regional label used by the annual cause tables.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Derived crosswalk; values match the 11 NIFC region columns except the retired 'Western Great Basin', which has no current GACC."}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "gpkg", "raw": {"path": "lake/nifc_geographic_areas.gpkg", "layer": "National_GACC_Final_20250113"}, "parse": {"layer": "National_GACC_Final_20250113", "srs": 4269, "geometry_type": "MULTIPOLYGON", "geometry_column": "SHAPE"}, "transforms": [{"op": "aggregate", "description": "Dissolve 120 multipolygon features (1-50 per center) to 10 coordination-center rows; polygon_count preserves the feature count. Geometry is retained in the source layer but not carried in this logical table."}], "grain": ["GACCAbbreviation"], "note": "120 features, 120 unique GlobalID, 10 distinct GACCAbbreviation and GACCUnitID values. The 2025 layer has no 'Western Great Basin' area, which is N/A in NIFC tables after 2014.", "confidence": 0.9}
+  - name: usa_counties
+    source: SELECT * FROM ST_Read('lake/usa.gpkg', layer='usa_adm2')
+    primary_key:
+      - adm2_id
+    description: U.S. county and county-equivalent boundaries (geoBoundaries ADM2, 2023 release).
+    fields:
+      - name: adm2_id
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: adm2_id
+        datatype: String
+        description: Stable geoBoundaries identifier for the county.
+      - name: adm2_name
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: adm2_name
+        datatype: String
+        description: County name.
+      - name: adm1_name
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: adm1_name
+        datatype: String
+        description: State name.
+      - name: adm0_name
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: adm0_name
+        datatype: String
+        description: Country name (always 'United States').
+      - name: adm1_id
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: adm1_id
+        datatype: String
+        description: geoBoundaries identifier for the state.
+      - name: adm0_id
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: adm0_id
+        datatype: String
+        description: geoBoundaries identifier for the country.
+      - name: adm2_src
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: adm2_src
+        datatype: String
+        description: Source identifier for the county geometry.
+      - name: adm1_src
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: adm1_src
+        datatype: String
+        description: Source identifier for the state geometry.
+      - name: adm0_src
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: adm0_src
+        datatype: String
+        description: Source identifier for the country geometry.
+      - name: src_lvl
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: src_lvl
+        datatype: Integer
+        description: Boundary level (2 = ADM2/county).
+      - name: src_lang
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: src_lang
+        datatype: String
+        description: Language of the source names.
+      - name: src_date
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: src_date
+        datatype: Date
+        description: Boundary source date.
+      - name: src_update
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: src_update
+        datatype: Date
+        description: Date the boundary record was updated.
+      - name: src_name
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: src_name
+        datatype: String
+        description: Boundary source dataset name.
+      - name: src_lic
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: src_lic
+        datatype: String
+        description: Boundary source licence.
+      - name: geom
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: geom
+        datatype: Opaque
+        description: County MULTIPOLYGON geometry in EPSG:4326.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "gpkg", "raw": {"path": "lake/usa.gpkg", "layer": "usa_adm2"}, "parse": {"layer": "usa_adm2", "srs": 4326, "geometry_type": "MULTIPOLYGON", "geometry_column": "geom"}, "grain": ["adm2_id"], "note": "3142 features with 3142 unique adm2_id, but only 3136 unique (adm1_name, adm2_name): Baltimore (MD), St. Louis (MO) and Fairfax, Franklin, Richmond and Roanoke (VA) each have an independent city and a county of the same name. 51 adm1_name values (50 states + DC); no Puerto Rico or territories.", "confidence": 0.92}
+  - name: state_abbreviation_lookup
+    source: lake/state_abbreviation_to_state.json
+    primary_key:
+      - state_code
+    unique_keys:
+      - - state_name
+    description: Two-letter USPS code to state/territory name lookup.
+    fields:
+      - name: state_code
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: state_code
+        datatype: String
+        description: Two-letter USPS code.
+      - name: state_name
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: state_name
+        datatype: String
+        description: Full state, district or territory name.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "json", "raw": {"path": "lake/state_abbreviation_to_state.json"}, "parse": {"encoding": "utf-8"}, "transforms": [{"op": "unpivot", "description": "JSON object keyed by code is expanded to (state_code, state_name) rows."}], "grain": ["state_code"], "note": "57 entries: 50 states, DC, 5 territories (AS, GU, MP, PR, VI) and one special code 'NA' -> 'National' that is not a state. state_name is unique.", "confidence": 0.95}
+  - name: state_population_estimates
+    source: lake/NST-EST2024-POP.xlsx
+    primary_key:
+      - Geographic Area
+    unique_keys:
+      - - StateName
+    description: Census Bureau annual resident population estimates for 2020-2024 by state, census region and the United States.
+    fields:
+      - name: Geographic Area
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Geographic Area"'
+        datatype: String
+        description: Census geographic area label (national, region, state or territory).
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "State rows carry a leading '.' in the source table."}
+      - name: April 1, 2020 Estimates Base
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"April 1, 2020 Estimates Base"'
+        datatype: Integer
+        description: Resident population estimates base at 1 April 2020.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "persons"}}
+      - name: pop_2020
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: pop_2020
+        datatype: Integer
+        description: Resident population estimate as of 1 July 2020.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "persons"}}
+      - name: pop_2021
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: pop_2021
+        datatype: Integer
+        description: Resident population estimate as of 1 July 2021.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "persons"}}
+      - name: pop_2022
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: pop_2022
+        datatype: Integer
+        description: Resident population estimate as of 1 July 2022.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "persons"}}
+      - name: pop_2023
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: pop_2023
+        datatype: Integer
+        description: Resident population estimate as of 1 July 2023.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "persons"}}
+      - name: pop_2024
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: pop_2024
+        datatype: Integer
+        description: Resident population estimate as of 1 July 2024.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "persons"}}
+      - name: StateName
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: LTRIM("Geographic Area", '.')
+        datatype: String
+        description: Geographic Area with the leading '.' removed.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Derived normalization; equal to the raw label for national and region rows."}
+      - name: GeoLevel
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: CASE WHEN "Geographic Area" = 'United States' THEN 'national' WHEN "Geographic Area" IN ('Northeast', 'Midwest', 'South', 'West') THEN 'region' ELSE 'state' END
+        datatype: String
+        description: Census geography level of the row.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"national": "United States total", "region": "Census region", "state": "state, district or territory"}}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "xlsx", "raw": {"path": "lake/NST-EST2024-POP.xlsx"}, "parse": {"sheet": "NST-EST2024-POP", "skiprows": 3, "header_row": 4, "header_rows": 2, "engine": "openpyxl", "rename": {"2020": "pop_2020", "2021": "pop_2021", "2022": "pop_2022", "2023": "pop_2023", "2024": "pop_2024"}}, "transforms": [{"op": "other", "description": "Flatten the two-row header: row 4 supplies 'Geographic Area' and the 2020 base, row 5 supplies the year labels."}, {"op": "other", "description": "Derive StateName (strip leading '.') and GeoLevel; drop the blank separator row and the six trailing footnote rows."}], "grain": ["Geographic Area"], "note": "57 area rows: United States, 4 census regions, 50 states, DC and Puerto Rico. pop_2024 matches the Population column of state_fire_acres_2024 for all 52 state-level rows exactly. Puerto Rico is separated from the states by a blank row (source row 62).", "confidence": 0.95}
+  - name: state_fire_acres_2024
+    source: lake/Wildfire_Acres_by_State.csv
+    primary_key:
+      - State
+    description: Acres burned and 2024 population by state, a 2024 wildfire-season snapshot.
+    fields:
+      - name: State
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: State
+        datatype: String
+        description: Full state name.
+      - name: Total Acres Burned
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Total Acres Burned"'
+        datatype: Float
+        description: Acres burned in the 2024 season.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "acres"}, "note": "Null for District of Columbia and Puerto Rico."}
+      - name: Population
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Population
+        datatype: Integer
+        description: Resident population, 2024 estimate.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "persons"}, "note": "Matches NST-EST2024-POP pop_2024 for all 52 rows."}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/Wildfire_Acres_by_State.csv"}, "parse": {"header": true, "delimiter": ",", "encoding": "utf-8"}, "grain": ["State"], "note": "52 rows (50 states + DC + PR), State unique. Two null acres. Sum over the 50 states = 8,924,874, which is 10 acres below nifc_wildfires 2024 (8,924,884). No explicit year column; 2024 is inferred from the exact population match and the NIFC total.", "confidence": 0.9}
+  - name: state_fire_counts_partial_2024
+    source: lake/Wildfire_Fires_by_State.csv
+    primary_key:
+      - State
+    description: Wildfire counts by state for the 2024 season, covering only 37 states.
+    fields:
+      - name: State
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: State
+        datatype: String
+        description: Full state name.
+      - name: Total Fires
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Total Fires"'
+        datatype: Integer
+        description: Number of wildfires in the 2024 season.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/Wildfire_Fires_by_State.csv"}, "parse": {"header": true, "delimiter": ",", "encoding": "utf-8"}, "grain": ["State"], "note": "37 rows; a strict subset of state_fire_counts_2024 with identical values on all 37 shared states. Sum 50,228, so it is incomplete relative to NIFC 2024 (64,897).", "confidence": 0.85}
+  - name: state_fire_counts_2024
+    source: lake/wildfire_total_fires_p45_54.csv
+    primary_key:
+      - State
+    description: Complete 2024 wildfire counts for the 50 states.
+    fields:
+      - name: State
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: State
+        datatype: String
+        description: Full state name.
+      - name: Total Fires
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Total Fires"'
+        datatype: Integer
+        description: Number of wildfires in the 2024 season.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Sum over 50 states is 64,897, equal to nifc_wildfires 2024 Fires."}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/wildfire_total_fires_p45_54.csv"}, "parse": {"header": true, "delimiter": ",", "encoding": "utf-8"}, "grain": ["State"], "note": "50 rows (no DC/PR). Superset of Wildfire_Fires_by_State.csv; values identical on the 37 shared states. Sum 64,897 = NIFC 2024 Fires exactly, which identifies this as the complete 2024 state breakdown. The 'p45_54' suffix comes from the source file name and is not a year range.", "confidence": 0.92}
+  - name: annual_aqi_by_county_2024
+    source: lake/annual_aqi_by_county_2024.csv
+    primary_key:
+      - State
+      - County
+    description: 'Annual 2024 air-quality summary for 986 U.S. counties: AQI category days, max/percentile/median AQI and pollutant-specific day counts.'
+    fields:
+      - name: State
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: State
+        datatype: String
+        description: State or state-equivalent name.
+      - name: County
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: County
+        datatype: String
+        description: County name.
+      - name: Year
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Year
+        datatype: Integer
+        description: Calendar year of the summary.
+        dimension:
+          is_time: true
+      - name: Days with AQI
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Days with AQI"'
+        datatype: Integer
+        description: Number of days in 2024 with an AQI observation.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Category counts sum exactly to Days with AQI."}
+      - name: Good Days
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Good Days"'
+        datatype: Integer
+        description: Days in the Good AQI category.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Category counts sum exactly to Days with AQI."}
+      - name: Moderate Days
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Moderate Days"'
+        datatype: Integer
+        description: Days in the Moderate AQI category.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Category counts sum exactly to Days with AQI."}
+      - name: Unhealthy for Sensitive Groups Days
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Unhealthy for Sensitive Groups Days"'
+        datatype: Integer
+        description: Days in the Unhealthy for Sensitive Groups category.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Category counts sum exactly to Days with AQI."}
+      - name: Unhealthy Days
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Unhealthy Days"'
+        datatype: Integer
+        description: Days in the Unhealthy category.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Category counts sum exactly to Days with AQI."}
+      - name: Very Unhealthy Days
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Very Unhealthy Days"'
+        datatype: Integer
+        description: Days in the Very Unhealthy category.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Category counts sum exactly to Days with AQI."}
+      - name: Hazardous Days
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Hazardous Days"'
+        datatype: Integer
+        description: Days in the Hazardous category.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Category counts sum exactly to Days with AQI."}
+      - name: Max AQI
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Max AQI"'
+        datatype: Integer
+        description: Maximum daily AQI in the year.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Maximum observed 1322."}
+      - name: 90th Percentile AQI
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"90th Percentile AQI"'
+        datatype: Integer
+        description: 90th percentile of daily AQI.
+      - name: Median AQI
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Median AQI"'
+        datatype: Integer
+        description: Median daily AQI.
+      - name: Days CO
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Days CO"'
+        datatype: Integer
+        description: Days on which CO was the primary pollutant.
+      - name: Days NO2
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Days NO2"'
+        datatype: Integer
+        description: Days on which NO2 was the primary pollutant.
+      - name: Days Ozone
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Days Ozone"'
+        datatype: Integer
+        description: Days on which ozone was the primary pollutant.
+      - name: Days PM2.5
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Days PM2.5"'
+        datatype: Integer
+        description: Days on which PM2.5 was the primary pollutant.
+      - name: Days PM10
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Days PM10"'
+        datatype: Integer
+        description: Days on which PM10 was the primary pollutant.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/annual_aqi_by_county_2024.csv"}, "parse": {"header": true, "delimiter": ",", "encoding": "utf-8", "quotechar": "\""}, "grain": ["State", "County"], "note": "986 rows, all Year=2024, unique on (State, County). Category day counts sum exactly to Days with AQI, as do pollutant day counts (a day can be counted under several pollutants). Includes 'Country Of Mexico'/'SONORA' (cross-border county) and 'District Of Columbia' (capitalization differs from the census 'District of Columbia'). 54 state labels, 767 county names.", "confidence": 0.94}
+  - name: democratic_votes_2020
+    source: lake/democratic_vs_republican_votes_by_usa_state_2020.csv
+    primary_key:
+      - usa_state_code
+    description: 2020 U.S. presidential vote counts by state for the Democratic and Republican candidates.
+    fields:
+      - name: state
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: state
+        datatype: String
+        description: State name.
+      - name: DEM
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: DEM
+        datatype: Integer
+        description: Democratic presidential vote count.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "votes"}}
+      - name: REP
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: REP
+        datatype: Integer
+        description: Republican presidential vote count.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "votes"}}
+      - name: usa_state
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: usa_state
+        datatype: String
+        description: State name repeated; identical to state in every row.
+      - name: usa_state_code
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: usa_state_code
+        datatype: String
+        description: Two-letter state code.
+      - name: percent_democrat
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: percent_democrat
+        datatype: Float
+        description: Democratic share of the two-party vote.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "%"}, "note": "Equals DEM/(DEM+REP)*100 within 1e-14 for all 51 rows."}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/democratic_vs_republican_votes_by_usa_state_2020.csv"}, "parse": {"header": true, "delimiter": ",", "encoding": "utf-8"}, "grain": ["usa_state_code"], "note": "51 rows (50 states + DC), usa_state_code unique. state and usa_state are identical in all rows. No year column; 2020 comes from the file name.", "confidence": 0.93}
+  - name: raws_stations
+    source: lake/PublicView_RAWS_-3515561676727363726.csv
+    primary_key:
+      - OBJECTID
+    unique_keys:
+      - - Station ID
+    description: Snapshot of 2965 Remote Automatic Weather Stations with location, administration and latest observation values.
+    fields:
+      - name: OBJECTID
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: OBJECTID
+        datatype: Integer
+        description: Unique row identifier in the source feature service.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "2965 unique values; the only full-row key."}
+      - name: Station Name
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Station Name"'
+        datatype: String
+        description: Weather station name.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "73 duplicated names; names are not unique."}
+      - name: WX ID
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"WX ID"'
+        datatype: String
+        description: Weather-station identifier in the source system.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "2960 distinct values, 4 null; one duplicated value (17323305)."}
+      - name: Ob Time
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Ob Time"'
+        datatype: DateTime
+        description: Timestamp of the latest observation.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "Mostly 2025-04-18; 4 null."}
+      - name: NESS ID
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"NESS ID"'
+        datatype: String
+        description: NESS sensor identifier.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "9 null."}
+      - name: NWS ID
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"NWS ID"'
+        datatype: String
+        description: Six-character NWS station number.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "822 null and 829 duplicate occurrences among 2143 non-null rows; not a key. Leading zeros are significant."}
+      - name: Elevation
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Elevation
+        datatype: Float
+        description: Station elevation.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "feet"}, "note": "16 null."}
+      - name: Site Description
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Site Description"'
+        datatype: String
+        description: Free-text description of the station site.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "1569 null."}
+      - name: Latitude
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Latitude
+        datatype: Float
+        description: Station latitude.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "decimal degrees"}}
+      - name: Longitude
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Longitude
+        datatype: Float
+        description: Station longitude.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "decimal degrees"}}
+      - name: State
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: State
+        datatype: String
+        description: Two-letter state code.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "One null."}
+      - name: County
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: County
+        datatype: String
+        description: County name.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "222 null."}
+      - name: Agency
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Agency
+        datatype: String
+        description: Operating agency code.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"USFS": "Forest Service", "S&PF": "State and Private Forestry", "BLM": "Bureau of Land Management", "NPS": "National Park Service", "FWS": "Fish and Wildlife Service", "BIA": "Bureau of Indian Affairs", "DOD": "Department of Defense", "NWS": "National Weather Service", "OTHR": "other", "DOE": "Department of Energy"}}
+      - name: Region
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Region
+        datatype: String
+        description: Legacy administrative region label; 88 distinct and inconsistent values, not a GACC code.
+      - name: Unit
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Unit
+        datatype: String
+        description: Administrative unit name.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "191 null."}
+      - name: Sub-Unit
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Sub-Unit"'
+        datatype: String
+        description: Administrative sub-unit name.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "1177 null."}
+      - name: Status
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Status
+        datatype: String
+        description: Station operational status.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"value_labels": {"A": "active", "D": "decommissioned", "R": "reserved", "AU": "authorized"}, "note": "Code meanings are inferred from the code letters and usage counts (A 2392, D 521, R 51, AU 1); the file has no status dictionary.", "confidence": 0.5}
+      - name: Rain Accumulation
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: TRY_CAST(TRIM(REPLACE("Rain Accumulation", ' inches', '')) AS DOUBLE)
+        datatype: Float
+        description: Accumulated precipitation at the station.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "inches"}, "note": "Parsed from a source string with an embedded unit; 'NO DATA' and '(unk)' become null.", "confidence": 0.9}
+      - name: Wind Speed MPH
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: TRY_CAST(TRIM(REPLACE("Wind Speed MPH", ' mph', '')) AS DOUBLE)
+        datatype: Float
+        description: Current wind speed.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "mph"}, "note": "Parsed from a source string with an embedded unit; 'NO DATA' and '(unk)' become null.", "confidence": 0.9}
+      - name: Wind Direction Degrees
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: TRY_CAST(TRIM(REPLACE("Wind Direction Degrees", 'degrees', '')) AS DOUBLE)
+        datatype: Float
+        description: Current wind direction.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "degrees"}, "note": "Parsed from a source string with an embedded unit; 'NO DATA' and '(unk)' become null.", "confidence": 0.9}
+      - name: Air Temperaturee, Standard Placement
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: TRY_CAST(TRIM(REPLACE("Air Temperaturee, Standard Placement", ' deg. F', '')) AS DOUBLE)
+        datatype: Float
+        description: Current air temperature (source header contains a typo).
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "deg F"}, "note": "Parsed from a source string with an embedded unit; 'NO DATA' and '(unk)' become null.", "confidence": 0.9}
+      - name: Fuel Temperature
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: TRY_CAST(TRIM(REPLACE("Fuel Temperature", ' deg. F', '')) AS DOUBLE)
+        datatype: Float
+        description: Current fuel temperature.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "deg F"}, "note": "Parsed from a source string with an embedded unit; 'NO DATA' and '(unk)' become null.", "confidence": 0.9}
+      - name: Relative Humidity
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: TRY_CAST(TRIM(REPLACE("Relative Humidity", ' %', '')) AS DOUBLE)
+        datatype: Float
+        description: Current relative humidity.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "%"}, "note": "Parsed from a source string with an embedded unit; 'NO DATA' and '(unk)' become null.", "confidence": 0.9}
+      - name: Battery Voltage
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: TRY_CAST(TRIM(REPLACE("Battery Voltage", ' volts', '')) AS DOUBLE)
+        datatype: Float
+        description: Station battery voltage.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "volts"}, "note": "Parsed from a source string with an embedded unit; 'NO DATA' and '(unk)' become null.", "confidence": 0.9}
+      - name: Fuel Moisture
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: TRY_CAST(TRIM(REPLACE("Fuel Moisture", ' (unk)', '')) AS DOUBLE)
+        datatype: Float
+        description: Current fuel moisture reading; '(unk)' marks an unknown value.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "%"}, "note": "Parsed from a source string with an embedded unit; 'NO DATA' and '(unk)' become null.", "confidence": 0.9}
+      - name: Wind Direction, Peak
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: TRY_CAST(TRIM(REPLACE("Wind Direction, Peak", 'degrees', '')) AS DOUBLE)
+        datatype: Float
+        description: Peak wind direction.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "degrees"}, "note": "Parsed from a source string with an embedded unit; 'NO DATA' and '(unk)' become null.", "confidence": 0.9}
+      - name: Wind Speed Peak MPH
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: TRY_CAST(TRIM(REPLACE("Wind Speed Peak MPH", ' mph', '')) AS DOUBLE)
+        datatype: Float
+        description: Peak wind speed.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "mph"}, "note": "Parsed from a source string with an embedded unit; 'NO DATA' and '(unk)' become null.", "confidence": 0.9}
+      - name: Solar Radiation
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: TRY_CAST(TRIM(REPLACE("Solar Radiation", ' w/m2', '')) AS DOUBLE)
+        datatype: Float
+        description: Current solar radiation.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "W/m2"}, "note": "Parsed from a source string with an embedded unit; 'NO DATA' and '(unk)' become null.", "confidence": 0.9}
+      - name: Station ID
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Station ID"'
+        datatype: Integer
+        description: Station identifier used by the RAWS network.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "2916 non-null, all unique; 49 null."}
+      - name: MesoWest Station ID
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"MesoWest Station ID"'
+        datatype: String
+        description: MesoWest station identifier.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "40 null."}
+      - name: MesoWest Detailed Weather Link
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"MesoWest Detailed Weather Link"'
+        datatype: String
+        description: MesoWest detail-page URL.
+      - name: NOAA Detailed Weather Link
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"NOAA Detailed Weather Link"'
+        datatype: String
+        description: NOAA detail-page URL.
+      - name: x
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: x
+        datatype: Float
+        description: Web-mercator x coordinate.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "meters"}}
+      - name: y
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: y
+        datatype: Float
+        description: Web-mercator y coordinate.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"unit": {"fixed": "meters"}}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/PublicView_RAWS_-3515561676727363726.csv"}, "parse": {"header": true, "delimiter": ",", "encoding": "utf-8-sig", "na_values": ["NO DATA"], "multiline": true}, "transforms": [{"op": "other", "description": "Strip embedded units from observation strings and cast to numeric (TRY_CAST); '(unk)' and 'NO DATA' become null."}], "grain": ["OBJECTID"], "note": "2965 rows. OBJECTID is the only full-row key; Station ID is unique among 2916 non-null values (49 null); WX ID has one duplicate and 4 nulls; NWS ID is heavily duplicated (829 duplicate occurrences) and cannot be a key. Observation columns are strings such as '45.9 inches', '0 mph', '34 deg. F' and '23.8 (unk)'.", "confidence": 0.93}
+  - name: helicopter_requests_by_region
+    source: lake/cleaned_helicopter_requests_by_region.csv
+    primary_key:
+      - Region
+    description: Counts of helicopter requests by fire-response region.
+    fields:
+      - name: Region
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: Region
+        datatype: String
+        description: Response-region label.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |-
+              {"note": "13 labels: 10 GACC-derived areas plus NICC, Other and Canada."}
+      - name: Total Helicopter Requests
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: '"Total Helicopter Requests"'
+        datatype: Integer
+        description: Number of helicopter requests attributed to the region.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"source_kind": "csv", "raw": {"path": "lake/cleaned_helicopter_requests_by_region.csv"}, "parse": {"header": true, "delimiter": ",", "encoding": "utf-8"}, "grain": ["Region"], "note": "13 rows, Region unique. 10 labels correspond to current GACCs; 'National Interagency Coordination Center', 'Other' and 'Canada' have no GACC polygon. Labels use '... Area' and 'Rocky Mountain' (singular), unlike GACC names.", "confidence": 0.85}
+relationships:
+  - name: incidents_to_state_lookup
+    from: noaa_wildfire_incidents
+    to: state_abbreviation_lookup
+    from_columns:
+      - state
+    to_columns:
+      - state_code
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "many_to_one", "note": "All 6658 rows and all 11 distinct state codes match the lookup.", "confidence": 0.99}
+  - name: incidents_to_raws_station
+    from: noaa_wildfire_incidents
+    to: raws_stations
+    from_columns:
+      - station_verified_in_psa
+    to_columns:
+      - NWS ID
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "fuzzy", "cardinality": "many_to_one", "condition": "LPAD(noaa_wildfire_incidents.station_verified_in_psa, 6, '0') = raws_stations.\"NWS ID\"", "note": "Leading zeros were stripped from station_verified_in_psa; 758 of 779 distinct codes (97.3%) and 6549 of 6658 rows match after LPAD. NWS ID itself repeats 829 times in the station file, so the effective join fans out for shared IDs; to_columns does not cover the station primary key.", "confidence": 0.85}
+  - name: incidents_to_monthly_stats
+    from: noaa_wildfire_incidents
+    to: noaa_wildfires_monthly_stats
+    from_columns:
+      - start_date
+    to_columns:
+      - Date
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "other", "cardinality": "many_to_one", "condition": "CAST(EXTRACT(YEAR FROM noaa_wildfire_incidents.start_date) AS INTEGER) * 100 + CAST(EXTRACT(MONTH FROM noaa_wildfire_incidents.start_date) AS INTEGER) = noaa_wildfires_monthly_stats.Date", "note": "Incident discovery month maps to the national monthly aggregate. Scope differs: incidents are western >100-acre fires only, whereas the monthly table is national all-fire totals.", "confidence": 0.9}
+  - name: human_acres_to_human_fires
+    from: nifc_human_caused_acres
+    to: nifc_human_caused_wildfires
+    from_columns:
+      - Year
+      - Region
+    to_columns:
+      - Year
+      - Region
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "one_to_one", "note": "Both unpivoted tables have the same 24 x 11 grid and the same 10 N/A cells, so 254 region-years join exactly.", "confidence": 0.98}
+  - name: lightning_acres_to_lightning_fires
+    from: nifc_lightning_caused_acres
+    to: nifc_lightning_caused_wildfires
+    from_columns:
+      - Year
+      - Region
+    to_columns:
+      - Year
+      - Region
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "one_to_one", "note": "Both unpivoted tables have the same 24 x 11 grid and 254 non-null region-years after repairing '038' to 2018.", "confidence": 0.95}
+  - name: human_acres_to_geographic_areas
+    from: nifc_human_caused_acres
+    to: nifc_geographic_areas
+    from_columns:
+      - Region
+    to_columns:
+      - nifc_region_label
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "many_to_one", "note": "10 of 11 labels match; 'Western Great Basin' has no current GACC row. Match rate over non-null rows is 230/254 (90.6%).", "confidence": 0.9}
+  - name: human_fires_to_geographic_areas
+    from: nifc_human_caused_wildfires
+    to: nifc_geographic_areas
+    from_columns:
+      - Region
+    to_columns:
+      - nifc_region_label
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "many_to_one", "note": "Same 10/11 label crosswalk as human_acres_to_geographic_areas.", "confidence": 0.9}
+  - name: lightning_acres_to_geographic_areas
+    from: nifc_lightning_caused_acres
+    to: nifc_geographic_areas
+    from_columns:
+      - Region
+    to_columns:
+      - nifc_region_label
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "many_to_one", "note": "Same 10/11 label crosswalk; 230/254 non-null rows match.", "confidence": 0.9}
+  - name: lightning_fires_to_geographic_areas
+    from: nifc_lightning_caused_wildfires
+    to: nifc_geographic_areas
+    from_columns:
+      - Region
+    to_columns:
+      - nifc_region_label
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "many_to_one", "note": "Same 10/11 label crosswalk as the other NIFC cause tables.", "confidence": 0.9}
+  - name: helicopter_to_geographic_areas
+    from: helicopter_requests_by_region
+    to: nifc_geographic_areas
+    from_columns:
+      - Region
+    to_columns:
+      - nifc_region_label
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "fuzzy", "cardinality": "many_to_one", "condition": "REPLACE(REPLACE(helicopter_requests_by_region.Region, ' Area', ''), 'Rocky Mountain', 'Rocky Mountains') = nifc_geographic_areas.nifc_region_label", "note": "10 of 13 labels match; NICC, Other and Canada have no GACC polygon. 'Rocky Mountain Area' requires the singular/plural correction.", "confidence": 0.8}
+  - name: state_acres_to_population
+    from: state_fire_acres_2024
+    to: state_population_estimates
+    from_columns:
+      - State
+    to_columns:
+      - StateName
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "many_to_one", "note": "52 of 52 rows match and Population equals pop_2024 exactly.", "confidence": 0.99}
+  - name: state_acres_to_lookup
+    from: state_fire_acres_2024
+    to: state_abbreviation_lookup
+    from_columns:
+      - State
+    to_columns:
+      - state_name
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "many_to_one", "note": "52 of 52 state names resolve to a code.", "confidence": 0.99}
+  - name: state_acres_to_fires
+    from: state_fire_acres_2024
+    to: state_fire_counts_2024
+    from_columns:
+      - State
+    to_columns:
+      - State
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "one_to_one", "note": "50 of 52 states join; DC and Puerto Rico have an acres row but no fire count in the complete 2024 table.", "confidence": 0.95}
+  - name: counties_to_state_acres
+    from: usa_counties
+    to: state_fire_acres_2024
+    from_columns:
+      - adm1_name
+    to_columns:
+      - State
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "many_to_one", "note": "All 3142 county rows have a state that appears in the 2024 state acres table (including DC).", "confidence": 0.95}
+  - name: state_fires_partial_to_lookup
+    from: state_fire_counts_partial_2024
+    to: state_abbreviation_lookup
+    from_columns:
+      - State
+    to_columns:
+      - state_name
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "many_to_one", "note": "37 of 37 state names resolve.", "confidence": 0.98}
+  - name: state_fires_to_lookup
+    from: state_fire_counts_2024
+    to: state_abbreviation_lookup
+    from_columns:
+      - State
+    to_columns:
+      - state_name
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "many_to_one", "note": "50 of 50 state names resolve.", "confidence": 0.99}
+  - name: votes_to_lookup
+    from: democratic_votes_2020
+    to: state_abbreviation_lookup
+    from_columns:
+      - usa_state_code
+    to_columns:
+      - state_code
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "many_to_one", "note": "51 of 51 codes match; DC is included.", "confidence": 0.99}
+  - name: state_population_to_lookup
+    from: state_population_estimates
+    to: state_abbreviation_lookup
+    from_columns:
+      - StateName
+    to_columns:
+      - state_name
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "many_to_one", "note": "All 52 state-level rows match; the four census-region and national rows do not, by design.", "confidence": 0.97}
+  - name: counties_to_lookup
+    from: usa_counties
+    to: state_abbreviation_lookup
+    from_columns:
+      - adm1_name
+    to_columns:
+      - state_name
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "many_to_one", "note": "All 3142 county rows have an adm1_name that resolves to a state code.", "confidence": 0.99}
+  - name: aqi_to_counties
+    from: annual_aqi_by_county_2024
+    to: usa_counties
+    from_columns:
+      - State
+      - County
+    to_columns:
+      - adm1_name
+      - adm2_name
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "fuzzy", "cardinality": "many_to_one", "condition": "LOWER(TRIM(annual_aqi_by_county_2024.State)) = LOWER(TRIM(usa_counties.adm1_name)) AND LOWER(TRIM(annual_aqi_by_county_2024.County)) = LOWER(TRIM(usa_counties.adm2_name))", "note": "952 of 986 AQI rows match a county polygon; 34 do not (Alaska borough naming, Puerto Rico/Virgin Islands, 'Country Of Mexico', and spelling variants such as Saint vs St.). Six (state, county) names are duplicated by independent cities, so matched rows can fan out. to_columns does not cover the county primary key.", "confidence": 0.8}
+  - name: aqi_to_lookup
+    from: annual_aqi_by_county_2024
+    to: state_abbreviation_lookup
+    from_columns:
+      - State
+    to_columns:
+      - state_name
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "fuzzy", "cardinality": "many_to_one", "condition": "LOWER(REPLACE(annual_aqi_by_county_2024.State, ' Of ', ' of ')) = LOWER(state_abbreviation_lookup.state_name)", "note": "984 of 986 rows match after lower-casing; the exceptions are 'District Of Columbia' (capitalization) and 'Country Of Mexico' (not a US state).", "confidence": 0.85}
+  - name: annual_to_suppression_costs
+    from: nifc_wildfires
+    to: nifc_suppression_costs
+    from_columns:
+      - Year
+    to_columns:
+      - Year
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "equi", "cardinality": "one_to_one", "note": "Both are one row per year; the overlap is 1985-2023 (39 years).", "confidence": 0.99}
+  - name: monthly_to_annual
+    from: noaa_wildfires_monthly_stats
+    to: nifc_wildfires
+    from_columns:
+      - Date
+    to_columns:
+      - Year
+    custom_extensions:
+      - vendor_name: EOB
+        data: |-
+          {"join_type": "other", "cardinality": "many_to_one", "condition": "CAST(noaa_wildfires_monthly_stats.Date / 100 AS INTEGER) = nifc_wildfires.Year", "note": "Month key maps to its calendar year; 2000-2024 overlap. Annual sums agree exactly only through 2011.", "confidence": 0.85}
+metrics:
+  - name: incident_count
+    expression:
+      dialects:
+        - dialect: ANSI_SQL
+          expression: COUNT(noaa_wildfire_incidents.incident_number)
+    datatype: Integer
+    description: Number of NOAA/ICS-209 wildfire incidents.
+  - name: incident_acres_burned
+    expression:
+      dialects:
+        - dialect: ANSI_SQL
+          expression: SUM(noaa_wildfire_incidents.size_acres)
+    datatype: Decimal
+    description: Acres burned across incidents, converting hectares at 2.47105 acres per hectare.
+  - name: average_incident_duration_days
+    expression:
+      dialects:
+        - dialect: ANSI_SQL
+          expression: AVG(noaa_wildfire_incidents.duration)
+    datatype: Float
+    description: Mean incident duration in days.
+  - name: human_caused_incident_share
+    expression:
+      dialects:
+        - dialect: ANSI_SQL
+          expression: SUM(CASE WHEN noaa_wildfire_incidents.cause = 'H' THEN 1 ELSE 0 END) / COUNT(*)
+    datatype: Float
+    description: Share of incidents with cause code H (human).
+  - name: national_burned_acres
+    expression:
+      dialects:
+        - dialect: ANSI_SQL
+          expression: SUM(nifc_wildfires.Acres)
+    datatype: Decimal
+    description: Total national acres burned across the years present.
+  - name: national_suppression_cost
+    expression:
+      dialects:
+        - dialect: ANSI_SQL
+          expression: SUM(nifc_suppression_costs.Total)
+    datatype: Decimal
+    description: Total federal suppression cost across the years present.
+  - name: acres_per_fire_national
+    expression:
+      dialects:
+        - dialect: ANSI_SQL
+          expression: SUM(nifc_wildfires.Acres) / SUM(nifc_wildfires.Fires)
+    datatype: Float
+    description: National burned acres divided by the national fire count.
+  - name: total_helicopter_requests
+    expression:
+      dialects:
+        - dialect: ANSI_SQL
+          expression: SUM(helicopter_requests_by_region."Total Helicopter Requests")
+    datatype: Integer
+    description: Total helicopter requests across all response regions.
+ai_context:
+  instructions: Use noaa_wildfire_incidents for incident-level weather, cause and suppression analysis. It covers only western-US fires larger than 100 acres (2002-2014, 2016) and its latitude/longitude
+    are rounded to whole degrees. Use nifc_* tables for national or per-GACC annual aggregates; the four cause tables are long-format (Year, Region, measure). NIFC region labels are crosswalked through
+    nifc_geographic_areas.nifc_region_label. State-level 2024 figures come from state_fire_acres_2024 and state_fire_counts_2024; the partial file is a 37-state duplicate. AQI, votes and population are
+    separate contextual tables.
+  synonyms:
+    - wildfire
+    - forest fire
+    - brush fire
+    - fire incident
+    - GACC
+    - RAWS
+    - suppression cost
+    - acres burned
+  examples:
+    - Which NOAA region had the most human-caused incidents?
+    - What were the national acres burned and suppression costs by year?
+    - How did fire size vary with relative humidity and wind speed?
+    - Which GACC had the most lightning-caused acres in 2024?
+    - Which state burned the most acres per capita?
+    - How many helicopter requests did each coordination area receive?

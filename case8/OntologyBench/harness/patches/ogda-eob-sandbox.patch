@@ -1,0 +1,39 @@
+Only in pb/ogda: __pycache__
+Only in pb/ogda/sandbox: __pycache__
+diff -ru a/ogda/sandbox/_worker.py b/ogda/sandbox/_worker.py
+--- a/ogda/sandbox/_worker.py	2026-11-18 14:26:29
++++ b/ogda/sandbox/_worker.py	2026-11-18 14:26:29
+@@ -157,6 +157,8 @@
+     try:
+         if config["backend"] == "landlock":
+             isolation.restrict_filesystem(config["read_roots"], config["write_roots"])
++        elif config["backend"] == "external":
++            pass  # eob-t1: the launcher that started this process already applied filesystem and network isolation
+         elif config["backend"] != "srt" or sys.platform != "darwin":
+             raise RuntimeError(f"Unknown sandbox backend {config['backend']!r} on {sys.platform}")
+         # Under srt the sandbox already holds: srt started this process with the same roots and no network.
+diff -ru a/ogda/sandbox/executor.py b/ogda/sandbox/executor.py
+--- a/ogda/sandbox/executor.py	2026-11-18 14:26:29
++++ b/ogda/sandbox/executor.py	2026-11-18 14:26:29
+@@ -156,10 +156,20 @@
+             "tools": {name: list(tool.inputs) for name, tool in self.tools.items()},
+             "backend": "srt" if sys.platform == "darwin" else "landlock",
+         }
++        # eob-t1: delegate isolation to the unified sandbox layer (seatbelt / landlock / userns / posixuser).
++        external = os.environ.get("OGDA_SANDBOX") == "eob"
++        if external:
++            config["backend"] = "external"
+         (work / "worker.json").write_text(json.dumps(config))
+         command = [sys.executable, "-I", str(Path(__file__).with_name("_worker.py")), str(work / "worker.json")]
+         path = f"{interpreter.parent}:/usr/bin:/bin"
+-        if config["backend"] == "srt":
++        if external:
++            from eob_t1.sandbox import Profile, wrap  # provided on PYTHONPATH by the eob-t1 runner
++            # The worker starts inside the sandbox, so its own sources must be readable (as on macOS with srt).
++            command = wrap(command, Profile(read_roots=config["read_roots"] + [str(Path(__file__).parent)],
++                                            write_roots=config["write_roots"],
++                                            network="deny", cwd=str(work)), work)
++        elif config["backend"] == "srt":
+             command, tools = _srt_command(work, config["read_roots"], config["write_roots"], command)
+             path = f"{tools}:{path}"
+         elif sys.platform != "linux":

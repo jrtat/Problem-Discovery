@@ -1,0 +1,1268 @@
+version: 0.2.0.dev0
+name: professional_basketball
+description: Professional basketball data lake (NBA, ABA, NBL, ABL1, PBLA, NPBL), 1937-2011, covering players, team seasons, player and coach season statistics, awards, drafts, All-Star appearances, and playoff series.
+ai_context:
+  instructions: |
+    All year-like columns (teams.year, players_teams.year, coaches.year,
+    awards_players.year, awards_coaches.year, draft.draftYear,
+    player_allstar.season_id, series_post.year) are season START years:
+    1996 denotes the 1996-97 season and 2011 denotes 2011-12.
+    Player and team statistics are season TOTALS, not per-game averages;
+    divide by GP (players) or games (teams) for per-game rates.
+    Zeros in pre-1974 rebounds/steals/blocks/turnovers and in pre-2010 GS
+    frequently mean "not recorded" rather than zero.
+    Join players_teams, coaches, draft, and series_post to teams on
+    (year, tmID) / (draftYear, tmID); join player-keyed tables on playerID.
+    player_allstar.playerID is referentially complete but 42 appearances
+    are assigned to the wrong same-surname player.
+  synonyms:
+    - basketball
+    - NBA
+    - ABA
+  examples:
+    - Which player scored the most total points in the 1996 season?
+    - How many games did the Chicago Bulls win in 1996?
+    - Who won the Most Valuable Player award in 1990?
+custom_extensions:
+  - vendor_name: EOB
+    data: '{"eob_version": "0.2", "source": {"dataset": "fdabench", "item": "professional_basketball"}, "provenance": {"method": "llm", "author": "lead"}, "note": "Nine parquet files covering the Basketball Database. Season year is the start year, verified against known records (1996 CHI 69-13 = 1996-97; 2011 DAL 36-30 = 2011-12; 2004 DET 54-28 lost the 2005 Finals).", "confidence": 0.95}'
+datasets:
+  - name: players
+    source: "SELECT * FROM read_parquet('lake/players.parquet') WHERE playerID <> 'bioID'"
+    primary_key: [playerID]
+    unique_keys:
+      - [playerID]
+    description: One row per player, with biographical and career-span attributes.
+    fields:
+      - name: playerID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: playerID}]}
+        datatype: String
+        description: Unique player identifier (basketball-reference style).
+      - name: useFirst
+        expression: {dialects: [{dialect: ANSI_SQL, expression: useFirst}]}
+        datatype: String
+        description: Preferred first name used by the player, when different from the legal first name.
+      - name: firstName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: firstName}]}
+        datatype: String
+        description: Legal first name.
+      - name: middleName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: middleName}]}
+        datatype: String
+        description: Middle name.
+      - name: lastName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: lastName}]}
+        datatype: String
+        description: Last name.
+      - name: nameGiven
+        expression: {dialects: [{dialect: ANSI_SQL, expression: nameGiven}]}
+        datatype: String
+        description: Name at birth, when it differs from the playing name.
+      - name: fullGivenName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: fullGivenName}]}
+        datatype: String
+        description: Full birth name.
+      - name: nameSuffix
+        expression: {dialects: [{dialect: ANSI_SQL, expression: nameSuffix}]}
+        datatype: String
+        description: Generational name suffix such as Jr. or III.
+      - name: nameNick
+        expression: {dialects: [{dialect: ANSI_SQL, expression: nameNick}]}
+        datatype: String
+        description: Nickname.
+      - name: pos
+        expression: {dialects: [{dialect: ANSI_SQL, expression: "TRIM(pos)"}]}
+        datatype: String
+        description: Playing position or position combination, coded as G, F, and C.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"G": "Guard", "F": "Forward", "C": "Center", "F-C": "Forward-Center", "G-F": "Guard-Forward", "F-G": "Forward-Guard", "C-F": "Center-Forward", "F-C-G": "Forward-Center-Guard", "F-G-C": "Forward-Guard-Center", "C-G": "Center-Guard", "C-F-G": "Center-Forward-Guard"}, "note": "One stray leading-space value ' G' was trimmed to G; 182 nulls.", "confidence": 0.9}
+      - name: firstseason
+        expression: {dialects: [{dialect: ANSI_SQL, expression: firstseason}]}
+        datatype: Integer
+        description: First season attributed to the player.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "5046 of the 5062 raw rows are 0 and one is 1951; the column was not populated and is not used for joins or analysis. 0 is declared as a missing-value sentinel.", "confidence": 0.98}
+      - name: lastseason
+        expression: {dialects: [{dialect: ANSI_SQL, expression: lastseason}]}
+        datatype: Integer
+        description: Last season attributed to the player.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Same distribution as firstseason: 5046 zeros, one 1951, 15 nulls. Unusable.", "confidence": 0.98}
+      - name: height
+        expression: {dialects: [{dialect: ANSI_SQL, expression: height}]}
+        datatype: Float
+        description: Playing height in inches, with half-inch precision.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "inch"}, "note": "0 means unknown (194 rows); observed 63-91 inches. Values may end in .5.", "confidence": 0.95}
+      - name: weight
+        expression: {dialects: [{dialect: ANSI_SQL, expression: weight}]}
+        datatype: Integer
+        description: Playing weight in pounds.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "pound"}, "note": "0 means unknown (231 rows); observed 160-330 pounds exclusive of the sentinel.", "confidence": 0.95}
+      - name: college
+        expression: {dialects: [{dialect: ANSI_SQL, expression: college}]}
+        datatype: String
+        description: College or university attended.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"none": "no college"}, "note": "'none' is a sentinel meaning the player did not attend college; it is not a missing value.", "confidence": 0.9}
+      - name: collegeOther
+        expression: {dialects: [{dialect: ANSI_SQL, expression: collegeOther}]}
+        datatype: String
+        description: Additional college attended.
+      - name: birthDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: birthDate}]}
+        datatype: Date
+        description: Date of birth.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Stored as text; '0000-00-00' (543 rows) is a missing-value sentinel and is declared in parse.na_values.", "confidence": 0.95}
+      - name: birthCity
+        expression: {dialects: [{dialect: ANSI_SQL, expression: birthCity}]}
+        datatype: String
+        description: City of birth.
+      - name: birthState
+        expression: {dialects: [{dialect: ANSI_SQL, expression: birthState}]}
+        datatype: String
+        description: State or province of birth, mostly two-letter US codes.
+      - name: birthCountry
+        expression: {dialects: [{dialect: ANSI_SQL, expression: birthCountry}]}
+        datatype: String
+        description: Three-letter country code of birth.
+      - name: highSchool
+        expression: {dialects: [{dialect: ANSI_SQL, expression: highSchool}]}
+        datatype: String
+        description: High school attended.
+      - name: hsCity
+        expression: {dialects: [{dialect: ANSI_SQL, expression: hsCity}]}
+        datatype: String
+        description: High school city.
+      - name: hsState
+        expression: {dialects: [{dialect: ANSI_SQL, expression: hsState}]}
+        datatype: String
+        description: High school state or province.
+      - name: hsCountry
+        expression: {dialects: [{dialect: ANSI_SQL, expression: hsCountry}]}
+        datatype: String
+        description: High school country code; a few composite values such as USA / PUR occur.
+      - name: deathDate
+        expression: {dialects: [{dialect: ANSI_SQL, expression: deathDate}]}
+        datatype: Date
+        description: Date of death.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Stored as text; '0000-00-00' (4103 rows) means alive or unknown and is declared as a missing-value sentinel.", "confidence": 0.9}
+      - name: race
+        expression: {dialects: [{dialect: ANSI_SQL, expression: race}]}
+        datatype: String
+        description: Racial category code.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"B": "Black", "W": "White", "O": "Other"}, "note": "Two rows carry the invalid code '1'; the embedded header row carried 'r' and was removed by the dataset filter. 159 nulls.", "confidence": 0.85}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/players.parquet"},
+           "parse": {"na_values": {"birthDate": ["0000-00-00"], "deathDate": ["0000-00-00"], "height": [0], "weight": [0], "firstseason": [0], "lastseason": [0]}},
+           "transforms": [{"op": "filter", "description": "Drop the embedded header row playerID='bioID' (firstName='firstName', lastName='lastName', pos='pos', race='r'), which is not a person."}, {"op": "trim", "description": "Trim whitespace from pos, mapping ' G' to 'G'."}],
+           "grain": ["playerID"],
+           "note": "playerID is unique in all 5061 retained rows (5062 raw including the removed header row). Names are not keys: 175 first+last name pairs repeat. firstName is null for 24 mostly historical last-name-only records. height/weight use 0 as unknown. firstseason/lastseason are effectively unpopulated. The bioID row is a repeated file header.",
+           "confidence": 0.95}
+  - name: teams
+    source: "SELECT * FROM read_parquet('lake/teams.parquet')"
+    primary_key: [year, tmID]
+    unique_keys:
+      - [year, tmID]
+      - [year, lgID, tmID]
+      - [franchID, year]
+    description: One row per team per season, with league, division, standings, scoring, and arena.
+    fields:
+      - name: year
+        expression: {dialects: [{dialect: ANSI_SQL, expression: year}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Season start year (1996 = 1996-97).
+      - name: lgID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: lgID}]}
+        datatype: String
+        description: League code.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"NBA": "National Basketball Association", "ABA": "American Basketball Association", "NBL": "National Basketball League", "ABL1": "American Basketball League (1961-62)", "PBLA": "Pacific Basketball League of America", "NPBL": "National Professional Basketball League"}, "note": "NBA 1946-2011, ABA 1967-1975, NBL 1937-1948, ABL1 1961-1962, PBLA 1947, NPBL 1950.", "confidence": 0.95}
+      - name: tmID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: tmID}]}
+        datatype: String
+        description: Team abbreviation used by the league that season.
+      - name: franchID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: franchID}]}
+        datatype: String
+        description: Franchise identifier stable across team renames and relocations.
+      - name: confID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: confID}]}
+        datatype: String
+        description: Conference code; null where the league had no conferences.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"EC": "Eastern Conference", "WC": "Western Conference"}, "note": "Only the NBA has conferences (1970 onward). 472 nulls.", "confidence": 0.95}
+      - name: divID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: divID}]}
+        datatype: String
+        description: Division code; meaning depends on league and era.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"AT": "Atlantic", "CD": "Central", "SE": "Southeast", "MW": "Midwest", "NW": "Northwest", "PC": "Pacific", "SW": "Southwest", "ED": "Eastern Division", "WD": "Western Division", "EA": "Eastern", "WE": "Western", "NO": "Northern", "SO": "Southern"}, "note": "NBA uses AT/CD/SE/MW/NW/PC/SW after 1970 and ED/WD before 1970; NBL/ABL1 use EA/WE; PBLA uses NO/SO. 38 nulls.", "confidence": 0.8}
+      - name: rank
+        expression: {dialects: [{dialect: ANSI_SQL, expression: rank}]}
+        datatype: Integer
+        description: Rank within the division, 1-based; ties share a rank.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Verified against 1996 NBA: rank=1 occurs once per division and ties occur (CHH and DET both rank 3 in the Central). One 1982 LAL row has rank=0, a data error treated as missing.", "confidence": 0.9}
+      - name: confRank
+        expression: {dialects: [{dialect: ANSI_SQL, expression: confRank}]}
+        datatype: Integer
+        description: Rank within the conference, 1-based.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Populated only for the NBA 1970-2008. 0 is a not-applicable/not-recorded sentinel (562 rows: all pre-1970 and non-NBA seasons plus 2009-2011).", "confidence": 0.9}
+      - name: playoff
+        expression: {dialects: [{dialect: ANSI_SQL, expression: playoff}]}
+        datatype: String
+        description: Playoff outcome code for the team that season; null means the team missed the playoffs.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"NC": "NBA champion", "AC": "ABA champion", "WC": "champion (NBL/ABL)", "LC": "lost championship (NBL/ABL)", "F": "lost the finals", "CF": "lost conference finals", "CS": "lost conference semifinals", "C1": "lost first round", "DF": "lost division finals", "DS": "lost division semifinals", "DT": "lost division tiebreaker", "DR": "division round robin", "D1": "division first-round loss", "R1": "lost first round (old format)", "SF": "lost semifinals", "QF": "lost quarterfinals"}, "polysemous": {"discriminator": "teams.lgID", "description": "Champion codes are league-specific: NC is the NBA champion, AC the ABA champion, and WC/LC the NBL/ABL championship result."}, "note": "Counts corroborate the labels: 65 NC rows = NBA champions 1946-2011, 9 AC = ABA champions, 13 WC and 13 LC for NBL/ABL. DT/DR/D1 labels are inferred and less certain. 635 nulls = missed playoffs.", "confidence": 0.8}
+      - name: name
+        expression: {dialects: [{dialect: ANSI_SQL, expression: name}]}
+        datatype: String
+        description: Team name that season.
+      - name: o_fgm
+        expression: {dialects: [{dialect: ANSI_SQL, expression: o_fgm}]}
+        datatype: Integer
+        description: Field goals made by the team over the season.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "season total"}}'
+      - name: o_ftm
+        expression: {dialects: [{dialect: ANSI_SQL, expression: o_ftm}]}
+        datatype: Integer
+        description: Free throws made by the team over the season.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "season total"}}'
+      - name: o_pts
+        expression: {dialects: [{dialect: ANSI_SQL, expression: o_pts}]}
+        datatype: Integer
+        description: Points scored by the team over the season.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "point", "note": "season total, not per game"}, "note": "o_pts = 2*o_fgm + o_ftm holds for only 525/1536 rows because made three-pointers are not represented in this table.", "confidence": 0.9}
+      - name: d_pts
+        expression: {dialects: [{dialect: ANSI_SQL, expression: d_pts}]}
+        datatype: Integer
+        description: Points allowed by the team over the season.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "point", "note": "season total, not per game"}}'
+      - name: homeWon
+        expression: {dialects: [{dialect: ANSI_SQL, expression: homeWon}]}
+        datatype: Integer
+        description: Home games won over the season.
+      - name: homeLost
+        expression: {dialects: [{dialect: ANSI_SQL, expression: homeLost}]}
+        datatype: Integer
+        description: Home games lost over the season.
+      - name: awayWon
+        expression: {dialects: [{dialect: ANSI_SQL, expression: awayWon}]}
+        datatype: Integer
+        description: Away games won over the season.
+      - name: awayLost
+        expression: {dialects: [{dialect: ANSI_SQL, expression: awayLost}]}
+        datatype: Integer
+        description: Away games lost over the season.
+      - name: won
+        expression: {dialects: [{dialect: ANSI_SQL, expression: won}]}
+        datatype: Integer
+        description: Regular-season wins.
+      - name: lost
+        expression: {dialects: [{dialect: ANSI_SQL, expression: lost}]}
+        datatype: Integer
+        description: Regular-season losses.
+      - name: games
+        expression: {dialects: [{dialect: ANSI_SQL, expression: games}]}
+        datatype: Integer
+        description: Regular-season games played.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "game"}, "note": "0 for all 90 rows of 2009, 2010, and 2011 although won/lost are present; use won+lost for those seasons. Five early rows have fewer than 10 games, which is genuine.", "confidence": 0.95}
+      - name: arena
+        expression: {dialects: [{dialect: ANSI_SQL, expression: arena}]}
+        datatype: String
+        description: Home arena name.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/teams.parquet"},
+           "parse": {"na_values": {"games": [0], "confRank": [0], "rank": [0]}},
+           "transforms": [],
+           "grain": ["year", "tmID"],
+           "note": "(year,tmID) unique 1536/1536; (franchID,year) also unique. 161 tmIDs map to 104 franchIDs; each tmID has exactly one franchID, but a franchID has up to 6 tmIDs over relocations. games=0 for 2009-2011. rank is division rank and confRank is conference rank, both verified against 1996 NBA standings. o_pts/d_pts are season totals. The franchise dimension is derivable from franchID but has no standalone file.",
+           "confidence": 0.95}
+  - name: players_teams
+    source: "SELECT * FROM read_parquet('lake/players_teams.parquet')"
+    primary_key: [playerID, year, tmID, stint]
+    unique_keys:
+      - [playerID, year, tmID, stint]
+      - [id]
+    description: One row per player, team, season, and stint, with regular-season and playoff totals.
+    fields:
+      - name: id
+        expression: {dialects: [{dialect: ANSI_SQL, expression: id}]}
+        datatype: Integer
+        description: Surrogate row identifier.
+      - name: playerID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: playerID}]}
+        datatype: String
+        description: Player identifier.
+      - name: year
+        expression: {dialects: [{dialect: ANSI_SQL, expression: year}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Season start year.
+      - name: stint
+        expression: {dialects: [{dialect: ANSI_SQL, expression: stint}]}
+        datatype: Integer
+        description: Order of the player's stint with a team within the season.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"0": "legacy single-stint code used before 1963"}, "note": "All 1716 zeros occur in 1937-1962; from 1963 onward stints start at 1. Values 1-5 distinguish multiple teams (and, rarely, two stints with the same team).", "confidence": 0.9}
+      - name: tmID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: tmID}]}
+        datatype: String
+        description: Team abbreviation.
+      - name: lgID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: lgID}]}
+        datatype: String
+        description: League code.
+      - name: GP
+        expression: {dialects: [{dialect: ANSI_SQL, expression: GP}]}
+        datatype: Integer
+        description: Regular-season games played.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "game", "note": "season total"}}'
+      - name: GS
+        expression: {dialects: [{dialect: ANSI_SQL, expression: GS}]}
+        datatype: Integer
+        description: Regular-season games started.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "game", "note": "season total"}, "note": "Only populated for 2010 and 2011; all earlier rows are 0 because starts were not recorded, not because every player came off the bench.", "confidence": 0.9}
+      - name: minutes
+        expression: {dialects: [{dialect: ANSI_SQL, expression: minutes}]}
+        datatype: Integer
+        description: Regular-season minutes played.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "minute", "note": "season total"}, "note": "Zero for 2630 rows, including all of 1937-1950; minutes were not recorded before 1951 and are occasionally missing later. Treat 0 as unknown in those seasons.", "confidence": 0.85}
+      - name: points
+        expression: {dialects: [{dialect: ANSI_SQL, expression: points}]}
+        datatype: Integer
+        description: Regular-season points scored.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "point", "note": "season total"}, "note": "Max 4029 (Wilt Chamberlain 1962), confirming season totals rather than per-game values. Differs from 2*FGM + 3*3PM + FTM in 137 rows.", "confidence": 0.95}
+      - name: oRebounds
+        expression: {dialects: [{dialect: ANSI_SQL, expression: oRebounds}]}
+        datatype: Integer
+        description: Offensive rebounds.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "count", "note": "season total"}, "note": "Recorded only from 1967 and only partially until 1973; 0 before/within that era generally means not recorded.", "confidence": 0.85}
+      - name: dRebounds
+        expression: {dialects: [{dialect: ANSI_SQL, expression: dRebounds}]}
+        datatype: Integer
+        description: Defensive rebounds.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "count", "note": "season total"}, "note": "Recorded only from 1967 and only partially until 1973; 0 in that era generally means not recorded.", "confidence": 0.85}
+      - name: rebounds
+        expression: {dialects: [{dialect: ANSI_SQL, expression: rebounds}]}
+        datatype: Integer
+        description: Total rebounds.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "count", "note": "season total"}, "note": "Available for all eras, but equals oRebounds+dRebounds only after 1973 (3463 pre-1973 rows have positive total with both components 0).", "confidence": 0.9}
+      - name: assists
+        expression: {dialects: [{dialect: ANSI_SQL, expression: assists}]}
+        datatype: Integer
+        description: Assists.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "season total"}}'
+      - name: steals
+        expression: {dialects: [{dialect: ANSI_SQL, expression: steals}]}
+        datatype: Integer
+        description: Steals.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "count", "note": "season total"}, "note": "ABA records start in 1972 and NBA in 1973; zeros in earlier seasons mean not recorded.", "confidence": 0.9}
+      - name: blocks
+        expression: {dialects: [{dialect: ANSI_SQL, expression: blocks}]}
+        datatype: Integer
+        description: Blocks.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "count", "note": "season total"}, "note": "ABA records start in 1971 and NBA in 1973; zeros in earlier seasons mean not recorded.", "confidence": 0.9}
+      - name: turnovers
+        expression: {dialects: [{dialect: ANSI_SQL, expression: turnovers}]}
+        datatype: Integer
+        description: Turnovers.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "count", "note": "season total"}, "note": "ABA records start in 1967 and NBA in 1977; zeros before those seasons mean not recorded.", "confidence": 0.9}
+      - name: PF
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PF}]}
+        datatype: Integer
+        description: Personal fouls.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "season total"}}'
+      - name: fgAttempted
+        expression: {dialects: [{dialect: ANSI_SQL, expression: fgAttempted}]}
+        datatype: Integer
+        description: Field-goal attempts.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "season total"}}'
+      - name: fgMade
+        expression: {dialects: [{dialect: ANSI_SQL, expression: fgMade}]}
+        datatype: Integer
+        description: Field goals made.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "season total"}}'
+      - name: ftAttempted
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ftAttempted}]}
+        datatype: Integer
+        description: Free-throw attempts.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "season total"}}'
+      - name: ftMade
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ftMade}]}
+        datatype: Integer
+        description: Free throws made.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "season total"}}'
+      - name: threeAttempted
+        expression: {dialects: [{dialect: ANSI_SQL, expression: threeAttempted}]}
+        datatype: Integer
+        description: Three-point attempts.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "count", "note": "season total"}, "note": "The ABL used a three-point line in 1961-62, the ABA from 1967-68 to 1975-76, and the NBA from 1979-80; zeros before those dates mean not recorded.", "confidence": 0.9}
+      - name: threeMade
+        expression: {dialects: [{dialect: ANSI_SQL, expression: threeMade}]}
+        datatype: Integer
+        description: Three-pointers made.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "count", "note": "season total"}, "note": "Same era availability as threeAttempted.", "confidence": 0.9}
+      - name: PostGP
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostGP}]}
+        datatype: Integer
+        description: Playoff games played.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "game", "note": "playoff total"}}'
+      - name: PostGS
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostGS}]}
+        datatype: Integer
+        description: Playoff games started.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "game", "note": "playoff total"}}'
+      - name: PostMinutes
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostMinutes}]}
+        datatype: Integer
+        description: Playoff minutes played.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "minute", "note": "playoff total"}, "note": "965 rows have PostGP>0 but PostMinutes=0, mostly early seasons where playoff minutes were not recorded.", "confidence": 0.85}
+      - name: PostPoints
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostPoints}]}
+        datatype: Integer
+        description: Playoff points scored.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "point", "note": "playoff total"}}'
+      - name: PostoRebounds
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostoRebounds}]}
+        datatype: Integer
+        description: Playoff offensive rebounds.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: PostdRebounds
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostdRebounds}]}
+        datatype: Integer
+        description: Playoff defensive rebounds.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: PostRebounds
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostRebounds}]}
+        datatype: Integer
+        description: Playoff total rebounds.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: PostAssists
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostAssists}]}
+        datatype: Integer
+        description: Playoff assists.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: PostSteals
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostSteals}]}
+        datatype: Integer
+        description: Playoff steals.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: PostBlocks
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostBlocks}]}
+        datatype: Integer
+        description: Playoff blocks.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: PostTurnovers
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostTurnovers}]}
+        datatype: Integer
+        description: Playoff turnovers.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: PostPF
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostPF}]}
+        datatype: Integer
+        description: Playoff personal fouls.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: PostfgAttempted
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostfgAttempted}]}
+        datatype: Integer
+        description: Playoff field-goal attempts.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: PostfgMade
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostfgMade}]}
+        datatype: Integer
+        description: Playoff field goals made.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: PostftAttempted
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostftAttempted}]}
+        datatype: Integer
+        description: Playoff free-throw attempts.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: PostftMade
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostftMade}]}
+        datatype: Integer
+        description: Playoff free throws made.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: PostthreeAttempted
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostthreeAttempted}]}
+        datatype: Integer
+        description: Playoff three-point attempts.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: PostthreeMade
+        expression: {dialects: [{dialect: ANSI_SQL, expression: PostthreeMade}]}
+        datatype: Integer
+        description: Playoff three-pointers made.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count", "note": "playoff total"}}'
+      - name: note
+        expression: {dialects: [{dialect: ANSI_SQL, expression: note}]}
+        datatype: String
+        description: Roster annotation code.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"C": "undocumented roster note"}, "note": "All 43 C rows are 1961 ABL1 stints, most with GP=0 for that team (players appear on several rosters). The meaning is not documented.", "confidence": 0.5}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/players_teams.parquet"},
+           "parse": {},
+           "transforms": [],
+           "grain": ["playerID", "year", "tmID", "stint"],
+           "note": "(playerID,year,tmID,stint) unique 23751/23751 and id is a contiguous surrogate 1..23751. (playerID,year,stint) has 28 duplicates and (playerID,year,tmID) has 65, so stint is required in the key even though it is 0 for all pre-1963 rows. All statistics are season totals, not per-game averages. 2 rows have GP=0 with positive points/minutes (data errors). Era availability of GS, minutes, o/d rebounds, steals, blocks, turnovers, and three-pointers is documented per field.",
+           "confidence": 0.95}
+  - name: coaches
+    source: "SELECT * FROM read_parquet('lake/coaches.parquet')"
+    primary_key: [coachID, year, tmID, stint]
+    unique_keys:
+      - [coachID, year, tmID, stint]
+      - [coachID, year, stint]
+    description: One row per coach, team, season, and stint, with regular-season and playoff records.
+    fields:
+      - name: coachID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: coachID}]}
+        datatype: String
+        description: Coach identifier; no coach name is stored anywhere in the lake.
+      - name: year
+        expression: {dialects: [{dialect: ANSI_SQL, expression: year}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Season start year.
+      - name: tmID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: tmID}]}
+        datatype: String
+        description: Team abbreviation.
+      - name: lgID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: lgID}]}
+        datatype: String
+        description: League code.
+      - name: stint
+        expression: {dialects: [{dialect: ANSI_SQL, expression: stint}]}
+        datatype: Integer
+        description: Order of the coach's stint with a team within the season.
+      - name: won
+        expression: {dialects: [{dialect: ANSI_SQL, expression: won}]}
+        datatype: Integer
+        description: Regular-season wins.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "game", "note": "season total"}, "note": "Null for 9 rows (1950 NPBL and 1961 ABL1) where the coach record has no win-loss result.", "confidence": 0.9}
+      - name: lost
+        expression: {dialects: [{dialect: ANSI_SQL, expression: lost}]}
+        datatype: Integer
+        description: Regular-season losses.
+      - name: post_wins
+        expression: {dialects: [{dialect: ANSI_SQL, expression: post_wins}]}
+        datatype: Integer
+        description: Playoff wins.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"unit": {"fixed": "game", "note": "playoff total"}, "note": "Null for 40 rows with no playoff record; null is not the same as zero.", "confidence": 0.9}
+      - name: post_losses
+        expression: {dialects: [{dialect: ANSI_SQL, expression: post_losses}]}
+        datatype: Integer
+        description: Playoff losses.
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/coaches.parquet"},
+           "parse": {},
+           "transforms": [],
+           "grain": ["coachID", "year", "tmID", "stint"],
+           "note": "Both (coachID,year,tmID,stint) and (coachID,year,stint) are unique in all 1689 rows. 7 coach-years have two team stints (stint 1 and 2). won/lost are null for 9 rows; post_wins/post_losses are null for 40 rows. There is no coach name column, so Coach is an ID-only entity.",
+           "confidence": 0.95}
+  - name: awards_players
+    source: "SELECT * FROM read_parquet('lake/awards_players.parquet')"
+    primary_key: [playerID, award, year]
+    unique_keys:
+      - [playerID, award, year]
+    description: One row per player award or All-League/All-Defensive team selection per season.
+    fields:
+      - name: playerID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: playerID}]}
+        datatype: String
+        description: Award-winning player.
+      - name: award
+        expression: {dialects: [{dialect: ANSI_SQL, expression: "TRIM(award)"}]}
+        datatype: String
+        description: Award or team-selection name.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"Most Valuable Player": "league MVP", "Finals MVP": "Finals MVP", "Rookie of the Year": "rookie of the year", "Defensive Player of the Year": "defensive player of the year", "Sixth Man of the Year": "sixth man of the year", "Most Improved Player": "most improved player", "Comeback": "comeback player", "Sportsmanship Award": "sportsmanship", "J. Walter Kennedy Citizenship Award": "citizenship", "Executive of the Year": "executive of the year", "All-NBA First Team": "All-NBA first team", "All-NBA Second Team": "All-NBA second team", "All-NBA Third Team": "All-NBA third team", "All-Defensive First Team": "All-Defensive first team", "All-Defensive Second Team": "All-Defensive second team", "All-Defensive Team": "All-Defensive team", "All-Rookie First Team": "All-Rookie first team", "All-Rookie Second Team": "All-Rookie second team", "All-ABA First Team": "All-ABA first team", "All-ABA Second Team": "All-ABA second team"}, "note": "Three rows (Kobe Bryant 2008/2009, LeBron James 2011 Finals MVP) have a trailing space in the raw value; TRIM normalizes them and creates no duplicate (player,award,year) rows.", "confidence": 0.95}
+      - name: year
+        expression: {dialects: [{dialect: ANSI_SQL, expression: year}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Season start year of the award.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Season start year, verified against known winners: Jordan's 1987-88 MVP is 1987, LeBron's 2003-04 Rookie of the Year is 2003, and the 2011 Finals MVP is the 2011-12 season.", "confidence": 0.95}
+      - name: lgID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: lgID}]}
+        datatype: String
+        description: League that granted the award.
+      - name: note
+        expression: {dialects: [{dialect: ANSI_SQL, expression: note}]}
+        datatype: String
+        description: Award annotation; tie means the award was shared.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"tie": "award shared by multiple players"}}'
+      - name: pos
+        expression: {dialects: [{dialect: ANSI_SQL, expression: pos}]}
+        datatype: String
+        description: Position for which the player was selected to an All-League or All-Defensive team.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"G": "Guard", "F": "Forward", "C": "Center", "F/G": "Forward/Guard", "F/C": "Forward/Center"}, "polysemous": {"discriminator": "awards_players.award", "description": "The position role only applies to All-League and All-Defensive team selections, not to individual awards."}, "note": "Only meaningful for team selections; null for all individual awards and for 886 of 1719 rows.", "confidence": 0.9}
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/awards_players.parquet"},
+           "parse": {},
+           "transforms": [{"op": "trim", "description": "Trim trailing whitespace from award; 3 rows had 'Finals MVP '."}],
+           "grain": ["playerID", "award", "year"],
+           "note": "(playerID,award,year) unique 1719/1719 after trimming. 37 rows have note='tie'. pos is populated only for team awards. 1716/1719 award-seasons have a players_teams row in the same season; the 3 exceptions are the 2007 Executive of the Year and two 1944-45 NBL Rookie of the Year rows.",
+           "confidence": 0.95}
+  - name: awards_coaches
+    source: "SELECT * FROM read_parquet('lake/awards_coaches.parquet')"
+    primary_key: [id]
+    unique_keys:
+      - [id]
+      - [coachID, award, year]
+    description: One row per coach award per season; only NBA and ABA Coach of the Year.
+    fields:
+      - name: id
+        expression: {dialects: [{dialect: ANSI_SQL, expression: id}]}
+        datatype: Integer
+        description: Surrogate award-record identifier.
+      - name: year
+        expression: {dialects: [{dialect: ANSI_SQL, expression: year}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Season start year of the award.
+      - name: coachID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: coachID}]}
+        datatype: String
+        description: Award-winning coach.
+      - name: award
+        expression: {dialects: [{dialect: ANSI_SQL, expression: award}]}
+        datatype: String
+        description: Coach award name.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"NBA Coach of the Year": "NBA coach of the year", "ABA Coach of the Year": "ABA coach of the year"}, "note": "50 NBA and 11 ABA awards, 1962-2011.", "confidence": 0.95}
+      - name: lgID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: lgID}]}
+        datatype: String
+        description: League that granted the award.
+      - name: note
+        expression: {dialects: [{dialect: ANSI_SQL, expression: note}]}
+        datatype: String
+        description: Award annotation; tie means the award was shared.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"tie": "award shared by multiple coaches"}}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/awards_coaches.parquet"},
+           "parse": {},
+           "transforms": [],
+           "grain": ["coachID", "award", "year"],
+          "note": "id and (coachID,award,year) are unique in 61 rows, but (award,year) is not: the 1969 and 1973 ABA Coach of the Year awards were shared by two coaches (4 tie rows). Every award row matches exactly one (coachID,year) row in coaches, even though 7 coach-years are split across two teams.",
+           "confidence": 0.95}
+  - name: draft
+    source: "SELECT * FROM read_parquet('lake/draft.parquet')"
+    primary_key: [id]
+    unique_keys:
+      - [id]
+    description: One row per draft pick, including picks whose player never appears in the players table.
+    fields:
+      - name: id
+        expression: {dialects: [{dialect: ANSI_SQL, expression: id}]}
+        datatype: Integer
+        description: Surrogate draft-pick identifier.
+      - name: draftYear
+        expression: {dialects: [{dialect: ANSI_SQL, expression: draftYear}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Draft year, which equals the upcoming season start year.
+      - name: draftRound
+        expression: {dialects: [{dialect: ANSI_SQL, expression: draftRound}]}
+        datatype: Integer
+        description: Draft round.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"0": "unknown/not recorded", "99": "special ABA dispersal round, 1976"}, "note": "0 occurs for 1330 rows in 1947-1975; 99 occurs for 11 1976 rows covering ABA players (e.g. Artis Gilmore, Moses Malone). 0 is declared as a missing-value sentinel; 99 is a real special round.", "confidence": 0.9}
+      - name: draftSelection
+        expression: {dialects: [{dialect: ANSI_SQL, expression: draftSelection}]}
+        datatype: Integer
+        description: Pick number within the round, 1-based.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"0": "unknown/not recorded"}, "note": "0 occurs for 1330 rows and is declared as a missing-value sentinel.", "confidence": 0.9}
+      - name: draftOverall
+        expression: {dialects: [{dialect: ANSI_SQL, expression: draftOverall}]}
+        datatype: Integer
+        description: Overall pick number, 1-based.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"0": "unknown/not recorded"}, "note": "0 for 1928 rows, which makes (draftYear,draftOverall) non-unique; 0 is declared as a missing-value sentinel. Rounds 0/99 and early drafts account for the zeros.", "confidence": 0.9}
+      - name: tmID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: tmID}]}
+        datatype: String
+        description: Team that made the pick.
+      - name: firstName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: firstName}]}
+        datatype: String
+        description: Drafted player's first name as recorded at draft time.
+      - name: lastName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: lastName}]}
+        datatype: String
+        description: Drafted player's last name as recorded at draft time.
+      - name: suffixName
+        expression: {dialects: [{dialect: ANSI_SQL, expression: suffixName}]}
+        datatype: String
+        description: Name suffix.
+      - name: playerID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: playerID}]}
+        datatype: String
+        description: Player identifier when the drafted player appears in the players table.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "4958 nulls mean the draftee never appears in players, not that the pick is invalid. 6 non-null IDs do not match players (e.g. ginobma01 vs the actual ginobem01, athari01 vs athadi01), so 3657/3663 non-null IDs match.", "confidence": 0.95}
+      - name: draftFrom
+        expression: {dialects: [{dialect: ANSI_SQL, expression: draftFrom}]}
+        datatype: String
+        description: College or team the player was drafted from.
+      - name: lgID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: lgID}]}
+        datatype: String
+        description: League that conducted the draft (NBA or ABA).
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/draft.parquet"},
+           "parse": {"na_values": {"draftRound": [0], "draftSelection": [0], "draftOverall": [0]}},
+           "transforms": [],
+           "grain": ["id"],
+           "note": "id unique 8621/8621. No natural key works: (draftYear,draftOverall) has 27 duplicate groups because 1928 rows have overall 0, and (draftYear,draftRound,draftSelection,lgID,tmID) is also non-unique. 8621/8621 (draftYear,tmID) pairs match teams. 6 player IDs are orphan typos. ABA drafts 1967-1975, NBA 1947-2011.",
+           "confidence": 0.95}
+  - name: player_allstar
+    source: "SELECT * FROM read_parquet('lake/player_allstar.parquet')"
+    primary_key: [playerID, season_id]
+    unique_keys:
+      - [playerID, season_id]
+    description: One row per player per All-Star Game appearance, with that game's box-score totals.
+    fields:
+      - name: playerID
+        expression: {dialects: [{dialect: ANSI_SQL, expression: playerID}]}
+        datatype: String
+        description: All-Star player identifier.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "100% present in players, but 42 appearances carry the ID of a different same-surname player: Magic Johnson rows use johnsma01 (Marques Johnson), Shaquille O'Neal rows use onealsh01 (David Thompson), Kevin Willis uses willike01 (Kevin Williams), etc. Two rows have the invalid last name 'Heinsohm' and 'Sauldsbery'.", "confidence": 0.8}
+      - name: last_name
+        expression: {dialects: [{dialect: ANSI_SQL, expression: last_name}]}
+        datatype: String
+        description: Player last name as recorded in the All-Star source.
+      - name: first_name
+        expression: {dialects: [{dialect: ANSI_SQL, expression: first_name}]}
+        datatype: String
+        description: Player first name as recorded in the All-Star source.
+      - name: season_id
+        expression: {dialects: [{dialect: ANSI_SQL, expression: season_id}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Season start year of the All-Star Game (2004 = the February 2005 game of the 2004-05 season).
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"note": "Offset tests against players_teams years give the best match at offset 0 (1566/1608), confirming season start year. The 1998 game (1997-98 season) is entirely missing.", "confidence": 0.95}
+      - name: conference
+        expression: {dialects: [{dialect: ANSI_SQL, expression: conference}]}
+        datatype: String
+        description: All-Star side or team designation.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"East": "East", "West": "West", "Allstars": "ABA All-Stars (1975)", "Denver": "Denver Nuggets host team (1975 ABA game)", "Weset": "West (typo)"}, "note": "The 1975 ABA game was Denver vs the ABA All-Stars; 1992 has the typo 'Weset'.", "confidence": 0.9}
+      - name: league_id
+        expression: {dialects: [{dialect: ANSI_SQL, expression: league_id}]}
+        datatype: String
+        description: League of the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"value_labels": {"NBA": "National Basketball Association", "ABA": "American Basketball Association"}}'
+      - name: games_played
+        expression: {dialects: [{dialect: ANSI_SQL, expression: games_played}]}
+        datatype: Integer
+        description: Games played in the All-Star appearance.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "game"}, "note": "Constant 1 in all 1608 rows."}'
+      - name: minutes
+        expression: {dialects: [{dialect: ANSI_SQL, expression: minutes}]}
+        datatype: Integer
+        description: Minutes played in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "minute"}}'
+      - name: points
+        expression: {dialects: [{dialect: ANSI_SQL, expression: points}]}
+        datatype: Integer
+        description: Points scored in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "point"}}'
+      - name: o_rebounds
+        expression: {dialects: [{dialect: ANSI_SQL, expression: o_rebounds}]}
+        datatype: Integer
+        description: Offensive rebounds in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}, "note": "Null for 1115 rows because offensive/defensive splits were not recorded."}'
+      - name: d_rebounds
+        expression: {dialects: [{dialect: ANSI_SQL, expression: d_rebounds}]}
+        datatype: Integer
+        description: Defensive rebounds in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}, "note": "Null for 1115 rows."}'
+      - name: rebounds
+        expression: {dialects: [{dialect: ANSI_SQL, expression: rebounds}]}
+        datatype: Integer
+        description: Total rebounds in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}, "note": "Null for 47 rows."}'
+      - name: assists
+        expression: {dialects: [{dialect: ANSI_SQL, expression: assists}]}
+        datatype: Integer
+        description: Assists in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}}'
+      - name: steals
+        expression: {dialects: [{dialect: ANSI_SQL, expression: steals}]}
+        datatype: Integer
+        description: Steals in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}, "note": "Null for 1210 rows."}'
+      - name: blocks
+        expression: {dialects: [{dialect: ANSI_SQL, expression: blocks}]}
+        datatype: Integer
+        description: Blocks in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}, "note": "Null for 1210 rows."}'
+      - name: turnovers
+        expression: {dialects: [{dialect: ANSI_SQL, expression: turnovers}]}
+        datatype: Integer
+        description: Turnovers in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}, "note": "Null for 1115 rows."}'
+      - name: personal_fouls
+        expression: {dialects: [{dialect: ANSI_SQL, expression: personal_fouls}]}
+        datatype: Integer
+        description: Personal fouls in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}, "note": "Null for 1068 rows."}'
+      - name: fg_attempted
+        expression: {dialects: [{dialect: ANSI_SQL, expression: fg_attempted}]}
+        datatype: Integer
+        description: Field-goal attempts in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}}'
+      - name: fg_made
+        expression: {dialects: [{dialect: ANSI_SQL, expression: fg_made}]}
+        datatype: Integer
+        description: Field goals made in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}}'
+      - name: ft_attempted
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ft_attempted}]}
+        datatype: Integer
+        description: Free-throw attempts in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}}'
+      - name: ft_made
+        expression: {dialects: [{dialect: ANSI_SQL, expression: ft_made}]}
+        datatype: Integer
+        description: Free throws made in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}}'
+      - name: three_attempted
+        expression: {dialects: [{dialect: ANSI_SQL, expression: three_attempted}]}
+        datatype: Integer
+        description: Three-point attempts in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}, "note": "Null for 1068 rows."}'
+      - name: three_made
+        expression: {dialects: [{dialect: ANSI_SQL, expression: three_made}]}
+        datatype: Integer
+        description: Three-pointers made in the All-Star Game.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "count"}, "note": "Null for 1042 rows."}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/player_allstar.parquet"},
+           "parse": {},
+           "transforms": [],
+           "grain": ["playerID", "season_id"],
+           "note": "(playerID,season_id) unique 1608/1608. games_played is always 1. 1566/1608 (player,season) pairs have a players_teams row; the 42 misses are the known playerID misassignments. 28 rows have a different last name from the players record. All statistics are single-game totals. The 1998 All-Star Game is absent.",
+           "confidence": 0.9}
+  - name: series_post
+    source: "SELECT * FROM read_parquet('lake/series_post.parquet')"
+    primary_key: [id]
+    unique_keys:
+      - [id]
+      - [year, round, series, tmIDWinner, tmIDLoser]
+    description: One row per playoff series, with winner, loser, and games won/lost.
+    fields:
+      - name: id
+        expression: {dialects: [{dialect: ANSI_SQL, expression: id}]}
+        datatype: Integer
+        description: Surrogate series identifier.
+      - name: year
+        expression: {dialects: [{dialect: ANSI_SQL, expression: year}]}
+        datatype: Integer
+        dimension: {is_time: true}
+        description: Season start year of the playoffs.
+      - name: round
+        expression: {dialects: [{dialect: ANSI_SQL, expression: round}]}
+        datatype: String
+        description: Playoff round code.
+        custom_extensions:
+          - vendor_name: EOB
+            data: |
+              {"value_labels": {"F": "Finals", "CF": "Conference Finals", "CSF": "Conference Semifinals", "CFR": "Conference First Round", "DF": "Division Finals", "DSF": "Division Semifinals", "DT": "Division Tiebreaker", "SF": "Semifinals", "QF": "Quarterfinals", "FR": "First Round", "RR": "Round Robin"}, "note": "NBA used DF/DSF/DT through 1974 and CF/CSF/CFR from 1970 on; year ranges confirm the split. RR is the 1953 six-team round robin, where W/L are wins/losses in the round robin and no loser exists.", "confidence": 0.85}
+      - name: series
+        expression: {dialects: [{dialect: ANSI_SQL, expression: series}]}
+        datatype: String
+        description: Bracket slot letter within the round (A-N), not a series number.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"note": "Letters identify bracket positions within a round and are reused across rounds; they do not encode matchup order."}'
+      - name: tmIDWinner
+        expression: {dialects: [{dialect: ANSI_SQL, expression: tmIDWinner}]}
+        datatype: String
+        description: Winning team abbreviation.
+      - name: lgIDWinner
+        expression: {dialects: [{dialect: ANSI_SQL, expression: lgIDWinner}]}
+        datatype: String
+        description: League of the winning team.
+      - name: tmIDLoser
+        expression: {dialects: [{dialect: ANSI_SQL, expression: tmIDLoser}]}
+        datatype: String
+        description: Losing team abbreviation; null for the 1953 round-robin rows where no single loser exists.
+      - name: lgIDLoser
+        expression: {dialects: [{dialect: ANSI_SQL, expression: lgIDLoser}]}
+        datatype: String
+        description: League of the losing team.
+      - name: W
+        expression: {dialects: [{dialect: ANSI_SQL, expression: W}]}
+        datatype: Integer
+        description: Games won by the series winner.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "game", "note": "series total"}}'
+      - name: L
+        expression: {dialects: [{dialect: ANSI_SQL, expression: L}]}
+        datatype: Integer
+        description: Games lost by the series winner.
+        custom_extensions:
+          - vendor_name: EOB
+            data: '{"unit": {"fixed": "game", "note": "series total"}}'
+    custom_extensions:
+      - vendor_name: EOB
+        data: |
+          {"source_kind": "parquet",
+           "raw": {"path": "lake/series_post.parquet"},
+           "parse": {},
+           "transforms": [],
+           "grain": ["id"],
+           "note": "id unique 775/775. (year,round,series,tmIDWinner) has one duplicate (1956 round DT slot A, St. Louis, two rows) but adding tmIDLoser makes the key unique, so id is used as the primary key. 775/775 winner and 769/769 non-null loser (year,tmID) pairs match teams. 6 null losers are the 1953 round-robin rows. W+L ranges 1-7.",
+           "confidence": 0.95}
+relationships:
+  - name: players_teams_to_players
+    from: players_teams
+    to: players
+    from_columns: [playerID]
+    to_columns: [playerID]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "23751/23751 player-season rows match a player.", "confidence": 0.98}'
+  - name: players_teams_to_teams
+    from: players_teams
+    to: teams
+    from_columns: [year, tmID]
+    to_columns: [year, tmID]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "23751/23751 rows match on the composite (year,tmID); teams is unique on that pair.", "confidence": 0.98}'
+  - name: coaches_to_teams
+    from: coaches
+    to: teams
+    from_columns: [year, tmID]
+    to_columns: [year, tmID]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "1689/1689 coach-season rows match on (year,tmID).", "confidence": 0.98}'
+  - name: awards_players_to_players
+    from: awards_players
+    to: players
+    from_columns: [playerID]
+    to_columns: [playerID]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "1719/1719 award rows match a player.", "confidence": 0.98}'
+  - name: awards_coaches_to_coaches
+    from: awards_coaches
+    to: coaches
+    from_columns: [coachID, year]
+    to_columns: [coachID, year]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "All 61 award rows match exactly one coaches row on (coachID,year). coaches is not globally unique on (coachID,year): 7 coach-years have two team stints, but none of those are award winners. A coachID-only join would be many-to-many.", "confidence": 0.85}'
+  - name: draft_to_players
+    from: draft
+    to: players
+    from_columns: [playerID]
+    to_columns: [playerID]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Optional join. 3657/3663 non-null playerIDs match; 6 are orphan typos (e.g. ginobma01 vs ginobem01) and 4958 picks have null playerID because the draftee never appears in players.", "confidence": 0.9}'
+  - name: draft_to_teams
+    from: draft
+    to: teams
+    from_columns: [draftYear, tmID]
+    to_columns: [year, tmID]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "8621/8621 picks match the drafting team in the draft year.", "confidence": 0.98}'
+  - name: player_allstar_to_players
+    from: player_allstar
+    to: players
+    from_columns: [playerID]
+    to_columns: [playerID]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "1608/1608 playerIDs exist, but 42 appearances are semantically assigned to the wrong same-surname player (Magic Johnson carries johnsma01). Reconcile those by name and season.", "confidence": 0.75}'
+  - name: series_post_to_winner_team
+    from: series_post
+    to: teams
+    from_columns: [year, tmIDWinner]
+    to_columns: [year, tmID]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "775/775 series winners match a team in the same season.", "confidence": 0.98}'
+  - name: series_post_to_loser_team
+    from: series_post
+    to: teams
+    from_columns: [year, tmIDLoser]
+    to_columns: [year, tmID]
+    custom_extensions:
+      - vendor_name: EOB
+        data: '{"join_type": "equi", "cardinality": "many_to_one", "note": "Optional join. 769/769 non-null losers match; 6 null losers are the 1953 round-robin rows.", "confidence": 0.95}'
+metrics:
+  - name: total_points
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(players_teams.points)"}]}
+    datatype: Integer
+    description: Total regular-season points scored by all player-team stints.
+  - name: total_rebounds
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(players_teams.rebounds)"}]}
+    datatype: Integer
+    description: Total regular-season rebounds.
+  - name: total_assists
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(players_teams.assists)"}]}
+    datatype: Integer
+    description: Total regular-season assists.
+  - name: player_games
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(players_teams.GP)"}]}
+    datatype: Integer
+    description: Total player-games in the regular season.
+  - name: team_wins
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(teams.won)"}]}
+    datatype: Integer
+    description: Total regular-season team wins.
+  - name: team_win_pct
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(teams.won) / NULLIF(SUM(teams.won + teams.lost), 0)"}]}
+    datatype: Decimal
+    description: Win percentage computed from wins and losses, ignoring missing games counts.
+  - name: points_per_game
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "SUM(players_teams.points) / NULLIF(SUM(players_teams.GP), 0)"}]}
+    datatype: Decimal
+    description: Points per player-game across the selected slice.
+  - name: draft_picks
+    expression: {dialects: [{dialect: ANSI_SQL, expression: "COUNT(draft.id)"}]}
+    datatype: Integer
+    description: Number of draft picks.
