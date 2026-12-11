@@ -12,7 +12,7 @@ case9/
 ├── sample_tasks.py       # 分层抽样（固定种子 20261211）
 ├── analyze.py            # 轨迹 → 汇总表（results_<档>.md）
 ├── export_traces.py      # 轨迹 → logs/ + reports/
-├── tier_S.json / tier_M.json / tier_L.json   # 35 / 70 / 238 题的抽样清单
+├── tier_M.json           # 70 题的抽样清单
 ├── results_M.md          # 本次结果汇总（分域/分层/token/失败样本/双裁判复核）
 ├── plan_sampling_time.md # 抽样方案与时间估算（含实测修正）
 └── RUN_REPORT.md         # 本次执行报告（部署、协议、结果、失败分析、已知问题）
