@@ -122,11 +122,11 @@ def to_messages(recs: list[dict]) -> list[list]:
 
 
 def score_of(task_id: str) -> dict:
-    return json.load(open(os.path.join(BENCH, "output", task_id, "score.json"), encoding="utf-8"))
+    return json.load(open(os.path.join(BENCH, "output", task_id, "run.json"), encoding="utf-8"))
 
 
 def pick_session(task_id: str, want_answer: str):
-    """挑出与 score.json 对应的那次 12-10 会话（重跑过的题会有多份）。"""
+    """挑出与 run.json 对应的那次 12-10 会话（重跑过的题会有多份）。"""
     d = os.path.join(SESS, f"--D-DSH-final_task_find_problem-case7-tmp-{task_id}--")
     if not os.path.isdir(d):
         return None

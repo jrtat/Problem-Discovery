@@ -37,9 +37,23 @@ def steps_of(task_id: str) -> int:
 
 def main() -> None:
     rows = []
-    for f in sorted(OUT.glob("*/score.json")):
-        r = json.loads(f.read_text(encoding="utf-8"))
-        r["steps"] = steps_of(r["id"])
+    for f in sorted(OUT.glob("*/official_score.json")):
+        task_id = f.parent.name
+        off = json.loads(f.read_text(encoding="utf-8"))
+        run_p = f.parent / "run.json"
+        run = json.loads(run_p.read_text(encoding="utf-8")) if run_p.is_file() else {}
+        r = {
+            "id": task_id,
+            "category": run.get("category", "?"),
+            "score": off.get("score"),
+            "answer": run.get("answer", ""),
+            "gold": run.get("gold"),
+            "elapsed_s": run.get("elapsed_s"),
+            "timed_out": run.get("timed_out"),
+            "judge": {"match": off.get("score"), "reason": off.get("notes", "")},
+            "grade_route": "official-judge",
+        }
+        r["steps"] = steps_of(task_id)
         rows.append(r)
 
     by_cat: dict[str, list] = defaultdict(list)
@@ -52,11 +66,14 @@ def main() -> None:
     timed_out = [r for r in rows if r.get("timed_out")]
     judged = [r for r in rows if r.get("judge")]
     total = json.loads(MANIFEST.read_text(encoding="utf-8"))["task_count"] if MANIFEST.is_file() else "?"
-    judge_cfg = ((load_meta().get("invocations") or [{}])[-1].get("judge") or {})
-    if judge_cfg.get("enabled"):
-        judge_line = f"- 判分口径：确定性比对优先，模糊的交给 judge（{judge_cfg.get('model')}）"
-    else:
-        judge_line = "- 判分口径：只用确定性比对（judge 未开启，判不出的记 0）"
+    models = sorted({
+        json.loads((OUT / r["id"] / "official_score.json").read_text(encoding="utf-8")).get("judge_model", "?")
+        for r in rows
+    })
+    judge_line = (
+        f"- 判分口径：**官方 LLM judge**（`grade_official.py` 复刻 `_build_judge_prompt`，"
+        f"judge 模型 {', '.join(models)}）"
+    )
     lines += [
         f"- 已完成：{len(rows)} / {total} 道",
         judge_line,

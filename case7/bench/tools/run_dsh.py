@@ -1,37 +1,29 @@
 """Run the offline hard subset of DataClawBench through DSH headless.
 
 Per task: fresh tmp workspace with only the task's workspace_files, one
-`dsh --profile headless --json` call, then grade the final answer:
-deterministic comparison first, LLM judge only for the ambiguous rest.
+`dsh --profile headless --json` call, and the final answer saved next to the
+event stream. This script does NOT judge anything: grading is done afterwards
+by `grade_official.py`, which reproduces the benchmark's own LLM-judge prompt.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
 import threading
 import time
 import traceback
-import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-
-import requests
 
 CASE = Path(__file__).resolve().parents[2]          # ...\case7
 BENCH = CASE / "bench"
 MANIFEST = BENCH / "tasks" / "manifest.json"
 CLI = r"C:\JRTAT\Application\DSH\deepseek-harness\apps\cli\lib\bin.js"
 PATCH = BENCH / "patch" / "qwen.patch.yml"
-JUDGE_URL = "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1/chat/completions"
-JUDGE_MODEL = "glm-5.3"
-JUDGE_KEY_ENV = "QWEN_TOKENPLAN_API_KEY"
-
-NUM_RE = re.compile(r"[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
 
 
 def load_manifest() -> dict:
@@ -67,125 +59,7 @@ def prepare_workspace(task: dict, db_root: Path) -> Path:
     return tmp
 
 
-def norm_text(s: str) -> str:
-    return re.sub(r"\s+", " ", s).strip().casefold()
-
-
-def decimals_of(x) -> int:
-    s = repr(float(x))
-    if "e" in s or "E" in s:
-        return 6
-    return len(s.split(".")[1]) if "." in s else 0
-
-
-def cmp_num(gold, actual) -> bool:
-    d = max(decimals_of(gold), 0)
-    tol = 0.5 * (10 ** (-d)) + 1e-9 if d else 0.5 + 1e-9
-    return abs(float(actual) - float(gold)) <= tol
-
-
-def cmp_value(gold, actual) -> bool | None:
-    if isinstance(gold, bool):
-        return isinstance(actual, bool) and gold == actual
-    if isinstance(gold, (int, float)):
-        try:
-            return cmp_num(gold, actual)
-        except (TypeError, ValueError):
-            return None
-    if isinstance(gold, list):
-        if not isinstance(actual, list) or len(actual) != len(gold):
-            return None
-        results = [cmp_value(g, a) for g, a in zip(gold, actual)]
-        if any(r is False for r in results):
-            return False
-        return True if all(r is True for r in results) else None
-    if isinstance(gold, str):
-        return norm_text(str(actual)) == norm_text(gold)
-    return None
-
-
-def strip_wrapping(text: str) -> str:
-    t = text.strip()
-    m = re.match(r"^```[\w-]*\s*\n(.*?)\n```$", t, re.S)
-    if m:
-        t = m.group(1).strip()
-    if t.startswith("`") and t.endswith("`") and len(t) > 2:
-        t = t.strip("`").strip()
-    return t
-
-
-def deterministic_grade(gold_ans, out_text: str):
-    t = strip_wrapping(out_text)
-    if not t:
-        return None, "empty"
-    try:
-        return cmp_value(gold_ans, json.loads(t)), "json"
-    except (json.JSONDecodeError, TypeError):
-        pass
-    if isinstance(gold_ans, list):
-        m = re.search(r"\[[^\[\]]*\]", t)
-        if m:
-            try:
-                return cmp_value(gold_ans, json.loads(m.group(0))), "array-regex"
-            except json.JSONDecodeError:
-                pass
-    if isinstance(gold_ans, (int, float)) and not isinstance(gold_ans, bool):
-        nums = NUM_RE.findall(t)
-        if len(nums) == 1:
-            return cmp_num(gold_ans, float(nums[0])), "single-number"
-        if len(nums) > 1:
-            return None, "multi-number"
-    if isinstance(gold_ans, str) and norm_text(t) == norm_text(gold_ans):
-        return True, "exact-text"
-    return None, "need-judge"
-
-
-def judge(task: dict, gold: dict, answer: str, timeout: int = 120) -> dict | None:
-    key = os.environ.get(JUDGE_KEY_ENV, "")
-    if not key:
-        return None
-    prompt = f"""You are a strict grader. Compare the model answer against the gold answer.
-
-Task:
-{task['prompt'][:4000]}
-
-Gold answer (JSON): {json.dumps(gold.get('answer'), ensure_ascii=False)}
-Golden notes: {json.dumps(gold.get('milestone'), ensure_ascii=False)[:2000]}
-
-Model answer:
-{answer[:2000]}
-
-Rules: numeric values must match the gold value within the decimal places the task asks for;
-arrays must match element by element in order; text must match the gold answer's meaning.
-A wrong unit, a missing element, or an extra element is a mismatch. Output ONLY JSON:
-{{"match": 0 or 1, "reason": "<one short sentence>"}}"""
-    try:
-        r = requests.post(
-            JUDGE_URL,
-            headers={
-                "Authorization": f"Bearer {key}",
-                "Content-Type": "application/json",
-            },
-            json={"model": JUDGE_MODEL, "messages": [{"role": "user", "content": prompt}], "max_tokens": 800},
-            timeout=timeout,
-        )
-        if r.status_code != 200:
-            return {"match": None, "reason": f"judge http {r.status_code}: {r.text[:200]}"}
-        content = r.json()["choices"][0]["message"].get("content") or ""
-        m = re.search(r"\{.*\}", content, re.S)
-        if not m:
-            # Truncated or chatty answers still carry the verdict; do not throw them away.
-            mm = re.search(r'"match"\s*:\s*([01])', content)
-            if mm:
-                return {"match": int(mm.group(1)), "reason": "loose parse: " + content[:200]}
-            return {"match": None, "reason": "judge unparsable: " + content[:200]}
-        obj = json.loads(m.group(0))
-        return {"match": int(obj.get("match", 0)), "reason": str(obj.get("reason", ""))[:300]}
-    except Exception as e:  # noqa: BLE001
-        return {"match": None, "reason": f"judge error: {e}"}
-
-
-def run_one(task: dict, db_root: Path, timeout: int, do_judge: bool, env: dict) -> dict:
+def run_one(task: dict, db_root: Path, timeout: int, env: dict) -> dict:
     tid = task["id"]
     out_dir = BENCH / "output" / tid
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -252,31 +126,11 @@ def run_one(task: dict, db_root: Path, timeout: int, do_judge: bool, env: dict) 
 
     (out_dir / "answer.txt").write_text(final_text, encoding="utf-8")
     record["answer"] = final_text[:500]
+    record["gold"] = gold_of(tid).get("answer")
 
-    gold = gold_of(tid)
-    gold_ans = gold.get("answer")
-    record["gold"] = gold_ans
-    det, how = deterministic_grade(gold_ans, final_text) if final_text else (None, "empty")
-    record["deterministic"] = det
-    record["grade_route"] = how
-
-    if det is not None:
-        record["score"] = 1.0 if det else 0.0
-        record["judge"] = None
-    elif do_judge and final_text:
-        j = judge(task, gold, final_text)
-        record["judge"] = j
-        if j and j.get("match") in (0, 1):
-            record["score"] = float(j["match"])
-        else:
-            record["score"] = 0.0
-            record["score_note"] = "judge unavailable -> counted 0"
-    else:
-        record["judge"] = None
-        record["score"] = 0.0
-        record["score_note"] = "unparsable, judge disabled"
-
-    (out_dir / "score.json").write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+    # No verdict here: grade_official.py judges the saved answer with the
+    # benchmark's own prompt and writes official_score.json.
+    (out_dir / "run.json").write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
     return record
 
 
@@ -309,7 +163,7 @@ def describe_patch(path: Path) -> dict:
     return info
 
 
-def write_run_meta(args, patch_path: Path, use_judge: bool, n_tasks: int) -> None:
+def write_run_meta(args, patch_path: Path, n_tasks: int) -> None:
     """Append this invocation to state/run-meta.json so RESULTS can describe the run."""
     meta_path = BENCH / "state" / "run-meta.json"
     meta_path.parent.mkdir(parents=True, exist_ok=True)
@@ -320,12 +174,8 @@ def write_run_meta(args, patch_path: Path, use_judge: bool, n_tasks: int) -> Non
     inv = {
         "at": time.strftime("%Y-%m-%d %H:%M:%S"),
         **describe_patch(patch_path),
-        "judge": {
-            "enabled": use_judge,
-            "model": JUDGE_MODEL if use_judge else None,
-            "url": JUDGE_URL if use_judge else None,
-            "key_env": JUDGE_KEY_ENV if use_judge else None,
-        },
+        # Judging is not part of this script: run grade_official.py afterwards.
+        "judge": {"enabled": False, "by": "grade_official.py"},
         "parallel": args.parallel,
         "timeout": args.timeout,
         "n_tasks": n_tasks,
@@ -343,12 +193,8 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--parallel", type=int, default=3)
     ap.add_argument("--timeout", type=int, default=1200)
-    ap.add_argument("--no-judge", action="store_true")
-    ap.add_argument("--resume", action="store_true", help="skip tasks that already have score.json")
+    ap.add_argument("--resume", action="store_true", help="skip tasks that already have run.json")
     ap.add_argument("--patch", default="qwen.patch.yml", help="patch file under bench/patch (qwen.patch.yml | ark.patch.yml)")
-    ap.add_argument("--judge-url", default=None, help="override judge endpoint")
-    ap.add_argument("--judge-model", default=None, help="override judge model")
-    ap.add_argument("--judge-key-env", default=None, help="env var holding the judge key")
     args = ap.parse_args()
 
     m = load_manifest()
@@ -370,7 +216,7 @@ def main() -> int:
     if args.limit:
         tasks = tasks[: args.limit]
     if args.resume:
-        tasks = [t for t in tasks if not (BENCH / "output" / t["id"] / "score.json").is_file()]
+        tasks = [t for t in tasks if not (BENCH / "output" / t["id"] / "run.json").is_file()]
 
     env = dict(os.environ)
     env["DSH_TELEMETRY_MODE"] = "DISABLED"
@@ -378,31 +224,18 @@ def main() -> int:
     if not any(env.get(k) for k in key_envs):
         print(f"no API key in env ({' / '.join(key_envs)})", file=sys.stderr)
         return 2
-    global PATCH, JUDGE_URL, JUDGE_MODEL, JUDGE_KEY_ENV
+    global PATCH
     PATCH = BENCH / "patch" / args.patch
-    if args.judge_url:
-        JUDGE_URL = args.judge_url
-    if args.judge_model:
-        JUDGE_MODEL = args.judge_model
-    if args.judge_key_env:
-        JUDGE_KEY_ENV = args.judge_key_env
     if not PATCH.is_file():
         print(f"patch not found: {PATCH}", file=sys.stderr)
         return 2
 
-    use_judge = (not args.no_judge) and bool(args.judge_model)
-    if not use_judge:
-        print(
-            "WARNING: judge disabled -- tasks the deterministic grader cannot decide are "
-            "recorded as score 0 (grade_route=need-judge), not judged wrong.",
-            file=sys.stderr,
-            flush=True,
-        )
-    write_run_meta(args, PATCH, use_judge, len(tasks))
-    print(f"tasks={len(tasks)} parallel={args.parallel} timeout={args.timeout}s judge={use_judge}", flush=True)
+    write_run_meta(args, PATCH, len(tasks))
+    print(f"tasks={len(tasks)} parallel={args.parallel} timeout={args.timeout}s "
+          f"patch={PATCH.name} (no judging; run grade_official.py afterwards)", flush=True)
     results = []
     with ThreadPoolExecutor(max_workers=max(1, args.parallel)) as pool:
-        futs = {pool.submit(run_one, t, db_root, args.timeout, use_judge, env): t for t in tasks}
+        futs = {pool.submit(run_one, t, db_root, args.timeout, env): t for t in tasks}
         for fut in as_completed(futs):
             t = futs[fut]
             try:

@@ -16,4 +16,4 @@ for tid in targets:
         if p.is_file():
             p.unlink()
 print(f"cleared {removed} output dirs and their logs")
-print("score.json left:", len(list((BENCH / 'output').glob('*/score.json'))) if (BENCH / 'output').is_dir() else 0)
+print("run.json left:", len(list((BENCH / 'output').glob('*/run.json'))) if (BENCH / 'output').is_dir() else 0)

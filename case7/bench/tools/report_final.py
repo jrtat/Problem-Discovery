@@ -1,6 +1,6 @@
 """Build reports/RESULTS.md from the manifest, the scored outputs, and run-meta.
 
-Everything that describes the run comes from bench/output/*/score.json and
+Everything that describes the run comes from bench/output/*/official_score.json and
 bench/state/run-meta.json. Never hardcode numbers or narrative from a
 particular round: a stale sentence next to fresh numbers is worse than none.
 
@@ -19,7 +19,7 @@ CASE = Path(__file__).resolve().parents[2]
 BENCH = CASE / "bench"
 MANIFEST = json.loads((BENCH / "tasks" / "manifest.json").read_text(encoding="utf-8"))
 OUT = BENCH / "output"
-LOGS = BENCH / "logs"
+LOGS = CASE / "logs"          # per-task round logs (<id>.json), written by export_rounds.py
 REPORTS = BENCH / "reports"
 META = BENCH / "state" / "run-meta.json"
 CATS = ["comprehensive_decision", "hypothesis_verification", "industry_planning", "risk_assessment"]
@@ -38,14 +38,19 @@ ROUTE_NOTE = {
 
 
 def steps_of(task_id: str) -> int:
-    p = LOGS / f"{task_id}.jsonl"
+    """Tool calls in one task's round log (agent → tool)."""
+    p = LOGS / f"{task_id}.json"
     if not p.is_file():
         return 0
-    return sum(
-        1
-        for line in p.read_text(encoding="utf-8", errors="replace").splitlines()
-        if '"type":"tool_call"' in line or '"type": "tool_call"' in line
-    )
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return 0
+    n = 0
+    for item in d.get("messages") or []:
+        if isinstance(item, list) and len(item) == 2 and isinstance(item[1], dict):
+            n += len(item[1].get("tool_calls") or [])
+    return n
 
 
 def load_meta() -> dict:
@@ -69,8 +74,19 @@ def pct(a: int, b: int) -> str:
 def build() -> str:
     rows: list[tuple[dict, dict | None]] = []
     for t in MANIFEST["tasks"]:
-        p = OUT / t["id"] / "score.json"
-        rows.append((t, json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None))
+        d = OUT / t["id"]
+        off_p, run_p = d / "official_score.json", d / "run.json"
+        if not off_p.is_file():
+            rows.append((t, None))
+            continue
+        rec = json.loads(off_p.read_text(encoding="utf-8"))
+        rec["judge"] = {"match": rec.get("score"), "reason": rec.get("notes", "")}
+        if run_p.is_file():
+            run = json.loads(run_p.read_text(encoding="utf-8"))
+            for k in ("answer", "gold", "elapsed_s", "timed_out", "started_at"):
+                rec.setdefault(k, run.get(k))
+        rec["grade_route"] = "official-judge"
+        rows.append((t, rec))
     done = [(t, r) for t, r in rows if r]
     missing = [t for t, r in rows if not r]
 
@@ -78,24 +94,34 @@ def build() -> str:
         return (
             "# DataClawBench 离线 hard 子集 · DSH baseline 结果\n\n"
             "## 状态\n\n"
-            f"`bench/output` 里没有任何 `score.json`（题集共 {TOTAL} 道，manifest 未变）。\n"
+            f"`bench/output` 里没有任何 `official_score.json`（题集共 {TOTAL} 道，manifest 未变）。\n"
             "这一轮还没开跑，或者刚被清空。跑完 `run_dsh.py` 后再执行本脚本。\n"
         )
 
     meta = load_meta()
     invocations = meta.get("invocations") or []
     last = invocations[-1] if invocations else {}
-    judge_cfg = last.get("judge") or {}
-    judge_on = bool(judge_cfg.get("enabled"))
+    # Judging is done by grade_official.py; the judge model is recorded per task.
+    judge_models = sorted({
+        json.loads((OUT / t["id"] / "official_score.json").read_text(encoding="utf-8")).get("judge_model", "?")
+        for t, _ in done
+    })
+    judge_on = True
+    judge_cfg = {"model": ", ".join(judge_models), "by": "grade_official.py"}
     models = sorted({str(i.get("model") or "?") for i in invocations})
     providers = sorted({str(i.get("provider") or "?") for i in invocations})
 
     correct = sum(1 for _, r in done if r.get("score") == 1.0)
-    acc = correct / len(done) if done else 0.0
+    # Acc is the mean of the per-task scores (the official rubric may award partial credit).
+    acc = sum(float(r.get("score") or 0) for _, r in done) / len(done) if done else 0.0
     routes = Counter((r.get("grade_route") or "?") for _, r in done)
     judged = [(t, r) for t, r in done if r.get("judge")]
     judge_mismatch = [(t, r) for t, r in judged if (r["judge"] or {}).get("match") == 0]
-    judge_error = [(t, r) for t, r in judged if (r["judge"] or {}).get("match") not in (0, 1)]
+    judge_error = [
+        (t, r) for t, r in judged
+        if not isinstance((r["judge"] or {}).get("match"), (int, float))
+        or not 0 <= (r["judge"] or {}).get("match") <= 1
+    ]
     timed = [t for t, r in done if r.get("timed_out")]
     empty = [t for t, r in done if not str(r.get("answer") or "").strip()]
     wrong = [(t, r) for t, r in done if r.get("score") != 1.0]
@@ -107,7 +133,7 @@ def build() -> str:
 
     add("# DataClawBench 离线 hard 子集 · DSH baseline 结果\n")
     add(
-        f"> 由 `bench/tools/report_final.py` 从 `bench/output/*/score.json` 生成于 "
+        f"> 由 `bench/tools/report_final.py` 从 `bench/output/*/official_score.json` 生成于 "
         f"{time.strftime('%Y-%m-%d %H:%M')}；本文件不含手写结论。\n"
     )
 
@@ -141,21 +167,21 @@ def build() -> str:
     add("| Harness | DSH headless `--json`，每题独立 cwd = `tmp/<task_id>` |")
     add("| 沙箱 | workspace-write，工作区即题目录 |")
     add("| 工具面 | shell(pwsh) + 文件读写 + glob/grep；禁 web、subagent、jobs、workflow、todo、goal、skill、ask-user |")
-    if judge_on:
-        add(f"| 判分 | 确定性比对优先；判不出来的交 LLM judge（`{judge_cfg.get('model')}`） |")
-    else:
-        add("| 判分 | 只用确定性比对；judge 未开启，判不出来的记 0 |")
+    add(
+        f"| 判分 | **官方口径**：`grade_official.py` 逐字复刻 `_build_judge_prompt`（section 解析、"
+        f"Expected Behavior、LLM Judge Rubric 全部按官方来），judge 模型 `{judge_cfg.get('model')}` |"
+    )
     add("")
 
     if len(invocations) > 1:
-        add("### 调用记录\n")
-        add("| 时间 | patch | 题数 | 并行 | judge |")
-        add("|---|---|---|---|---|")
+        add("### 作答调用记录\n")
+        add("> 仅记录作答（DSH headless）的调用；判分是独立的第二步，见上表「判分」行。\n")
+        add("| 时间 | patch | 题数 | 并行 |")
+        add("|---|---|---|---|")
         for inv in invocations:
-            j = inv.get("judge") or {}
             add(
                 f"| {inv.get('at', '?')} | {inv.get('patch', '?')} | {inv.get('n_tasks', '?')} | "
-                f"{inv.get('parallel', '?')} | {j.get('model') if j.get('enabled') else 'off'} |"
+                f"{inv.get('parallel', '?')} |"
             )
         add("")
 
@@ -235,7 +261,7 @@ def build() -> str:
     # ---- 未完成 ----
     add("## 未完成\n")
     if not missing:
-        add(f"无：{TOTAL} 道全部有 `score.json`。\n")
+        add(f"无：{TOTAL} 道全部有 `official_score.json`。\n")
     else:
         add(f"共 {len(missing)} 道（`--resume` 会只补这些）：\n")
         for t in missing:
@@ -289,7 +315,7 @@ def build() -> str:
         add("python bench\\tools\\report_final.py")
         add("```")
         add("")
-        add("`--resume` 只补缺 `score.json` 的题；换模型/换 patch/换数据后必须清空 `output`、`logs`、`log`、`report`、`state` 再跑。")
+        add("`--resume` 只补缺 `run.json` 的题；换模型/换 patch/换数据后必须清空 `output`、`logs`、`log`、`report`、`state` 再跑。")
     else:
         add("缺 `bench/state/run-meta.json`，无法还原当时的命令。标准命令见 HANDOFF §3.3。")
     add("")
@@ -299,9 +325,9 @@ def build() -> str:
 
 def main() -> int:
     out = REPORTS / "RESULTS.md"
-    if not any(OUT.glob("*/score.json")) and out.is_file():
+    if not any(OUT.glob("*/official_score.json")) and out.is_file():
         print(
-            f"refusing: no score.json under {OUT} but {out} already exists "
+            f"refusing: no official_score.json under {OUT} but {out} already exists "
             "(delete it yourself if you want the empty stub)",
             file=sys.stderr,
         )

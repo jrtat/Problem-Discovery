@@ -15,9 +15,11 @@ case7/
 │   ├── gold/<id>.json              # 61 份金标（answer/steps/milestone/guidelines）
 │   ├── patch/                      # profile 覆盖层：模型、人设、禁用工具
 │   ├── tools/                      # 全部脚本，见 §4
-│   ├── output/<id>/score.json      # 每题判分结果
+│   ├── output/<id>/answer.txt      # 模型最终答案（官方判分的输入）
+│   ├── output/<id>/run.json        # 运行事实：耗时、退出码、金标（不含判分）
+│   ├── output/<id>/official_score.json # 官方口径判分结果（judge 分数 + 判词）
 │   ├── reports/                    # RESULTS.md、summary.md、summary.csv、task-list.md
-│   ├── state/run-meta.json         # 每次调用的模型/端点/judge/并行参数
+│   ├── state/run-meta.json         # 每次作答调用的模型/端点/并行参数
 │   └── logs/*.stderr.txt           # 61 份 headless stderr（只留错误证据）
 ├── logs/<id>.json                  # 每轮真实输入输出（61 份，24.2 MB）
 ├── reports/<id>.md                 # 渲染后的逐题轨迹（61 份，23.2 MB，与 logs 一一对应）
@@ -67,25 +69,50 @@ case7/
 
 ### 2.2 每题怎么跑
 
-新建 `tmp/<task_id>/`，只拷该题 manifest 声明的 19 个文件 → 起一次 `dsh --profile headless --json`，cwd 即该目录 → 收 final 消息 → 判分 → 写 `score.json` → 删工作区。
+两步，作答与判分完全分开：
+
+1. **作答**：新建 `tmp/<task_id>/`，只拷该题 manifest 声明的 19 个文件 → 起一次 `dsh --profile headless --json`，cwd 即该目录 → 收 final 消息存 `answer.txt`，运行事实存 `run.json` → 删工作区。**这一步不判分。**
+2. **判分**：`grade_official.py` 读 `answer.txt`，用 benchmark 自己的评分标准打分，写 `official_score.json`。
 
 ```powershell
+# 1) 作答
 $env:QWEN_TOKENPLAN_API_KEY='<key>'
-python bench\tools\run_dsh.py --patch qwen.patch.yml --parallel 3 --timeout 1200 --resume `
-  --judge-url "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1/chat/completions" `
-  --judge-model glm-5.3 --judge-key-env QWEN_TOKENPLAN_API_KEY
+python bench\tools\run_dsh.py --patch qwen.patch.yml --parallel 3 --timeout 1200 --resume
+
+# 2) 判分（官方口径）
+$env:COMMANDCODE_API_KEY='<key>'
+python bench\tools\grade_official.py --parallel 3
 
 python bench\tools\summarize.py       # reports/summary.md + summary.csv
 python bench\tools\report_final.py    # reports/RESULTS.md
 python bench\tools\export_rounds.py   # logs/ + reports/（本目录那两份）
 ```
 
+### 2.2.1 判分口径：直接复刻官方判分器
+
+`grade_official.py` 不发明任何标准，它把 `dataclaw/utils/grading.py` 的判分链路原样搬出来：
+
+| 环节 | 官方 | 本仓库 |
+|---|---|---|
+| 题面分节 | `TaskLoader._parse_sections` | 同名函数，逐字复制 |
+| 评分要点 | `- [ ]` 清单抽取 | `extract_grading_criteria`，逐字复制 |
+| 提示词 | `_build_judge_prompt(task_prompt, expected_behavior, final_text, rubric)` | 同名字符串模板，逐字复制 |
+| 输出 | `{"scores":…,"total":…,"notes":…}`，取 `total` | 同 |
+| 重试 | 5 次；格式失败追加纠正后缀 | 同（`MAX_ATTEMPTS=5`、`FORMAT_RETRY_SUFFIX`） |
+| 超时 | `JUDGE_TIMEOUT_SECONDS=180` | 同 |
+| 被评对象 | `_final_assistant_text(transcript)` | `output/<id>/answer.txt`（同一条 final 消息） |
+
+唯一差别是执行位置：官方在题目容器里 `docker exec … openclaw agents add judge` 起一个 judge agent，这里在宿主直接发 HTTP。送进去的题面、评分要点、答案、提示词一字不差。
+
+61 道题的 `## LLM Judge Rubric` 全部是单条 Criterion、权重 100%、要求「模型答案与金标语义等价」，所以官方判分对这批题就是二值/部分分语义比对，没有多维度加权。
+
 ### 2.3 实验设置
 
 | 项 | 值 |
 |---|---|
 | 作答模型 | `deepseek-v4.1-flash` |
-| 判分模型 | `glm-5.3`（同一端点、同一 key） |
+| 判分方式 | 官方 LLM judge（`grade_official.py` 复刻官方提示词） |
+| 判分模型 | `deepseek/deepseek-v4.1-flash`（Command Code Provider API） |
 | Harness | DSH 0.2.3-alpha.4，`--profile headless --json` |
 | 沙箱 | 每题 `workspace-write`，工作区即 `tmp/<task_id>` |
 | 工具面 | shell(pwsh) + 文件读写 + glob/grep；禁用 web、subagent、jobs、workflow、todo、goal、skill、ask-user |
@@ -95,18 +122,21 @@ python bench\tools\export_rounds.py   # logs/ + reports/（本目录那两份）
 
 ## 3. 结果
 
-**61 题全部完成，判对 30 道，Acc 49.2%。**
+**61 题全部完成，官方判分 Acc 48.1%（29 道满分 + 1 道部分分 0.33）。**
 
 | 类别 | 正确 / 总数 | Acc |
 |---|---|---|
-| comprehensive_decision | 10 / 19 | 52.6% |
+| comprehensive_decision | 9 / 19 | 47.4% |
 | industry_planning | 9 / 14 | 64.3% |
 | risk_assessment | 8 / 13 | 61.5% |
 | hypothesis_verification | 3 / 15 | 20.0% |
 
+> Acc 取每题 `total` 的均值，所以含部分分：`task_378` 三问对了一问，记 0.33。
+
 - 平均耗时 370 秒/题（最长 800 秒），无超时、无空答案。
 - 2476 次工具调用，2117 轮带推理（`reasoning_content`）。
 - 2737 条消息合计 16.9 M 字符。
+- 判分开销：61 次 judge 调用，输入 34,697 token、输出 14,462 token。
 
 ## 4. 复现须知
 

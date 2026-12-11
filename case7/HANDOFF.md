@@ -73,14 +73,16 @@ case7\
 │  │  ├─ ark.patch.yml            ← 方舟 Agent Plan + 同一个模型
 │  │  └─ go.patch.yml             ← OpenCode Go 版（旧，额度月级重置）
 │  ├─ tools\                      ← 全部脚本，见第 3.2 节
-│  ├─ output\<task_id>\score.json ← 每题一条结果（答案/金标/判分/耗时）
+│  ├─ output\<task_id>\answer.txt      ← 模型最终答案（判分输入）
+│  ├─ output\<task_id>\run.json        ← 运行事实：耗时/退出码/金标（不含判分）
+│  ├─ output\<task_id>\official_score.json ← 官方口径判分（score/total + 判词）
 │  ├─ logs\<task_id>.jsonl        ← `--json` 原始事件流（机器读）
 │  ├─ logs\<task_id>.stderr.txt   ← headless 的 stderr
 │  ├─ log\<task_id>.md            ← **人读轨迹**：题目 + 每轮思考/工具调用/结果 + 最终答案
 │  ├─ report\<task_id>.md         ← **人读总结**：步数、触达文件、答案 vs 金标、报错
 │  ├─ reports\{task-list,summary,RESULTS}.md
-│  ├─ state\progress.json         ← 进度（只从 score.json 重建，别让它累计脏数据）
-│  ├─ state\run-meta.json         ← 每次调用追加一条：模型/端点/patch/judge/并行/超时（RESULTS 的实验设置从这里读）
+│  ├─ state\progress.json         ← 进度（只从 run.json 重建，别让它累计脏数据）
+│  ├─ state\run-meta.json         ← 每次作答调用追加一条：模型/端点/patch/并行/超时
 │  └─ acl-repair\                 ← 上次 ACL 诊断的报告与回滚脚本
 └─ tmp\<task_id>\database\        ← 每题工作区（19 个文件，跑完可删；全量约 14 GB）
 ```
@@ -115,10 +117,11 @@ case7\
 | `tools\fetch_lfs.py` | 用 `media.githubusercontent.com` 拉 9 个 LFS 实体（~200 MB） | **必做**，否则企业表是空壳 |
 | `tools\build_manifest.py` | 扫 `tasks\*.md`，过滤出 hard 非国际对比，生成 `manifest.json`，拷题面与金标 | 重建清单时 |
 | `tools\report_tasks.py` | 生成 `reports\task-list.md`（61 题名单 + 金标类型分布） | 交接/核对 |
-| `tools\run_dsh.py` | **主运行器**：建工作区 → 调 headless → 收 final → 判分 → 写 score.json + 追加 `state\run-meta.json` | 跑题 |
+| `tools\run_dsh.py` | **主运行器**：建工作区 → 调 headless → 收 final → 写 answer.txt + run.json（**不判分**） | 跑题 |
 | `tools\make_transcript.py` | 把 `logs\*.jsonl` 渲染成 `log\<id>.md` 与 `report\<id>.md` | 跑完自动调用，也可单独跑 |
 | `tools\summarize.py` | 汇总成 `reports\summary.md` + `summary.csv` | 每轮结束 |
-| `tools\report_final.py` | 从 `score.json` + `run-meta.json` 生成 `reports\RESULTS.md`（**全部数字与结论由数据生成，无手写段落**） | 交付时 |
+| `tools\grade_official.py` | **判分器**：复刻官方 `_build_judge_prompt`，给 `answer.txt` 打分，写 `official_score.json` |
+| `tools\report_final.py` | 从 `official_score.json` + `run.json` 生成 `reports\RESULTS.md`（**全部数字与结论由数据生成，无手写段落**） | 交付时 |
 | `tools\list_rerun.py` | 筛出"空答案 / 开场白 / 超时"的题，写 `state\rerun.json` | 额度中断后 |
 | `tools\clear_rerun.py` | 删掉被筛出的脏结果，让 `--resume` 重跑 | 配合上一个 |
 | `tools\probe_*.py` | 端点/模型可用性与 tool calling 探测 | 换端点前 |
@@ -143,11 +146,9 @@ python -c "import json;m=json.load(open(r'D:\DSH\final_task_find_problem\case7\b
 ```powershell
 $env:ARK_PLAN_API_KEY='<key>'
 python bench\tools\run_dsh.py --task task_013_comprehensive_decision_hard_hard007 --patch ark.patch.yml --timeout 1200 `
-  --judge-url "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions" `
-  --judge-model glm-5.3 --judge-key-env ARK_PLAN_API_KEY
 ```
 
-冒烟会写 `output\<task_id>\score.json`，而 `--resume` 会把它当成“已完成”跳过。所以冒烟必须带 judge 参数（避免脏分），或者冒烟后删掉 `bench\output\<task_id>` 再全量跑。
+冒烟会写 `output\<task_id>\run.json` 和 `answer.txt`，而 `--resume` 会把有 `run.json` 的题当成“已完成”跳过。冒烟之后要么接着判分（`grade_official.py --task <id>`），要么删掉 `bench\output\<task_id>` 再全量跑。
 
 跑完立刻看三处：
 
@@ -162,17 +163,15 @@ Select-String -Path bench\logs\<task_id>.jsonl -Pattern '"type": *"tool_result"'
 
 出现 `grantWrite` 就**停下来修环境**，不要继续跑（第 5 节坑 #2）。`pwsh` 调用为 0 次或全部失败，说明 shell 没通，答案再对也不能用（上一轮就是这么废掉 26 题的）。
 
-2026-12-10 的冒烟基线（可当参照）：task_013 用时 341 秒，工具调用 35 次（pwsh×33 + glob×2）全部成功，0 次 `grantWrite`，答案 `0.59` 命中金标，`score.json` 判定路径 `json`。
+2026-12-10 的冒烟基线（可当参照）：task_013 用时 341 秒，工具调用 35 次（pwsh×33 + glob×2）全部成功，0 次 `grantWrite`，答案 `0.59` 命中金标，`run.json` 判定路径 `json`。
 
 **第 2 步：全量 61 题**
 
 ```powershell
 python bench\tools\run_dsh.py --patch ark.patch.yml --parallel 3 --timeout 1200 --resume `
-  --judge-url "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions" `
-  --judge-model glm-5.3 --judge-key-env ARK_PLAN_API_KEY
 ```
 
-- `--resume` 跳过已有 `score.json` 的题；
+- `--resume` 跳过已有 `run.json` 的题；
 - 跑完自动刷新 `bench\log` 与 `bench\report`；
 - 中断后重新执行同一条命令即可续跑。
 
@@ -218,22 +217,32 @@ python bench\tools\report_final.py  # reports\RESULTS.md
 
 切换只需换 patch 与 key，不改代码。
 
-### 4.2 判分
+### 4.2 判分：只走官方口径
 
-- **默认不设 judge 模型**：`run_dsh.py` 没有 `--judge-model` 就一个判分请求都不发（默认值写死就是上次无声调用贵模型的来源）。开不开必须显式传参，并且 `state\run-meta.json` 会记下来。
-- **本轮（2026-12-08 起）已获用户同意全程开 judge**：`glm-5.3`，走与作答相同的端点与 key（2026-12-10 验证：千问 TokenPlan 同一端点也能调 `glm-5.3`；上一轮 26 题里只有 7 道走到 judge，量很小）。
-- **不开 judge 的后果**：确定性比对判不出来的题会记 `score 0` / `grade_route=need-judge` / `score_note=unparsable, judge disabled`。这是“未判”不是“判错”，`RESULTS.md` 的限制一节会单列——所以**开跑前先确认 judge 参数带上了**。
-- 判分顺序：先确定性比对（数组按位、字符串归一化、数字比容差），**判不出来才交 LLM judge**。
-- **容差的实际口径**：`cmp_num()` 用**金标**的小数位数算容差，不是题面要求（整数型金标给 ±0.05）。例：task_017 题面要 2 位、金标是 `4.9`，答 `4.89` 会被判对。2026-12-08 用户决定保持原状，不收紧。
-- 换 judge 模型时：输入输出量小可用 `glm-5.3`；量大改成 `deepseek-v4.1-flash-1017`，成本低一个量级。**换之前先报型号、用量、单价**。
+**`run_dsh.py` 不再判分**，它只负责把 `answer.txt` 跑出来。判分由独立脚本 `grade_official.py` 完成，而且不发明任何标准——它把 `dataclaw/utils/grading.py` 的判分链路原样搬过来：
 
-启用方式：
+| 环节 | 官方 | 本项目 |
+|---|---|---|
+| 题面分节 | `TaskLoader._parse_sections` | 逐字复制 |
+| 评分要点 | `_extract_grading_criteria`（`- [ ]` 清单） | 逐字复制 |
+| 提示词 | `_build_judge_prompt(task, expected, answer, rubric)` | 逐字复制 |
+| 输出 | `{"scores":…,"total":…,"notes":…}`，取 `total` | 同 |
+| 重试 | 5 次，格式失败追加纠正后缀 | 同 |
+| 超时 | 180 秒 | 同 |
+
+唯一差别是执行位置：官方在容器里 `openclaw agents add judge`，这里宿主直接发 HTTP。
+
+- **被评对象**：`output/<id>/answer.txt`，即 DSH 的 final 消息，与官方 `_final_assistant_text()` 取的是同一条。
+- **judge 模型**：本仓库用 `deepseek/deepseek-v4.1-flash`（Command Code Provider API，`COMMANDCODE_API_KEY`）。官方默认写的是 `openrouter/anthropic/claude-opus-4.5`，论文用的是 GLM-5；换模型只影响判分严格度的细微差异，提示词与流程不变。
+- **成本参考**：61 题 = 61 次调用，输入 34,697 token、输出 14,462 token。
+- **动手前先报型号、用量、单价**，得到同意再跑。
 
 ```powershell
-python bench\tools\run_dsh.py --patch ark.patch.yml --parallel 3 --resume `
-  --judge-url "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions" `
-  --judge-model glm-5.3 --judge-key-env ARK_PLAN_API_KEY
+$env:COMMANDCODE_API_KEY='<key>'
+python bench\tools\grade_official.py --parallel 3
 ```
+
+输出 `output/<id>/official_score.json`：`score`（即 `total`）、`scores`、`notes`（判词）、`judge_model`、`usage`。
 
 ### 4.3 profile patch 做了什么
 
@@ -296,24 +305,25 @@ python bench\tools\run_dsh.py --patch ark.patch.yml --parallel 3 --resume `
 | 3 | 跑一半大量 20–40 秒的空答案 | 端点额度耗尽（OpenCode 月度 / 千问套餐 / 方舟 5 小时窗口）都是 429，快速失败 | 每次启动前确认额度；`list_rerun.py` 筛脏数据、`clear_rerun.py` 清、`--resume` 续跑 |
 | 4 | 3 题跑了 2360 秒还杀不掉 | `subprocess.run(timeout)` 只杀 node 父进程，pwsh/python 子进程还攥着管道 | 已改成 `Popen` + `taskkill /F /T`（杀整棵进程树） |
 | 5 | 单题 900 秒超时、130 次调用 | 模型把任务派给子代理 | patch 里禁 subagent/jobs/workflow |
-| 6 | `progress.json` 里 61 条有 36 条空答案 | 每次 run 结束追加合并，中断时留下脏记录 | 只从 `score.json` 重建（`summarize` 思路），别信任历史累计 |
+| 6 | `progress.json` 里 61 条有 36 条空答案 | 每次 run 结束追加合并，中断时留下脏记录 | 只从 `run.json` 重建（`summarize` 思路），别信任历史累计 |
 | 7 | 成绩被污染还差点交出去 | 切模型时没清旧 output | 换模型/换数据/换 patch，**先清空 output+logs+state 再跑** |
-| 8 | 一次判分调用用了贵模型没报备 | 默认值里写死了 glm-5.3 | judge 默认关闭，必须显式传 `--judge-model` |
+| 8 | 一次判分调用用了贵模型没报备 | 判分器默认值里写死了贵模型 | 判分已从 run 脚本剥离成独立的 `grade_official.py`，跑之前必须显式给模型；动手前先报型号/用量/单价 |
 | 9 | tmp 目录涨到 14.5 GB | 每题拷 19 个文件（含 20MB 级 CSV） | 跑完 `Remove-Item tmp\* -Recurse -Force` |
 | 10 | 模型版本对不齐 | 千问同时有 `deepseek-v4.1-flash` 与 `-1017`，方舟返回 `deepseek-v4-1-flash-261017` | 统一锁 `deepseek-v4.1-flash-1017`，别用无后缀的 |
-| 11 | 跑完 61 题生成的 RESULTS.md 里仍写着"26 题 / 未跑 35 题" | `report_final.py` 把结论和未跑原因写死成模板，只有数字是变量 | 2026-12-08 已改成全量从 `score.json` + `run-meta.json` 生成；以后再改报告只改这个脚本 |
+| 11 | 跑完 61 题生成的 RESULTS.md 里仍写着"26 题 / 未跑 35 题" | `report_final.py` 把结论和未跑原因写死成模板，只有数字是变量 | 2026-12-08 已改成全量从 `official_score.json` 生成；`score.json` + `run-meta.json` 生成；以后再改报告只改这个脚本 |
 | 12 | `bench\log`、`bench\report` 一直是空的，`run_dsh.py` 还打印"transcripts refreshed" | `make_transcript.py --all` 用 `p.name`（带 `.jsonl` 后缀）当题号，查 `logs\<id>.jsonl` 时变成 `<id>.jsonl.jsonl`，全部跳过；`run_dsh.py` 又没检查返回码 | 2026-12-10 改成 `p.stem` 并检查返回码。若发现两份人读材料缺失，先单独跑 `make_transcript.py --all` 看输出 |
 
 ---
 
 ## 6. 当前状态
 
-（2026-12-10 16:05 更新，**61 题全量跑完**）
+（2026-12-12 00:20 更新，**61 题全量跑完 + 官方口径判分完成**）
 
-- 结果：**61/61 完成，判对 30 道，Acc 49.2%**。分类别：comprehensive_decision 10/19（52.6%）、hypothesis_verification 3/15（20.0%）、industry_planning 9/14（64.3%）、risk_assessment 8/13（61.5%）。
-- 产物：`bench\output\<id>\score.json` 61 份、`bench\logs` 61 组、`bench\log` 61 份、`bench\report` 61 份、`reports\summary.md` + `summary.csv` + `RESULTS.md`（全部由脚本生成）。
+- 结果：**61/61 完成，官方判分 Acc 48.1%**（29 道满分 + `task_378` 部分分 0.33）。分类别：comprehensive_decision 9/19（47.4%）、hypothesis_verification 3/15（20.0%）、industry_planning 9/14（64.3%）、risk_assessment 8/13（61.5%）。
+- 判分：**官方口径**，`grade_official.py` 逐字复刻 `_build_judge_prompt`，judge 模型 `deepseek/deepseek-v4.1-flash`，61 次调用共 34,697 输入 / 14,462 输出 token。旧的自写判分器（确定性比对 + `glm-5.3` 兜底）**已整体删除**，连同它产出的 `score.json`。
+- 产物：`bench\output\<id>\official_score.json` 61 份（+ `run.json` 61 份）、`bench\logs` 61 组、`bench\log` 61 份、`bench\report` 61 份、`reports\summary.md` + `summary.csv` + `RESULTS.md`（全部由脚本生成）。
 - 质量：`grantWrite` 0 次；超时 0；空答案 0；`pwsh` 真实执行（每题 16–71 次工具调用，平均 41）。机械失败 2 次，已重跑：task_384、task_411 被端点内容过滤 `PI_AI_ERROR` 杀掉，重跑后都给出正常答案（都算错，但不再是空答案/开场白）。
-- 判分：7 道走 judge（`glm-5.3`），4 对 2 错 1 失败（task_019 的 judge 返回只有 `{"`，解析不了；该题答案 `166.33` 缺金标要求的 `"Large"` 标签，判 0 不算冤）。
+- 判分（旧口径，已被 2026-12-11 的官方判分取代）：7 道走 judge（`glm-5.3`），4 对 2 错 1 失败（task_019 的 judge 返回只有 `{"`，解析不了；该题答案 `166.33` 缺金标要求的 `"Large"` 标签，判 0 不算冤）。
 - 环境（2026-12-10 复检）：Node **v26.14.0**（C:\JRTAT\Environment\Nodejs），CLI 0.2.3-alpha.4 正常；Python 3.14.6 + pandas 3.0.3 / requests 2.34.2 / pyyaml 6.0.3；ACL 继承正常。
 - 额度：千问 TokenPlan 新 key 跑满 61 题 + 2 次冒烟 + 2 次重跑，**没有出现 429**。
 - 清理：`tmp\` 61 个题目录（14.2 GB）已删；`bench\acl-repair\` 与 `bench\patch\probe.patch.yml` 保留。
@@ -338,11 +348,11 @@ python bench\tools\run_dsh.py --patch ark.patch.yml --parallel 3 --resume `
 
 4. 确认额度可用（先 `probe_ark.py` 或 `probe_iceman.py` 打一发最小请求）。
 5. 冒烟 1 题，**确认 `logs\<id>.jsonl` 里没有 `grantWrite`、有 `final`、答案非空，且答案来自 python 脚本而不是纯手算**。
-6. `--parallel 3 --timeout 1200 --judge-model glm-5.3 ...` 全量跑，`--resume` 续跑。
+6. `--parallel 3 --timeout 1200 --resume` 全量作答，然后把判分单独跑一遍：`grade_official.py --parallel 3`。
 7. 跑完 `summarize.py` + `report_final.py`，抽检 5–8 题的 `log`/`report`。
 8. 交付：`reports\RESULTS.md`（数据生成，含完成度、分类别 Acc、失败清单、限制）+ `bench\log`、`bench\report` 全量。
 
-**验收标准**：61 份 `score.json`；`grantWrite` 出现次数为 0；每道题都有 `log` 与 `report`；`RESULTS.md` 的数字与 `score.json` 对得上；抽检判分与人工一致。
+**验收标准**：61 份 `official_score.json`（+ 61 份 `run.json`）；`grantWrite` 出现次数为 0；每道题都有 `log` 与 `report`；`RESULTS.md` 的数字与 `official_score.json` 对得上；抽检判分与人工一致。
 
 ---
 

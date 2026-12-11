@@ -37,8 +37,18 @@ def load_events(task_id: str) -> list[dict]:
 
 
 def score_of(task_id: str) -> dict | None:
-    p = BENCH / "output" / task_id / "score.json"
-    return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
+    """Run facts from run.json, verdict from official_score.json (the benchmark's own judge)."""
+    d = BENCH / "output" / task_id
+    run_p, off_p = d / "run.json", d / "official_score.json"
+    if not run_p.is_file() and not off_p.is_file():
+        return None
+    rec = json.loads(run_p.read_text(encoding="utf-8")) if run_p.is_file() else {}
+    if off_p.is_file():
+        off = json.loads(off_p.read_text(encoding="utf-8"))
+        rec["score"] = off.get("score")
+        rec["grade_route"] = "official-judge"
+        rec["judge"] = {"match": off.get("score"), "reason": off.get("notes", "")}
+    return rec
 
 
 def clip(text: str, n: int = 1200) -> str:
@@ -160,7 +170,7 @@ def main() -> int:
     elif args.task:
         ids = args.task
     else:
-        ids = sorted({p.parent.name for p in (BENCH / "output").glob("*/score.json")})
+        ids = sorted({p.parent.name for p in (BENCH / "output").glob("*/official_score.json")})
 
     made = 0
     for tid in ids:
