@@ -1,7 +1,4 @@
-# OntologyBench（HKUST KnowComp）——用 DSH 跑 T1 构造与 T2 使用
-
-> 这个基准考的不是「会不会写 SQL」，而是「脱敏之后还能不能自己把表读对、把键连对」。
-> 金标本体确实有用（+5.5 分，显著），自己建的本体基本没用（+1.1，p=0.55）。
+# OntologyBench（DSH）
 
 论文：[OntologyBench: Benchmarking How Agents Construct, Utilize, and Refine Ontologies for Enterprise Data](https://arxiv.org/abs/2612.10226)（arXiv:2612.10226，2026-12-07）
 代码：[HKUST-KnowComp/OntologyBench](https://github.com/HKUST-KnowComp/OntologyBench)（Apache-2.0）
