@@ -1,28 +1,22 @@
 # Case8：OntologyBench（企业数据湖本体基准）
 
-> 这份说明尽量用通俗的话写，默认读者是普通本科生。  
-> 按你的要求：这个基准有 L1-L3 三层，本次**只调研前两层（L1、L2）**；L3 我们没做，所以这里只简单说明它是什么，不写 L3 的实测表现。
-
 ## 1. 这个基准是什么
 
-- **基准名字**：OntologyBench（HKUST-KnowComp/OntologyBench）。
-- **一句话理解**：它想测“智能体能不能理解企业里的各种数据表，并把它们整理成可用的知识结构（本体 ontology）”，以及“有了/没有这个结构时，回答数据问题的效果怎么样”。
-- **“本体（ontology）”通俗解释**：可以把它理解成一份“数据说明书 + 关系地图”。它不只是列出有哪些表，还会说明每个字段什么意思、表和表怎么关联、实体之间是什么关系。
+基准名称：OntologyBench（HKUST-KnowComp/OntologyBench）。
+
+它想测“智能体能不能理解企业里的各种数据表，并把它们整理成可用的知识结构（本体 ontology）”，以及“有了/没有这个结构时，回答数据问题的效果怎么样”。
+- **“本体（ontology）”**：可以把本体理解成一份“数据说明书 + 关系地图”。它不只是列出有哪些表，还会说明每个字段什么意思、表和表怎么关联、实体之间是什么关系。
 
 官方把任务分成三层（对应你说的 L1-L3）：
-
-| 层 | 官方名字 | 通俗理解 | 本次是否调研 |
-|---|---|---|---|
-| L1 | T1：From-Scratch Ontology Construction | 只看数据湖，从零搭一套本体 | 调研（但我们本次没实跑） |
-| L2 | T2：Downstream Task Utilization | 基于数据湖回答下游分析问题（可带/不带本体） | 调研，且我们实际跑的是这一层 |
-| L3 | T3：Feedback-Driven Ontology Repair | 根据答题反馈去修本体 | 本次不调研（我们没做） |
+| 层 | 官方名字 | 通俗理解 |
+|---|---|---|
+| L1 | T1：From-Scratch Ontology Construction | 只看数据湖，从零搭一套本体 | 
+| L2 | T2：Downstream Task Utilization | 基于数据湖回答下游分析问题（可带/不带本体） |
+| L3 | T3：Feedback-Driven Ontology Repair | 根据答题反馈去修本体 | 
 
 本地数据/代码位置：
-- 基准代码：`Benchmarks/case8/OntologyBench/`
-- 基准数据：`Benchmarks/case8/OntologyBench-Data/`
-- 数据湖：`Benchmarks/case8/eob-lake/`
-- 我们的 DSH 适配器：`Benchmarks/case8/Adapter/ontology_adapter.py`
-- 我们的运行脚本：`Benchmarks/case8/utils/run.py`
+- 基准数据：`OntologyBench-Data/`
+- 数据湖：`eob-lake/`
 
 ## 2. 基准要求智能体能访问的数据有哪些？我们的基线实际能访问哪些？
 
@@ -30,23 +24,30 @@
 
 L1 的目标是“从零构建本体”。按官方 T1 prompt（`harness/prompts/t1_build.md`）：
 
-- 智能体**只能看**：`./lake/`（只读数据湖）和 `./guide/`（格式说明/示例/校验工具）。
-- 智能体**只能写**：`./out/`。
-- 要产出 3 个文件：
-  - `./out/{unit}.semantic_model.yaml`（表怎么读、字段是什么、表怎么 join）
-  - `./out/{unit}.ontology.yaml`（概念/实体/关系）
-  - `./out/{unit}.mapping.yaml`（字段怎么映射到概念/关系）
-- 明确禁止：上网、下载安装包、看 `lake/` 和 `guide/` 以外的文件。
+智能体**只能看**：`./lake/`（只读数据湖）和 `./guide/`（格式说明/示例/校验工具）。
+
+智能体**只能写**：`./out/`。
+
+要产出 3 个文件：
+- `./out/{unit}.semantic_model.yaml`（表怎么读、字段是什么、表怎么 join）
+- `./out/{unit}.ontology.yaml`（概念/实体/关系）
+- `./out/{unit}.mapping.yaml`（字段怎么映射到概念/关系）
+
+明确禁止：上网、下载安装包、看 `lake/` 和 `guide/` 以外的文件。
 
 ### L2（T2，下游问答）要求的数据
 
 L2 的目标是“回答数据问题”。按官方 T2 runner 和我们的适配器：
 
-- `./lake/`：该题所属 unit 的只读数据湖（CSV/Parquet/Excel 等，具体看题目）。
-- `./tasks.json`：题目清单（只有 `id`、`question`、`answer_type`，没有标准答案）。
-- `./TASK.md`：答题格式说明。
-- `./out/`：模型写答案的地方。
-- 可选：`./ontology/`（给模型看的本体视图）。这取决于运行条件：`none / gold / pred:<config>`。
+`./lake/`：该题所属 unit 的只读数据湖（CSV/Parquet/Excel 等，具体看题目）。
+
+`./tasks.json`：题目清单（只有 `id`、`question`、`answer_type`，没有标准答案）。
+
+`./TASK.md`：答题格式说明。
+
+`./out/`：模型写答案的地方。
+
+可选：`./ontology/`（给模型看的本体视图）。这取决于运行条件：`none / gold / pred:<config>`。
 
 ### 我们的 DSH 基线实际能访问哪些（本次实际跑的是 L2）
 
