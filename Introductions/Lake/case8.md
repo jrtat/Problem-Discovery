@@ -142,7 +142,6 @@ L2 实际配置：
 #### L1（T1，本体构建）怎么判
 
 L1 不是看“答题数字对不对”，而是看“本体搭得对不对、好不好用”。官方 README/脚本说明的判分主要有两块：
-
 - **结构/可执行检查**：本体要能通过格式校验（ossie validate、EOB check）。如果结构坏了，后面分数也没意义。
 - **11 指标客观评分**：按官方 `score_t1.py` / scorer，对 S（semantic model，5 项）、M（mapping，3 项）、O（ontology，3 项）等做列锚定式客观比较。
 - **subjective v2 主观评分**：在固定 slice 上做分层主观评测（由 judge 模型按 rubric 打分，属于评测流程的一部分）。
@@ -152,7 +151,6 @@ L1 不是看“答题数字对不对”，而是看“本体搭得对不对、�
 #### L2（T2，下游问答）怎么判
 
 L2 是程序自动判（官方 `eob_t2.evaluate.evaluate_runs`）：
-
 - 模型要给每题写 `out/<qid>.json`。
 - 表格题还要给 `out/<qid>.csv`，并在 JSON 里写 `csv_file`。
 - 评测器按 `answer_type` 比较：
@@ -172,58 +170,3 @@ L2 是程序自动判（官方 `eob_t2.evaluate.evaluate_runs`）：
 - `ontology_adapter.py` 会把模型产出的 `out/*` 收集成官方 evaluator 认识的目录结构。
 - 然后调用官方 `eob_t2.evaluate.evaluate_runs` 打分。
 - 我们额外记录了 sandbox 审计（`audit_clean/audit_status`），但**不影响官方题目分数**。
-
-**L3（T3）**：按你的要求本次不调研/不汇报。
-
-## 5. 我们基线在 Case8 上的实际表现
-
-### L1（T1，本体构建）
-
-- 本次**未实跑**。
-- 原因/现状：我们当前 case8 适配器（`ontology_adapter.py`）是 T2 下游问答协议；仓库里也没有本次 L1 的运行结果目录可汇报。
-- 所以这里**没有 L1 成绩**，不能拿 L2 成绩代替。
-
-### L2（T2，下游问答，ontology=none）实测：`dots1225`
-
-来源：`Benchmarks/case8/utils/runs/dots1225/summary.json`
-
-- 运行标签：`dots-studio/dots3-note-prev`
-- 样本：262 题（85 个 unit）
-- 本体条件：`ontology=none`（没给本体辅助）
-- 完成情况：262/262 有记录
-- 判分情况：232 题有分数，30 题记为 model_error（未得到有效分数），0 超时，0 基础设施错误
-- 总分：184.0 / 262
-- 平均分：按已判分题 0.7931；按全 262 题算 0.7023
-
-按数据集看（按题目数统计）：
-
-| 数据集 | 题数 | 有分数题数 | 总分 | 按全题平均 |
-|---|---:|---:|---:|---:|
-| bi-bench | 83 | 82 | 63.0 | 0.7590 |
-| fdabench | 102 | 102 | 81.0 | 0.7941 |
-| kramabench | 77 | 48 | 40.0 | 0.5195 |
-
-说明：kramabench 的 29 个 model_error 拉低了“按全题平均”；但它在“有分数的题”里平均分是 0.8333（40/48），说明能判到分的题里正确率不低。
-
-### L3（T3，修复本体）
-
-- 按你的要求，本次不调研/不报成绩。
-
-## 6. 其他值得知道的细节（通俗版）
-
-- **L1 和 L2 是两种完全不同的题型**：L1 是“搭数据说明书/地图”（产出本体 YAML）；L2 是“看数据回答问题”（产出答案 JSON/CSV）。所以不能互相代替。
-- **我们这次只做了 L2**：虽然 L1 也调研了，但没有实跑、没有成绩。这点要和 L2 分开看。
-- **unit 不是“一题”**：一个 unit 是一组共享同一套数据湖的题，里面可能有 1 题，也可能有很多题。L2 评测时，unit 分数常常是里面多道题的平均分。
-- **答案文件名很重要（L2）**：L2 必须写 `out/<qid>.json`；表格题还要配 `out/<qid>.csv`。文件名或格式不对，程序就没法判。
-- **本体文件结构很重要（L1）**：L1 要交 3 个 YAML，而且要过官方校验；不是随便写个说明文档就算数。
-- **“没给本体”不等于“题目做不了”**：这次 L2 是 `ontology=none`，模型直接读原始数据湖答题。基准的更完整玩法还包括给 gold/pred 本体（L2）和修本体（L3）。
-- **程序判分，不是人工拍分**：L2 是按答案类型自动比对；L1 是按本体结构/指标打分。这样比较稳定，也方便复现。
-
-## 7. 证据路径（本次调研看的文件）
-
-- 基准说明：`Benchmarks/case8/OntologyBench/README.md`
-- L1（T1）要求：`Benchmarks/case8/OntologyBench/harness/prompts/t1_build.md`、`Benchmarks/case8/OntologyBench/harness/scripts/score_t1.py`
-- L2（T2）数据与评分：`Benchmarks/case8/OntologyBench-Data/downstream/questions.jsonl`、`Benchmarks/case8/OntologyBench/harness/eob_t2/*`（通过 adapter 调用）
-- 我们的适配层：`Benchmarks/case8/Adapter/ontology_adapter.py`、`Benchmarks/case8/utils/run.py`、`Benchmarks/case8/utils/sandbox.Dockerfile`
-- 样本与成绩（L2）：`Benchmarks/case8/Sampling/sample.json`、`Benchmarks/case8/utils/runs/dots1225/summary.json`、`Benchmarks/case8/utils/runs/dots1225/bi-bench-101102807/result.json`
-- 学习笔记：`Benchmarks/temp/Learning/05-ontologybench-case8.md`
