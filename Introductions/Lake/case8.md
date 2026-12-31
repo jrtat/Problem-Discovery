@@ -48,21 +48,19 @@ L2 的目标是“回答数据问题”。按官方 T2 runner 和我们的适配
 - `./out/`：模型写答案的地方。
 - 可选：`./ontology/`（给模型看的本体视图）。这取决于运行条件：`none / gold / pred:<config>`。
 
-### 我们的 DSH 基线实际能访问哪些（本次实际跑的是 L2）
+### 我们的 DSH 基线实际能访问哪些
 
-我们本次实际跑的是 **L2（T2 下游问答）**，没有跑 L1（T1 构建本体），也没有跑 L3（T3 修复）。
-
-**如果跑 L1（按官方要求）**，工作目录里应该是：
+**跑 L1 时**，工作目录里应该是：
 - `./lake/`：只读数据湖；
 - `./guide/`：格式说明、示例和校验脚本（`guide/ossie/...`、`guide/check_eob.py`）；
 - `./out/`：只写目录，用来放 3 个本体文件。
 
-**我们实际跑 L2 时**，`ontology_adapter.py` 的做法是：
+**跑 L2 时**，`ontology_adapter.py` 的做法是：
 - 复制对应 `eob-lake/<dataset>/<unit>/` 到工作目录 `work/lake/`（只读）。
 - 生成 `work/tasks.json`（只含题目，不含答案）。
 - 生成 `work/TASK.md`（官方格式说明）。
 - 创建空的 `work/out/` 给模型写答案。
-- 本次运行 `ontology_status=none`，也就是**没有给模型本体文件**（没有 `ontology/` 这个辅助输入）。
+- 如果 `ontology_status` 不是 `none`，适配器会把对应本体导出到 work/ontology/（只读），并在任务说明里告诉模型可以参考这些本体文件。
 
 模型看不到的内容（L1/L2 都一样重要）：
 - `OntologyBench-Data/downstream/questions.jsonl` 里的标准答案（gold）；
@@ -114,11 +112,6 @@ L2 实际配置：
 - 文件权限：`work/lake/` 只读；`work/out/` 可写；`/tmp` 可写；根文件系统只读。
 - 资源限制：`pids_limit=512, memory=8g, cpus=4`。
 
-### 能不能调用 PowerShell？能不能联网？
-
-- **PowerShell**：不能。L1/L2 的官方环境都不是 Windows PowerShell 场景；我们的 case8 运行在 Linux Docker 容器里，shell 是 bash/Linux 环境。
-- **联网**：不能。L1 官方明确禁止联网/下载/装包；L2 也不需要联网。我们的运行环境对 L2 做了网络隔离，实际也不能上公网。
-
 ### 有没有区别
 
 | 项目 | 基准要求（L1/L2） | 我们的 DSH 基线 | 有无实质区别 |
@@ -136,8 +129,8 @@ L2 实际配置：
 ### 标准答案 gold 在哪里
 
 **L1（T1，本体构建）**
-- 参考本体（gold ontology）在：`Benchmarks/case8/OntologyBench-Data/gold-ontology/`
-- 评测相关元数据在：`Benchmarks/case8/OntologyBench-Data/evaluation/`（如 `gold_to_lake.jsonl`、`scoring_exclusions.json`、`subjective_v2_slice.jsonl`）
+- 参考本体（gold ontology）在：`Benchmarks/case8/OntologyBench-Data/gold-ontology/`。
+- 评测相关元数据在：`Benchmarks/case8/OntologyBench-Data/evaluation/`（如 `gold_to_lake.jsonl`、`scoring_exclusions.json`、`subjective_v2_slice.jsonl`）。
 
 **L2（T2，下游问答）**
 - 标准答案在：`Benchmarks/case8/OntologyBench-Data/downstream/questions.jsonl`
