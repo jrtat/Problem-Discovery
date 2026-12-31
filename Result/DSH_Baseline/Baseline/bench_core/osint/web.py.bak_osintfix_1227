@@ -1,0 +1,347 @@
+"""OSINT web tools: search (Bing RSS + Wikipedia), static fetch, streaming download."""
+from __future__ import annotations
+
+import hashlib
+import re
+import xml.etree.ElementTree as ET
+from urllib.parse import quote, quote_plus, unquote, urljoin, urlsplit
+
+import requests
+
+from ._core import (
+    ToolError, UrlError, clip, decode_bytes, header_filename, http_headers, normalize_ws,
+    rel_posix, sanitize_filename, unique_path, validate_public_url,
+)
+
+
+def _bs(text):
+    from bs4 import BeautifulSoup
+    return BeautifulSoup(text, "html.parser")
+
+
+def parse_bing_rss(xml_bytes):
+    root = ET.fromstring(xml_bytes)
+    out = []
+    for it in root.iter("item"):
+        title = normalize_ws(it.findtext("title") or "")
+        link = (it.findtext("link") or "").strip()
+        desc = it.findtext("description") or ""
+        if desc:
+            desc = normalize_ws(_bs(desc).get_text(" "))
+        if link:
+            out.append({"title": title, "url": link, "snippet": desc})
+    return out
+
+
+def _bing_rss(query, count, timeout):
+    url = "https://www.bing.com/search?format=rss&q=" + quote_plus(query)
+    resp = requests.get(url, headers=http_headers(accept_html=False), timeout=timeout)
+    resp.raise_for_status()
+    return parse_bing_rss(resp.content)[:count]
+
+
+def _wikipedia(query, count, timeout, lang="en"):
+    api = "https://%s.wikipedia.org/w/api.php" % lang
+    params = {"action": "query", "list": "search", "srsearch": query,
+              "srlimit": min(count, 20), "format": "json", "utf8": 1}
+    resp = requests.get(api, params=params, headers=http_headers(accept_html=False), timeout=timeout)
+    resp.raise_for_status()
+    data = resp.json()
+    out = []
+    hits = (data.get("query") or {}).get("search") or []
+    for hit in hits:
+        title = hit.get("title") or ""
+        snippet = normalize_ws(_bs(hit.get("snippet") or "").get_text(" "))
+        url = "https://%s.wikipedia.org/wiki/%s" % (lang, quote(title.replace(" ", "_")))
+        out.append({"title": title, "url": url, "snippet": snippet})
+    return out[:count]
+
+
+def format_search(results, used, query):
+    lines = ["Search (%s) for %r: %d result(s)" % (used, query, len(results))]
+    for i, item in enumerate(results, 1):
+        lines.append("%d. %s\n   URL: %s" % (i, item["title"], item["url"]))
+        if item.get("snippet"):
+            lines.append("   " + clip(item["snippet"], 320))
+    lines.append("Use web_fetch on useful URLs for full text; use browser_open for JS-heavy pages.")
+    return "\n".join(lines)
+
+
+def web_search(toolbox, args):
+    query = str(args.get("query", "") or "").strip()
+    if not query:
+        return "Error: 'query' is required."
+    try:
+        count = int(args.get("count", 8)) if args.get("count") is not None else 8
+    except (TypeError, ValueError):
+        count = 8
+    count = max(1, min(15, count))
+    engine = str(args.get("engine") or "auto").lower()
+    if engine not in ("auto", "bing", "wikipedia"):
+        engine = "auto"
+    errors = []
+    results = []
+    used = ""
+    if engine in ("auto", "bing"):
+        try:
+            results = _bing_rss(query, count, 20.0)
+            used = "bing"
+            if not results:
+                errors.append("Bing returned no results")
+        except Exception as exc:
+            errors.append("Bing failed: %s" % exc)
+    if not results and engine in ("auto", "wikipedia"):
+        try:
+            results = _wikipedia(query, count, 20.0)
+            used = "wikipedia"
+            if not results:
+                errors.append("Wikipedia returned no results")
+        except Exception as exc:
+            errors.append("Wikipedia failed: %s" % exc)
+    if not results:
+        return "No search results for %r. %s" % (query, "; ".join(errors))
+    return format_search(results, used, query)
+
+
+class _TooLarge(Exception):
+    pass
+
+
+def _read_capped(resp, limit):
+    chunks = []
+    total = 0
+    for chunk in resp.iter_content(chunk_size=65536):
+        if not chunk:
+            continue
+        total += len(chunk)
+        if total > limit:
+            raise _TooLarge()
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _open_redirects(method, url, timeout, stream=False, max_redirects=5, headers=None):
+    current = validate_public_url(url)
+    for _ in range(max_redirects + 1):
+        resp = requests.request(method, current, headers=headers or http_headers(), timeout=timeout,
+                                allow_redirects=False, stream=stream)
+        if resp.status_code in (301, 302, 303, 307, 308):
+            location = resp.headers.get("Location")
+            code = resp.status_code
+            resp.close()
+            if not location:
+                raise UrlError("redirect without Location header")
+            current = validate_public_url(urljoin(current, location))
+            if code == 303 or (code in (301, 302) and method != "HEAD"):
+                method = "GET"
+            continue
+        return resp, current
+    raise UrlError("too many redirects (max %d)" % max_redirects)
+
+
+_BINARY_PREFIXES = ("image/", "audio/", "video/", "font/")
+_BINARY_MIMES = ("application/pdf", "application/octet-stream", "application/zip",
+                 "application/x-rar", "application/x-7z")
+_TEXT_HINTS = ("json", "xml", "javascript", "yaml", "csv")
+
+
+def _is_text_mime(mime):
+    return mime.startswith("text/") or any(k in mime for k in _TEXT_HINTS)
+
+
+def _is_binary_mime(mime):
+    return any(mime.startswith(p) for p in _BINARY_PREFIXES) or mime in _BINARY_MIMES
+
+
+def extract_html(html, base_url):
+    soup = _bs(html)
+    for tag in soup(["script", "style", "noscript", "svg", "template", "iframe"]):
+        tag.decompose()
+    title = normalize_ws(soup.title.get_text()) if soup.title else ""
+    whole = normalize_ws(soup.get_text(" ", strip=True))
+    node = soup.body or soup
+    for sel in ("main", "article", '[role="main"]'):
+        el = soup.select_one(sel)
+        if el is not None and len(normalize_ws(el.get_text(" ", strip=True))) >= max(120, int(len(whole) * 0.25)):
+            node = el
+            break
+    blocks = []
+    seen = set()
+    names = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "pre", "blockquote", "tr", "dd", "dt", "figcaption", "caption"]
+    for el in node.find_all(names):
+        if el.name in ("p", "h1", "h2", "h3", "h4", "h5", "h6") and el.find(["p", "li", "pre", "table"]):
+            continue
+        if el.name == "li" and el.find(["p", "ul", "ol", "pre"]):
+            continue
+        text = normalize_ws(el.get_text(" ", strip=True))
+        if not text:
+            continue
+        if el.name in ("h1", "h2", "h3", "h4", "h5", "h6"):
+            line = {"h1": "# ", "h2": "## ", "h3": "### "}.get(el.name, "#### ") + text
+        elif el.name == "li":
+            line = "- " + text
+        elif el.name == "tr":
+            cells = [normalize_ws(c.get_text(" ", strip=True)) for c in el.find_all(["th", "td"])]
+            if not any(cells):
+                continue
+            line = " | ".join(cells)
+        elif el.name == "blockquote":
+            line = "> " + text
+        else:
+            line = text
+        if line in seen:
+            continue
+        seen.add(line)
+        blocks.append(line)
+    text = "\n".join(blocks).strip()
+    if len(text) < 40 and len(whole) > len(text):
+        text = whole
+    links = []
+    seen_links = set()
+    for a in soup.find_all("a", href=True):
+        href = (a.get("href") or "").strip()
+        if not href or href.lower().startswith(("javascript:", "mailto:", "tel:", "#", "data:")):
+            continue
+        absolute = urljoin(base_url, href)
+        if not absolute.lower().startswith(("http://", "https://")) or absolute in seen_links:
+            continue
+        label = normalize_ws(a.get_text(" ", strip=True)) or normalize_ws(a.get("aria-label") or a.get("title") or "")
+        if not label:
+            continue
+        seen_links.add(absolute)
+        links.append("[" + clip(label, 100, "...") + "](" + absolute + ")")
+        if len(links) >= 30:
+            break
+    return {"title": title, "text": text, "links": links}
+
+
+def web_fetch(toolbox, args):
+    url = args.get("url", "")
+    try:
+        start = max(0, int(args.get("start_char", 0) or 0))
+        max_chars = int(args.get("max_chars", 12000) if args.get("max_chars") is not None else 12000)
+    except (TypeError, ValueError):
+        return "Error: start_char and max_chars must be numbers."
+    max_chars = max(1000, min(30000, max_chars))
+    limit_bytes = 5 * 1024 * 1024
+    try:
+        resp, final_url = _open_redirects("GET", url, timeout=(10, 20), stream=True, headers=http_headers())
+    except UrlError as exc:
+        return "Error: %s" % exc
+    except requests.RequestException as exc:
+        return "Error fetching %s: %s" % (url, exc)
+    try:
+        status = resp.status_code
+        ctype = (resp.headers.get("Content-Type") or "").strip()
+        mime = ctype.split(";")[0].strip().lower()
+        if status >= 400:
+            return "Error: HTTP %d %s for %s" % (status, resp.reason, final_url)
+        binary = _is_binary_mime(mime)
+        text_mime = _is_text_mime(mime)
+        if binary or (not text_mime and mime):
+            return ("Binary content (%s) at %s: web_fetch returns text only. Use download_file to save it, "
+                    "then view_image / extract_document / transcribe_audio / media_probe / extract_frames." % (ctype or "unknown", final_url))
+        truncated_bytes = False
+        try:
+            raw = _read_capped(resp, limit_bytes)
+        except _TooLarge:
+            if text_mime:
+                raw = b""
+                truncated_bytes = True
+            else:
+                return "Error: response exceeds 5MB; use download_file."
+    except requests.RequestException as exc:
+        return "Error while reading response: %s" % exc
+    finally:
+        try:
+            resp.close()
+        except Exception:
+            pass
+    header = ["Status: %d" % status, "Final URL: " + final_url, "Content-Type: " + (ctype or "unknown")]
+    if truncated_bytes:
+        header.append("NOTE: body exceeded 5MB and was not read; use download_file.")
+    if text_mime and not (mime.startswith("text/") or mime == "application/xhtml+xml"):
+        text = decode_bytes(raw, ctype)
+        shown = text[start:start + max_chars]
+        header.append("Showing characters %d..%d of %d." % (start, start + len(shown), len(text)))
+        return "\n".join(header) + "\n\n" + shown
+    html = decode_bytes(raw, ctype)
+    info = extract_html(html, final_url)
+    title, text, links = info["title"], info["text"], info["links"]
+    header.append("Title: " + title)
+    header.append("Text length: %d; showing from char %d for at most %d." % (len(text), start, max_chars))
+    out = "\n".join(header) + "\n\n==== Readable text ====\n" + text[start:start + max_chars]
+    if start + max_chars < len(text):
+        out += "\n\n[text truncated at char %d; call web_fetch with start_char=%d for more]" % (start + max_chars, start + max_chars)
+    if links:
+        out += "\n\n==== Links on page ====\n" + "\n".join(links)
+    out += "\n\nFor JavaScript-rendered pages use browser_open; for binary files use download_file."
+    return out
+
+
+def download_file(toolbox, args):
+    url = args.get("url", "")
+    filename_arg = args.get("filename")
+    try:
+        max_bytes = int(args.get("_max_bytes", 150 * 1024 * 1024))
+    except (TypeError, ValueError):
+        max_bytes = 150 * 1024 * 1024
+    root = toolbox.root
+    try:
+        resp, final_url = _open_redirects("GET", url, timeout=(20, 60), stream=True, headers=http_headers())
+    except UrlError as exc:
+        return "Error: %s" % exc
+    except requests.RequestException as exc:
+        return "Error downloading %s: %s" % (url, exc)
+    tmp = None
+    try:
+        if resp.status_code >= 400:
+            return "Error: HTTP %d %s for %s" % (resp.status_code, resp.reason, final_url)
+        downloads = root / "downloads"
+        downloads.mkdir(parents=True, exist_ok=True)
+        if filename_arg:
+            name = str(filename_arg)
+        else:
+            name = header_filename(resp.headers.get("Content-Disposition")) or ""
+        if not name:
+            path = urlsplit(final_url).path
+            name = unquote(path.rstrip("/").split("/")[-1]) if path.strip("/") else ""
+        if not name:
+            mime = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            ext_map = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif",
+                       "application/pdf": ".pdf", "text/html": ".html", "text/plain": ".txt", "application/json": ".json",
+                       "video/mp4": ".mp4", "audio/mpeg": ".mp3", "audio/wav": ".wav", "audio/x-wav": ".wav"}
+            name = "download" + ext_map.get(mime, '.bin')
+        safe_name = sanitize_filename(name)
+        dest = unique_path(downloads, safe_name)
+        tmp = dest.with_name(dest.name + ".part")
+        total = 0
+        sha = hashlib.sha256()
+        with open(tmp, "wb") as f:
+            for chunk in resp.iter_content(chunk_size=65536):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ToolError("file exceeds download limit of %d bytes" % max_bytes)
+                sha.update(chunk)
+                f.write(chunk)
+        tmp.replace(dest)
+        tmp = None
+        return ("Downloaded %s (%d bytes, sha256 %s...)\nFinal URL: %s\nContent-Type: %s\nUse extract_document / view_image / media_probe to inspect it." % (rel_posix(root, dest), total, sha.hexdigest()[:16], final_url, resp.headers.get("Content-Type") or "unknown"))
+    except ToolError as exc:
+        return "Error: %s" % exc
+    except (requests.RequestException, OSError) as exc:
+        return "Error downloading %s: %s" % (url, exc)
+    finally:
+        try:
+            resp.close()
+        except Exception:
+            pass
+        if tmp is not None:
+            for leftover in (tmp, tmp.with_name(tmp.name + ".part")):
+                try:
+                    if leftover.exists():
+                        leftover.unlink()
+                except Exception:
+                    pass
