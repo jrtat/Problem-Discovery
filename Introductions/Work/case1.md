@@ -24,12 +24,14 @@ input/task_N/
   context/         # 该题唯一工作区数据
     csv/ json/ db/ doc/ video/ ...  # 按题目不同，可能出现部分或全部模态
 ```
-`context/` 内可含 CSV、JSON、SQLite（如 `db/sub_db.sqlite`）、Markdown/PDF 文档、视频（如 `video/briefing.mp4`）等；不同题目子目录组合不同。
+`context/` 内可含 CSV、JSON、SQLite（如 `db/sub_db.sqlite`）、Markdown/PDF 文档、视频（如 `video/briefing.mp4`）等。
 
 ### 官方 baseline（DataSpace-Agent / harness）实际给智能体的访问面
 
 - DataSpace-Agent 系统提示明确：`Solve the user's analytical question using only the files under /workspace. The workspace is read-only. ... Store scripts, intermediate files, rendered PDF pages, extracted video frames, and the final answer under /output.`
+
 - 官方 harness 的任务 prompt（`baseline/src/dataspace_baselines/core/prompt.py`）也明确：`All task input artifacts are located under: {workspace_path}`；`Solve the task using only those artifacts. Internet access is unavailable.`；最终答案写 `prediction.csv`。
+
 - Docker sandbox（`baseline/src/dataspace_agent/sandbox.py`）实际挂载：任务 context 只读挂到 `/workspace`，输出目录可写挂到 `/output`；容器 `--network none --read-only --cap-drop ALL --security-opt no-new-privileges`，无 API 凭证挂载。
 
 ### 我们的 DSH 基线实际能访问哪些
