@@ -1,12 +1,16 @@
-# Case1：DataSpace（KDD Cup 2026 Data Agent Track 官方基准）
+# Case1：DataSpace
 
-## 1. 基准是什么
+## 1. 基准是什么？
 
-- 基准名称：DataSpace（HKUSTDial/DataSpace），论文为 arXiv:2608.03451，定位是“Benchmarking Data Agents for Verifiable Analytics over Heterogeneous Workspaces”。
-- 任务形式：每题给一个自然语言问题和一个任务本地 workspace（`context/`），智能体需要自己发现/整合证据，最终交一张可核验的关系表。
-- 规模/模态：README 声明 410 tasks、6 modalities（CSV/JSON/SQLite/Markdown/PDF/video），跨中英文；完整 release 为 15.0 GB、7439 files。
-- 公开答案范围：410 道题的输入都公开；但只公开 60 道代表题的参考答案和冻结评测配置，其余 350 道参考答案保留用于官方完整评测。
-- 本地基准目录：`Benchmarks/case1/DataSpace/`（官方仓库副本）；发布包：`Benchmarks/case1/DataSpace/release/DataSpace-Benchmark/`。
+基准名称：DataSpace（HKUSTDial/DataSpace），论文为 arXiv:2608.03451。
+
+该基准的定位是“Benchmarking Data Agents for Verifiable Analytics over Heterogeneous Workspaces”。
+
+任务形式：每题给一个自然语言问题和一个任务本地 workspace（`context/`），智能体需要自己发现/整合证据，最终交一张可核验的关系表。
+
+公开答案范围：410 道题的输入都公开；但只公开 60 道代表题的参考答案和冻结评测配置，其余 350 道参考答案保留用于官方完整评测。
+
+本地基准目录：`Benchmarks/case1/DataSpace/`（官方仓库副本）；发布包：`Benchmarks/case1/DataSpace/release/DataSpace-Benchmark/`。
 
 ## 2. 基准要求智能体能访问的数据有哪些？我们的基线实际能访问哪些？
 
@@ -20,12 +24,7 @@ input/task_N/
   context/         # 该题唯一工作区数据
     csv/ json/ db/ doc/ video/ ...  # 按题目不同，可能出现部分或全部模态
 ```
-
-- `task.json` 示例：`{"task_id":"task_1","question":"根据视频中展示的流通A股股本准入线和统计年份口径，统计满足条件的公司数目，按公司所在二级行业分组展示结果。"}`。
-- `context/` 内可含 CSV、JSON、SQLite（如 `db/sub_db.sqlite`）、Markdown/PDF 文档、视频（如 `video/briefing.mp4`）等；不同题目子目录组合不同。
-- 评测用资产（**不属于智能体作答时应访问的数据**）：
-  - 公开参考答案：`release/DataSpace-Benchmark/output/task_N/gold.csv`（仅 60 个公开参考题有）。
-  - 冻结评测配置：`release/DataSpace-Benchmark/evaluation/configs/task_N.json`（与公开参考题对应）。
+`context/` 内可含 CSV、JSON、SQLite（如 `db/sub_db.sqlite`）、Markdown/PDF 文档、视频（如 `video/briefing.mp4`）等；不同题目子目录组合不同。
 
 ### 官方 baseline（DataSpace-Agent / harness）实际给智能体的访问面
 
@@ -35,13 +34,13 @@ input/task_N/
 
 ### 我们的 DSH 基线实际能访问哪些
 
-实现位置：`Benchmarks/case1/Adapter/dataspace_adapter.py`、`Benchmarks/case1/utils/run.py`、`Benchmarks/Baseline/bench_core/runtime.py`、`Benchmarks/Baseline/bench_core/container.py`、`Benchmarks/Baseline/bench_core/sandbox.py`。
+实现位置：
+- `Benchmarks/case1/Adapter/dataspace_adapter.py`、
+- `Benchmarks/case1/utils/run.py`、`Benchmarks/Baseline/bench_core/runtime.py`、
+- `Benchmarks/Baseline/bench_core/container.py`、
+- `Benchmarks/Baseline/bench_core/sandbox.py`。
 
-- 准备 workspace 时，适配器只复制 `release/DataSpace-Benchmark/input/task_N/context/` 到运行目录 `work/context/`（`materialize_workspace` 会复制成真实文件/目录，不保留 symlink/junction）。
-- 适配器写入 `work/TASK.md`（官方 relation-task prompt 合同，只替换路径到本地 `context` / `predictions/prediction.csv`），并创建空的 `work/predictions/`。
-- 不复制、不挂载 `output/task_N/gold.csv`、`evaluation/configs/task_N.json`、其他题目的 input/context、或 release 其他目录。
-- 运行时把该题 `work/` 作为容器唯一工作挂载（`/workspace`）。按 `case1` sandbox profile：`/workspace` 整体只读，但额外挂载 `work/predictions/` 为可写；`/tmp` 为可写 tmpfs；DSH home/config 按受控方式挂载；容器 root read-only。
-- `TASK.md` 中也写明：`Never read files outside the current directory; do not use the network.`（适配器 persona）以及 `Solve the task using only those artifacts. Internet access is unavailable.`（官方合同文本）。
+准备运行环境时，适配器（负责把 benchmark 接到我们基线上的那层代码）只会把这一题的官方输入数据 release/DataSpace-Benchmark/input/task_N/context/ 复制到运行目录里的 work/context/。复制出来的是普通文件/文件夹，不带快捷方式或链接。适配器会在 work/ 里新建 TASK.md（题目说明，内容沿用官方 prompt，只把路径改成本地的 context/ 和 predictions/prediction.csv），并新建一个空的 work/predictions/ 文件夹，用来放答案。不会把标准答案 output/task_N/gold.csv、评分配置 evaluation/configs/task_N.json、其他题目的数据，或 release 里的其他目录复制进来。真正跑题时，只有这个 work/ 目录会被挂载进容器（可以理解成：给智能体单独开一个隔离的小运行环境），容器里看到的路径是 /workspace。按 case1 的沙箱规则：/workspace 里的原始文件只能读不能改；只有 /workspace/predictions/ 可以写入；/tmp 也可以临时写文件；DSH 自己的配置/home 也按受控方式提供；容器整体不能随便改系统文件。TASK.md 里也明确写了限制：Never read files outside the current directory; do not use the network.（适配器加的说明）以及 Solve the task using only those artifacts. Internet access is unavailable.（官方合同原文）。
 
 ### 区别（数据访问面）
 
@@ -57,45 +56,34 @@ input/task_N/
 
 ### 基准任务合同（对提交的要求）
 
-- 官方 DataSpace README：agent 应“write one prediction per task: `predictions/task_N/prediction.csv`”。
-- 官方 relation prompt（baseline `core/prompt.py`，也是我们 adapter 复用的合同）要求：
-  - 只能用给定 artifacts；`Internet access is unavailable`；`Package installation is unavailable`。
-  - 预装通用数据处理工具见 `/opt/dataspace/TOOLS.md`。
-  - 必须写完整矩形 UTF-8 CSV 到精确路径 `prediction.csv`；header-only CSV 仅在空结果时合法。
-  - 不能用散文回答替代 CSV；结束前要验证文件存在、文件名精确、CSV 可读且矩形、内容完整。
+官方 DataSpace README：agent 应“write one prediction per task: `predictions/task_N/prediction.csv`”。
+
+官方 relation prompt（baseline `core/prompt.py`，也是我们 adapter 复用的合同）要求：
+- 只能用给定 artifacts；`Internet access is unavailable`；`Package installation is unavailable`。
+- 预装通用数据处理工具见 `/opt/dataspace/TOOLS.md`。
+- 必须写完整矩形 UTF-8 CSV 到精确路径 `prediction.csv`；header-only CSV 仅在空结果时合法。
+- 不能用散文回答替代 CSV；结束前要验证文件存在、文件名精确、CSV 可读且矩形、内容完整。
 
 ### 官方 DataSpace-Agent（受控 baseline）的工具
 
 `baseline/src/dataspace_agent/tools.py` 暴露且仅暴露 3 个工具：
-
 1. `bash(command, timeout)`：在隔离容器里执行 shell 命令；workspace 只读，脚本/中间文件/预测写 `/output`。
 2. `view_image(path)`：查看一张 agent 选定/渲染出的图片（需先用 bash 从 PDF/视频抽取到 `/output`）；工具不做 OCR/检索/语义分析。
 3. `submit_answer(path)`：提交 `/output` 下的矩形 CSV 作为最终答案并结束运行；不返回评测反馈。
 
-官方 controlled comparison 还有统一约束：同一模型、同一任务输入、同一输出合同、同一 wall-clock limit、同一 Data Workbench Runtime；native harnesses 禁网/禁搜索（按 harness 不同用 sandbox、web search off 等方式）。
-
-### 官方 Data Workbench Runtime（能力底座）
-
-`baseline/docker/workbench/capabilities.json`（version 1.0, offline, package_installation=false）：
-
-- csv/json/markdown：`python3, pandas, numpy, pyarrow, jq, rg`
-- sqlite：`sqlite3, python3:sqlite3`
-- pdf：`pdftotext, pdfinfo, pdftoppm, fitz, pypdf, pdfplumber`
-- image/ocr：`PIL, cv2, pytesseract, tesseract:eng, tesseract:chi_sim`
-- video：`ffmpeg, ffprobe, cv2`
-- asr：false
+官方 controlled comparison 还有统一约束：
+- 同一模型、同一任务输入、同一输出合同、同一 wall-clock limit、同一 Data Workbench Runtime；
+- native harnesses 禁网/禁搜索（按 harness 不同用 sandbox、web search off 等方式）。
 
 ### 我们的 DSH 基线实际能使用哪些
 
-- DSH 运行方式：`run_oneshot` 用 DSH CLI headless 模式起容器内 DSH（`dsh --profile headless --patch ... --json <题面>`），不是 DataSpace-Agent 的三工具 ReAct 循环。
-- 工具白名单（由 `case1` sandbox profile + TaskSpec 决定）：
-  - `TaskSpec`：`builtin_shell=True, builtin_fs=True, isolate_network=True, sandbox_profile=profile_for("case1")`。
-  - `case1` profile（`bench_core/sandbox.py`）允许工具：`apply_patch, bash, edit, glob, grep, read, read_image, write`（8 个）。
-  - 没有 `submit_answer` 工具；提交方式是按合同把最终 CSV 写到 `predictions/prediction.csv`。
-- 执行环境：Linux Docker 容器（基于 `dsh-bench-sandbox:0.3.0-rc.2` 派生的 `dsh-bench-sandbox-dataspace:0.3.0-rc.2`），因此可用 bash/python 等 Linux 命令；**不能调用 PowerShell**（容器内无 Windows PowerShell 环境）。
-- 网络：`isolate_network=True`。容器运行在 Docker internal network（无公网出口），仅通过 per-run relay sidecar 访问 host-side model relay；不提供通用互联网访问。模型真实 key 不进容器，容器只拿 per-run relay token。
-- 文件系统/权限：`/workspace` 只读挂载；仅 `/workspace/predictions/` 与 `/tmp` 可写；root read-only；`--cap-drop ALL`；`no-new-privileges`；`pids_limit=512, memory=6g, cpus=4, user=1000:1000`；home/patch 按受控挂载。
-- 依赖能力：case1 sandbox Dockerfile 在共享 DSH sandbox 基础上补装了 DataSpace workbench 同类媒体/文档依赖（ffmpeg/ffprobe、poppler-utils、tesseract eng+chi_sim、sqlite3、jq、ripgrep、file；Python: opencv-python-headless、pillow、pymupdf、pdfplumber、pytesseract 等），目的是覆盖 DataSpace 任务所需的 PDF/图像/OCR/视频处理能力。
+我们用 run_oneshot 启动 DSH 的命令行无界面模式（headless），在 Docker 容器里跑一题。启动命令大致是 dsh --profile headless --patch ... --json <题面>。这题给模型的工具由两部分配置决定（TaskSpec 和 case1 sandbox profile）。简单说就是：
+- 允许用 shell 和文件读写，但只能用白名单里的 8 个工具：apply_patch, bash, edit, glob, grep, read, read_image, write。
+- 没有官方的 submit_answer 工具；提交方式是按要求把最终 CSV 写到 predictions/prediction.csv。
+运行环境是跑在 Linux Docker 容器里（镜像是在共享 DSH sandbox 镜像基础上，为 DataSpace 补装依赖后做出来的）。所以容器里能用 bash/python 这类 Linux 命令，不能用 PowerShell（因为不是 Windows 环境）。网络限制上，isolate_network=True 表示容器不能上公网。容器在 Docker 内部网络里，只能通过一个专门的中转（relay sidecar）连接宿主机上的模型接口，去调用模型；不能随便访问外网。模型的真实 key 不会放进容器，容器里只有这一轮临时用的 token。文件和权限限制上 /workspace（题目工作目录）里的原始文件只读；只有 /workspace/predictions/ 能写答案，/tmp 能放临时文件。容器整体文件系统也是只读的，并且去掉了多余系统权限（--cap-drop ALL、no-new-privileges），还限制了资源（最多 512 个进程、6GB 内存、4 个 CPU，普通用户 1000:1000 运行）。case1 的 Dockerfile 在共享 sandbox 基础上补装了额外的依赖，包括：
+- 处理 PDF/图片/OCR/视频常用的工具和 Python 包，如 ffmpeg/ffprobe、poppler-utils、tesseract、sqlite3、jq、ripgrep、file
+- 以及 opencv-python-headless、pillow、pymupdf、pdfplumber、pytesseract 等
+目的是让题目里那些文件能被正常处理。
 
 ### 区别（工具/环境）
 
@@ -192,3 +180,14 @@ input/task_N/
 - 我们的适配层：`Benchmarks/case1/Adapter/dataspace_adapter.py`、`Benchmarks/case1/utils/run.py`、`Benchmarks/case1/utils/sandbox.Dockerfile`
 - 我们的运行内核：`Benchmarks/Baseline/bench_core/runtime.py`、`container.py`、`sandbox.py`、`Benchmarks/Baseline/README.md`
 - 样本与成绩：`Benchmarks/case1/Sampling/sample.json`、`Benchmarks/runs/dots_1225/work/case1/DATASPACE_STATUS.md`、`Benchmarks/runs/test_1200_1220/work/case1/README.md`、`Benchmarks/temp/Learning/01-dataspace-case1.md`、`Problem Discovery/case1/hy_flash_free/predictions/scores_summary.json`
+
+---
+
+# temp
+
+
+- 评测用资产（**不属于智能体作答时应访问的数据**）：
+  - 公开参考答案：`release/DataSpace-Benchmark/output/task_N/gold.csv`（仅 60 个公开参考题有）。
+  - 冻结评测配置：`release/DataSpace-Benchmark/evaluation/configs/task_N.json`（与公开参考题对应）。
+
+
