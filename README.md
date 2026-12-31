@@ -58,3 +58,24 @@
 
 - 论文：[SMMBench](https://arxiv.org/abs/2605.15710)
 
+### Case11：UMDCTF OSINT
+
+> UMDCTF OSINT 马里兰大学网络社团 UMD-CSEC 主办的 UMDCTF 历年题目公开仓库，2024、2026 两届设有独立的 osint 分类目录（其余年份混在 misc/forensics 里），是现成的英文 OSINT 题库，2026 届在 CTFtime 上权重 85.48、1239 支队伍参赛。
+
+- 赛题仓库：[UMD-CSEC/UMDCTF-Public-Challenges](https://github.com/UMD-CSEC/UMDCTF-Public-Challenges)
+
+### Case12：AgenticDataBench
+
+> AgenticDataBench 清华与蚂蚁数科（Ant Digital）合作、发在 PVLDB 2026 的数据智能体综合基准：围绕从大规模解题过程里提炼的可复用「数据科学技能」组织 15 个领域任务（含真实 B2B 金融科技场景），既算总体准确率也给技能级细粒度表现；246 道公开 DevSet + 98 道留作私有 TestSet。
+
+- 赛题仓库：https://github.com/AgenticDataBench/AgenticDataBench
+
+- 论文：https://arxiv.org/abs/2607.01647
+
+### Case14：Bellingcat Open Source Challenge
+
+> Bellingcat Open Source Challenge Bellingcat 面向公众的 OSINT 挑战系列（2025-03 重启），每期按日期放出、题目为一串需要依次解锁的连环谜题，用真实调查手法（地理定位、影像溯源、账号追踪等）作答；它本质是练习赛而非带评分脚本的学术基准。
+
+- 赛题网页：[challenge bellingcat](https://challenge.bellingcat.com/)
+
+- 归档仓库：[challenge-framework](https://github.com/bellingcat/challenge-framework)
