@@ -42,7 +42,7 @@ input/task_N/
 - `Benchmarks/Baseline/bench_core/container.py`、
 - `Benchmarks/Baseline/bench_core/sandbox.py`。
 
-准备运行环境时，适配器（负责把 benchmark 接到我们基线上的那层代码）只会把这一题的官方输入数据 release/DataSpace-Benchmark/input/task_N/context/ 复制到运行目录里的 work/context/。复制出来的是普通文件/文件夹，不带快捷方式或链接。适配器会在 work/ 里新建 TASK.md（题目说明，内容沿用官方 prompt，只把路径改成本地的 context/ 和 predictions/prediction.csv），并新建一个空的 work/predictions/ 文件夹，用来放答案。不会把标准答案 output/task_N/gold.csv、评分配置 evaluation/configs/task_N.json、其他题目的数据，或 release 里的其他目录复制进来。真正跑题时，只有这个 work/ 目录会被挂载进容器（可以理解成：给智能体单独开一个隔离的小运行环境），容器里看到的路径是 /workspace。按 case1 的沙箱规则：/workspace 里的原始文件只能读不能改；只有 /workspace/predictions/ 可以写入；/tmp 也可以临时写文件；DSH 自己的配置/home 也按受控方式提供；容器整体不能随便改系统文件。TASK.md 里也明确写了限制：Never read files outside the current directory; do not use the network.（适配器加的说明）以及 Solve the task using only those artifacts. Internet access is unavailable.（官方合同原文）。
+准备运行环境时，适配器（负责把 benchmark 接到我们基线上的那层代码）会把该题的官方输入数据 release/DataSpace-Benchmark/input/task_N/context/ 复制到运行目录里的 work/context/。复制出来的是普通文件/文件夹，不带快捷方式或链接。适配器会在 work/ 里新建 TASK.md（题目说明，内容沿用官方 prompt，只把路径改成本地的 context/ 和 predictions/prediction.csv），并新建一个空的 work/predictions/ 文件夹，用来放答案。不会把标准答案 output/task_N/gold.csv、评分配置 evaluation/configs/task_N.json、其他题目的数据，或 release 里的其他目录复制进来。真正跑题时，只有这个 work/ 目录会被挂载进容器（可以理解成：给智能体单独开一个隔离的小运行环境），容器里看到的路径是 /workspace。按 case1 的沙箱规则：/workspace 里的原始文件只能读不能改；只有 /workspace/predictions/ 可以写入；/tmp 也可以临时写文件；DSH 自己的配置/home 也按受控方式提供；容器整体不能随便改系统文件。TASK.md 里也明确写了限制：Never read files outside the current directory; do not use the network.（适配器加的说明）以及 Solve the task using only those artifacts. Internet access is unavailable.（官方合同原文）。
 
 ### 区别（数据访问面）
 
