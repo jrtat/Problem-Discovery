@@ -24,15 +24,16 @@ input/task_N/
   context/         # 该题唯一工作区数据
     csv/ json/ db/ doc/ video/ ...  # 按题目不同，可能出现部分或全部模态
 ```
+
 `context/` 内可含 CSV、JSON、SQLite（如 `db/sub_db.sqlite`）、Markdown/PDF 文档、视频（如 `video/briefing.mp4`）等。
 
 ### 官方 baseline（DataSpace-Agent / harness）实际给智能体的访问面
 
-- DataSpace-Agent 系统提示明确：`Solve the user's analytical question using only the files under /workspace. The workspace is read-only. ... Store scripts, intermediate files, rendered PDF pages, extracted video frames, and the final answer under /output.`
+DataSpace-Agent 系统提示明确：`Solve the user's analytical question using only the files under /workspace. The workspace is read-only. ... Store scripts, intermediate files, rendered PDF pages, extracted video frames, and the final answer under /output.`
 
-- 官方 harness 的任务 prompt（`baseline/src/dataspace_baselines/core/prompt.py`）也明确：`All task input artifacts are located under: {workspace_path}`；`Solve the task using only those artifacts. Internet access is unavailable.`；最终答案写 `prediction.csv`。
+官方 harness 的任务 prompt（`baseline/src/dataspace_baselines/core/prompt.py`）也明确：`All task input artifacts are located under: {workspace_path}`；`Solve the task using only those artifacts. Internet access is unavailable.`；最终答案写 `prediction.csv`。
 
-- Docker sandbox（`baseline/src/dataspace_agent/sandbox.py`）实际挂载：任务 context 只读挂到 `/workspace`，输出目录可写挂到 `/output`；容器 `--network none --read-only --cap-drop ALL --security-opt no-new-privileges`，无 API 凭证挂载。
+Docker sandbox（`baseline/src/dataspace_agent/sandbox.py`）实际挂载：任务 context 只读挂到 `/workspace`，输出目录可写挂到 `/output`；容器 `--network none --read-only --cap-drop ALL --security-opt no-new-privileges`，无 API 凭证挂载。
 
 ### 我们的 DSH 基线实际能访问哪些
 
@@ -104,92 +105,60 @@ input/task_N/
 
 ### gold / 配置位置
 
-- 公开参考 gold：`Benchmarks/case1/DataSpace/release/DataSpace-Benchmark/output/task_N/gold.csv`（仅公开 60 题有）。
-- 冻结评测配置：`Benchmarks/case1/DataSpace/release/DataSpace-Benchmark/evaluation/configs/task_N.json`。
-- 官方评测器：`Benchmarks/case1/DataSpace/evaluation/evaluate.py`（README 标注 “official DataSpace evaluator … uses only the Python standard library”）。
-- 本次 case1 采样池说明（`Benchmarks/case1/Sampling/sample.json`）：从 audit 的 60 个 eligible_ids（与公开参考集一致）分层抽 57 题；不是 410 全量，也不是无 gold 的 hidden 集。
+公开参考 gold：`Benchmarks/case1/DataSpace/release/DataSpace-Benchmark/output/task_N/gold.csv`（仅公开 60 题有）。
+
+冻结评测配置：`Benchmarks/case1/DataSpace/release/DataSpace-Benchmark/evaluation/configs/task_N.json`。
+
+官方评测器：`Benchmarks/case1/DataSpace/evaluation/evaluate.py`（README 标注 “official DataSpace evaluator … uses only the Python standard library”）。
+
+本次 case1 采样池说明（`Benchmarks/case1/Sampling/sample.json`）：从 audit 的 60 个 eligible_ids（与公开参考集一致）分层抽 57 题；不是 410 全量，也不是无 gold 的 hidden 集。
 
 ### 判分逻辑（按官方 evaluator 代码）
 
-判分主体是**程序**（`evaluate.py`），不是智能体自评，也不是 LLM 裁判。
+由程序判分（evaluate.py），不是大模型打分。
 
-- 输入：`--prediction-root`（含 `task_N/prediction.csv`）、`--gold-root`（含 `task_N/gold.csv`）、`--config-root`（含 `task_N.json`）。
-- 评测集合：由 config-root 下的 `task_*.json` 精确定义；预测多出的 task 不计分（记为 `unscored_prediction_tasks`）。
-- 主指标：Task Accuracy = correct tasks / evaluated tasks；每题二值计分（`score` 0 或 1，`passed` true/false）。**没有过程分**。
-- 通过条件：存在某个 gold 列到 prediction 列的一一映射（尝试所有列排列），使预测表在该映射下与 gold 表完全相等。
-  - 列名/列顺序：不计分（允许任意 header 文本、任意列顺序，只要能一一映射语义匹配）。
-  - 行顺序：由 config 的 `order_sensitive` 决定；`true` 比较有序行序列，`false` 比较无序行 multiset（含重复次数）。
-  - 行数/列数：必须与 gold 完全一致（否则直接判错）。
-  - 单元格比较是类型感知的（按 config 的列类型）：
-    - `text`：Unicode NFC 规范化、去首尾空白、CRLF 统一；空串视为 null。
-    - `number`：支持空值 token、千分位、科学计数法；可配置 `integer` / `decimal_places(digits)` / `significant_digits(digits)`；可配置 `allow_percent_sign` 与 `unit`（`plain`/`percentage_points`/`fraction`）。
-    - `date`：接受 ISO 日期或 midnight datetime；有时区则转 UTC 后比较日期。
-    - `datetime`：ISO datetime；有时区转 UTC。
-    - `boolean`：接受 `1/true/yes/y/是`、`0/false/no/n/否` 等。
-  - 空值：非 text 类型把 `""/null/none/nan/nat/<na>` 等视为 null；text 的空白串归一后也视为 null。
-- 常见失败码：`missing_prediction`、`invalid_prediction_csv`、`column_count_mismatch`、`row_count_mismatch`、`type_normalization_failed`、`relation_mismatch`。
-- 严格性/限制：CSV 必须 UTF-8（接受 BOM）、严格 CSV、矩形；有大小/行数/列数/单元格长度上限（20MB、100000 行、64 列、单 cell 2MB）。
-- fatal：config/gold 本身非法会中止整个评测；单题预测缺失/格式坏只让该题失败。
+程序看哪些东西：
+--prediction-root：模型交上来的答案目录（里面是 task_N/prediction.csv）
+--gold-root：标准答案目录（里面是 task_N/gold.csv）
+--config-root：每题的判分配置目录（里面是 task_N.json）
+
+怎么判：要评哪些题，由 config-root 里的 task_*.json 决定。多交了别的题不会加分，也不计入成绩（会记成 unscored_prediction_tasks）。
+
+总分指标是 Task Accuracy（任务正确率）= 做对的题数 / 实际评测的题数。每题只有 0 分或 1 分（score 0/1，passed true/false），没有过程分。
+
+一题算“对”，要满足什么： 程序会尝试把“你交的表的列”和“标准答案表的列”一一对应起来；只要存在一种对应方式，让两张表完全一致，这题就算对。
+- 列名、列顺序不重要：表头叫什么、列先后怎么排都没关系，只要内容能对应上。
+- 行顺序看配置：order_sensitive=true 时，行的顺序必须一样；false 时，行顺序无所谓，但每一行出现的次数要一样。
+- 行数、列数必须完全一致：多一行/少一行/多一列/少一列都会判错。
+- 单元格按“这一列是什么类型”来比（类型写在 config 里）：
+  - 文本：会先做简单规范化（统一 Unicode 形式、去掉首尾空格、统一换行）；空字符串当空值。
+  - 数字：能识别空值、千分位、科学计数法；可以按配置比较整数、小数位数或有效数字；有的题还允许百分号和单位换算。
+  - 日期：接受 YYYY-MM-DD 或午夜时间；带时区的会先转成 UTC 再比。
+  - 日期时间：按 ISO 时间比；带时区的先转 UTC。
+  - 布尔值：1/true/yes/y/是 算真，0/false/no/n/否 算假。
+  - 空值：非文本列里，""、null、none、nan、nat、<na> 这类都当空值。
+
+常见错误类型：
+- missing_prediction：没交预测文件
+- invalid_prediction_csv：CSV 格式不合法
+- column_count_mismatch：列数不对
+- row_count_mismatch：行数不对
+- type_normalization_failed：某个值按配置的类型没法解析
+- relation_mismatch：表能读，但内容对不上
+
+格式限制：CSV 必须是 UTF-8（可带 BOM），格式要规范，而且必须是“矩形表”（每行列数一样）。
+
+有大小限制：文件不超过 20MB，最多 100000 行、64 列，单个单元格最多 2MB 字符。
+
+什么情况会直接让整次评测中止（fatal）：
+- 如果标准答案或 config 本身有问题，评测器会直接报错停止。
+- 但如果只是某一题的预测文件缺失或格式坏，一般只会让那一题判 0，不会拖垮整批评测。
 
 ### 我们的基线有没有实现这些判分
 
-- 有实现，而且是**直接调用官方 evaluator**，不是自写评分规则：
-  - `DataSpaceAdapter.grade()`（`Benchmarks/case1/Adapter/dataspace_adapter.py`）调用：
-    `python evaluation/evaluate.py --prediction-root <...> --gold-root <release/output> --config-root <release/evaluation/configs> --output <evaluation_summary.json>`
-  - 然后从 summary 中抽取该 `task_id` 的结果，记录 `score/status/detail`。
-- 交付物收集也按官方合同：`collect()` 只接受 `work/predictions/prediction.csv` 这个精确文件，复制到评测期望的 `predictions_root/task_N/prediction.csv`；聊天最终文本只存 `answer.txt` 备查，**不转换成预测 CSV**。
-- 因此判分标准与官方一致：二值任务分、程序判表、无过程分。我们没有额外引入 LLM 评分或过程分。
-
-## 5. 我们基线在 Case1 上的实际表现
-
-> 说明：以下是仓库里已有运行记录的汇总；不同 run 的模型/时间/运行批次不同，应分别看。
-
-### A. DSH baseline（official DataSpace evaluator，二值 Task Accuracy）
-
-1. `test_1200_1220` / `Work_20261220`（学习笔记与 `Benchmarks/runs/test_1200_1220/work/case1/README.md`）
-   - 模型标签：`subq-savant-1.4-free`（见 `Benchmarks/temp/Learning/01-dataspace-case1.md`）
-   - 样本：57 题（`FINAL_SAMPLE` 的 case1 final_ids）
-   - 结果：57/57 完成，32 满分、25 零分，平均分 0.5614（=32/57）
-   - 原始运行目录：`Benchmarks/case1/utils/runs/Work_20261220/<task_id>/`
-
-2. `dots_1225`（`Benchmarks/runs/dots_1225/work/case1/DATASPACE_STATUS.md`）
-   - 样本：同 57 题
-   - 结果：57/57 有 result.json 且终态；24 满分、0 部分、33 零分；2 个 timeout（task_312、task_398），1 个 `dsh exited with code 1`（task_402，仍被评为 0 分）
-   - 平均分（已打分/全题）：0.421053（=24/57）
-   - 平均耗时 400.2s，最大 1807.4s
-   - 按域（抽样元数据，仅参考）：宏观 6/9=0.667；基金 5/16=0.3125；股票 4/14=0.2857；临床 1/5=0.2；未标注 8/13=0.6154
-
-### B. `hy_flash_free`（Problem Discovery 内另一套运行记录，非同一计分口径）
-
-- 位置：`Problem Discovery/case1/hy_flash_free/predictions/scores_summary.json`
-- 记录：60 tasks scored，mean_score 0.6628，mean_recall 0.6689，missing_predictions 空。
-- **注意**：该 summary 的公式是列签名召回/额外列惩罚（`per_task_score = max(0, recall - lambda_extra * (extra_cols / pred_cols))`，`lambda_extra=0.1`），不是 DataSpace 官方二值 Task Accuracy；且覆盖 60 题口径与上面 57 题样本也不同。不能与 A 直接横比。
-
-## 6. 其他值得注意的信息
-
-- **“基线”语义要分层**：DataSpace 官方 baseline 包含 DataSpace-Agent（3 工具受控基线）和多 harness 对比（smolagents/Codex/Claude Code/Grok Build 等）；我们这里的“基线”是 DSH 适配器运行链（`case1/utils/run.py` + `Adapter/dataspace_adapter.py` + `bench_core`），不是官方 DataSpace-Agent。
-- **提交合同一致性是关键**：适配器刻意不把聊天文本合成 CSV（`collect()` 只收精确 `predictions/prediction.csv`），避免“聊天里答对但没落盘 CSV”被误判或反向误给分；这与官方“prose response ... does not count as submission”一致。
-- **沙箱/防泄露**：case1 明确是 local-file 只读 sandbox profile；workspace 只复制当前题 context；不挂 gold/config/其他题；模型 key 不进容器；网络无公网出口。bench_core 还会做 post-run audit（工具调用/写入策略审计），但 audit 不改变官方 benchmark 分数。
-- **能力栈对齐**：我们没有用官方 `dataspace-workbench:1.0` 镜像直接跑 DSH（该镜像无 DSH/Node），而是从 DSH sandbox 派生镜像补齐 DataSpace 所需媒体/文档工具；这属于适配层环境对齐。
-- **样本与公开答案**：当前 DSH 评测用 57 题样本来自 60 个公开参考题池（有 gold/config，可本地官方判分）；不是 350 道 hidden 官方赛题。
-- **超时/错误**：dots1225 中存在超时（1800s）和一次 dsh exit code 1；这类情况仍按评测/运行记录落盘，未得分按 0 或错误状态记录。
-
-## 7. 证据路径（本次调研读取）
-
-- 基准说明：`Benchmarks/case1/DataSpace/README.md`
-- 评测说明与实现：`Benchmarks/case1/DataSpace/evaluation/README.md`、`Benchmarks/case1/DataSpace/evaluation/evaluate.py`、`Benchmarks/case1/DataSpace/evaluation/schema/task_config.schema.json`
-- 官方 baseline：`Benchmarks/case1/DataSpace/baseline/README.md`、`Benchmarks/case1/DataSpace/baseline/src/dataspace_agent/agent.py`、`tools.py`、`sandbox.py`、`baseline/src/dataspace_baselines/core/prompt.py`、`baseline/docker/workbench/capabilities.json`
-- 我们的适配层：`Benchmarks/case1/Adapter/dataspace_adapter.py`、`Benchmarks/case1/utils/run.py`、`Benchmarks/case1/utils/sandbox.Dockerfile`
-- 我们的运行内核：`Benchmarks/Baseline/bench_core/runtime.py`、`container.py`、`sandbox.py`、`Benchmarks/Baseline/README.md`
-- 样本与成绩：`Benchmarks/case1/Sampling/sample.json`、`Benchmarks/runs/dots_1225/work/case1/DATASPACE_STATUS.md`、`Benchmarks/runs/test_1200_1220/work/case1/README.md`、`Benchmarks/temp/Learning/01-dataspace-case1.md`、`Problem Discovery/case1/hy_flash_free/predictions/scores_summary.json`
-
----
-
-# temp
-
-
-- 评测用资产（**不属于智能体作答时应访问的数据**）：
-  - 公开参考答案：`release/DataSpace-Benchmark/output/task_N/gold.csv`（仅 60 个公开参考题有）。
-  - 冻结评测配置：`release/DataSpace-Benchmark/evaluation/configs/task_N.json`（与公开参考题对应）。
-
-
+我们的基线**直接调用官方 evaluator**：`DataSpaceAdapter.grade()`（`Benchmarks/case1/Adapter/dataspace_adapter.py`）调用：
+- `python evaluation/evaluate.py --prediction-root <...> --gold-root <release/output> --config-root <release/evaluation/configs> --output <evaluation_summary.json>`
+然后从 summary 中抽取该 `task_id` 的结果，记录 `score/status/detail`。交付物收集也按官方合同：
+- `collect()` 只接受 `work/predictions/prediction.csv` 这个精确文件，复制到评测期望的 `predictions_root/task_N/prediction.csv`；
+- 聊天最终文本只存 `answer.txt` 备查，**不转换成预测 CSV**。
+因此判分标准与官方一致：二值任务分、程序判表、无过程分。我们没有额外引入 LLM 评分或过程分。
