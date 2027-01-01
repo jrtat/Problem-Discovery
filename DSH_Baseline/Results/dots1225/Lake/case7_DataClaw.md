@@ -74,7 +74,7 @@ In 2022, an automotive manufacturing enterprise commissioned a third-party insti
 
 #### 错因（from LLM）
 
-**主因（A单位未归一）**：`政府奖励资金、补贴合计` 的 targetUnit 各省不一致（广东/上海/重庆/辽宁/河南为万元，江苏/北京/山东/安徽/河北/湖北/湖南为千万元，四川/吉林/香港为百万元/十万元等）。基线未统一换算，min/max 和广东归一化值全部失真。
+**主因（单位未归一）**：`政府奖励资金、补贴合计` 的 targetUnit 各省不一致（广东/上海/重庆/辽宁/河南为万元，江苏/北京/山东/安徽/河北/湖北/湖南为千万元，四川/吉林/香港为百万元/十万元等）。基线未统一换算，min/max 和广东归一化值全部失真。
 
 #### 分析
 
@@ -108,9 +108,9 @@ In 2022, for the information transmission, software and information technology s
 
 #### 错因（from LLM）
 
-- **主因（B同义/近义字段选错+样本崩塌）**：题目要求“研发支出”“年国内发明专利授权数”；基线用“研发投入金额”“年度中国发明专利授权数”替代，且在发现目标字段为空后未继续核对更接近语义/可复现gold的字段组合。有效样本从432家/28省塌缩到64家/14省。
-- **次因（D范围遗漏）**：香港特别行政区有19家IT企业，但在基线所选字段下全部NaN，导致gold最高省被完全漏算。
-- **次因（C数据源不一致）**：政策总数来源用 `policy_resource.csv` 而非题目/gold指定的 `policy_release_status.csv`。
+- **主因（同义/近义字段选错+样本崩塌）**：题目要求“研发支出”“年国内发明专利授权数”；基线用“研发投入金额”“年度中国发明专利授权数”替代，且在发现目标字段为空后未继续核对更接近语义/可复现gold的字段组合。有效样本从432家/28省塌缩到64家/14省。
+- **次因（范围遗漏）**：香港特别行政区有19家IT企业，但在基线所选字段下全部NaN，导致gold最高省被完全漏算。
+- **次因（数据源不一致）**：政策总数来源用 `policy_resource.csv` 而非题目/gold指定的 `policy_release_status.csv`。
 
 #### 分析
 
@@ -149,8 +149,8 @@ In 2022, when a research institution was reviewing the implementation effectiven
 
 #### 错因（from LLM）
 
-- **主因（C筛选口径错误）**：题目要求“含国家层面政策，合计3项及以上”的省份单独分析；gold口径是本地政策数+4条国家层面政策后筛>=3（9省）。基线把部委3条加给“所有有食品饮料企业的省份”，从而把青海/天津/黑龙江/广西等无本地食品饮料政策记录的省份也纳入。
-- **次因（A/C计数偏差）**：国家层面按“部委=3”计，少于gold使用的4条；未用“总数-省级合计”校准。
+- **主因（筛选口径错误）**：题目要求“含国家层面政策，合计3项及以上”的省份单独分析；gold口径是本地政策数+4条国家层面政策后筛>=3（9省）。基线把部委3条加给“所有有食品饮料企业的省份”，从而把青海/天津/黑龙江/广西等无本地食品饮料政策记录的省份也纳入。
+- **次因（计数偏差）**：国家层面按“部委=3”计，少于gold使用的4条；未用“总数-省级合计”校准。
 - **结果传导**：海南计算本身正确（0.5939%），但因青海被错误纳入，最低值变成青海-16.10%。
 
 #### 分析
@@ -165,7 +165,269 @@ In 2022, when a research institution was reviewing the implementation effectiven
 
 “it found that although some provinces had issued many support policies, the profitability of enterprises within their jurisdictions was not ideal. ”这句来解释。
 
+### task_016_comprehensive_decision_hard_hard010
 
+#### 题目
+
+In 2022, to quantify the comprehensive competitive strength of the construction industry across regions, an industry association constructed a provincial competitiveness index system. The index is composed of four weighted sub-dimensions: market size share of national total (weight 30%), asset operation efficiency i.e. operating profit to total assets ratio (weight 30%), technology accumulation level i.e. cumulative invention patent grants to number of enterprises in jurisdiction ratio (weight 20%), and talent structure i.e. R&D personnel as share of total employees (weight 20%). The four raw indicators are each min-max normalized across all valid provinces, then weighted and summed to obtain the final index. Only provinces with data records for all four indicators are included in the calculation. Finally, please calculate the index difference between the first-ranked province and the last-ranked province in the competitiveness index ranking (rounded to two decimal places).
+
+输出要求：The answer should be a numeric value with 2 decimal places. Output only the number, without units or text. If relevant data cannot be found, please answer "No relevant data found"
+
+#### 正确执行流程（from LLM）
+
+1. 在 `regional_industry_status.csv` 筛建筑业2022省级记录，按省提取企业总数、营业收入金额合计、营业利润合计、总资产合计、累计中国发明专利授权数合计、研发人员数量合计、雇员总数合计（按 targetUnit 统一单位）。
+2. 在 `national_industry_status.csv` 取全国建筑业营业收入金额合计（12,683,425,500,139元）作市场规模分母。
+3. 计算四项原始指标（仅四项齐全省份）：市场规模占比=省营收/全国营收；资产运营效率=营业利润/总资产；技术积累=累计发明专利授权数/企业数；人才结构=研发人员/雇员。得16个有效省份。
+4. 四项分别 min-max 归一化后按 0.3/0.3/0.2/0.2 加权。
+5. 排名首尾相减：北京0.7287 - 辽宁0.0142 = 0.7145，输出 `0.71`。
+
+#### 基线实际执行流程（from LLM）
+
+- 探查并确认16省在利润/资产/专利/研发人员/雇员上有值（TC#1-16,19-23）；营业利润字段名/单位混杂，基线做了多名称回退与单位换算。
+- TC#24 用企业总数之和=148与 national 建筑业企业数148核对，并取了全国资产/专利/研发人员/雇员合计，但**未取全国营业收入总额**。
+- TC#25-27 将市场规模实现为 `企业总数/148`（企业数占比），其余三项按题意计算；得到北京0.7287、辽宁0.0244、差值0.7042，输出 `0.70`。
+
+#### 错因（from LLM）
+
+- **主因（指标定义映射错误）**：题目“市场规模占全国总量的比重”应为营收占比；基线用企业数占比代理。因4项分别 min-max 归一化，市场规模口径改变了分布，末位省指数从0.0142变为0.0244，差值0.7145变0.7042（四舍五入0.70）。
+- 次因：利润字段多别名/多单位回退逻辑脆弱，但本题16省最终取值完整，不是主因。
+
+#### 分析
+
+错在“市场规模”这维的分子/分母都取成了企业数量，没取营业收入。
+分子在 regional_industry_status.csv（省级，建筑业）里：
+应该取：targetName == "营业收入金额合计"（各省营业收入，按 targetUnit 统一单位后当“市场规模”分子）。这个字段在库里是有的（只是各省单位不统一，有元/万元/千万元/百万元等）。
+基线实际取：targetName == "企业总数"（TC#25/26/27 代码里 provinces_data[province]['enterprise_count'] = value，最后算 market_size = enterprise_count / national_ec）。
+
+分母（全国，national_industry_status.csv）也一样：
+应该取：targetName == "营业收入金额合计"（全国建筑业营业收入总额，库里是 1,268,343 千万元）。
+基线实际取：targetName == "建筑业企业数量"（148）。
+所以它把“市场规模占全国总量比重”算成了“企业数占全国企业数比重”。
+
+### task_017_comprehensive_decision_hard_hard011
+
+#### 题目
+
+In 2022, a think tank was commissioned to study the impact of policy intervention on R&D behavior in the communication transmission equipment industry. The research design divides all enterprises with R&D investment ratio data records into two groups: one group from provinces that have appeared in policy release information with "Communication Transmission Equipment" related policy entries ("National" level entries do not count as provinces and are not included in either group); the other group from provinces that have never appeared in the above policy entries. After grouping, calculate the arithmetic mean of R&D investment ratio for each group respectively, then compute the difference between them (policy-covered provinces mean minus non-policy-covered provinces mean). This difference reflects the association between policy coverage and R&D intensity of communication transmission equipment enterprises within the jurisdiction. What is this difference in percentage points?
+
+输出要求：The answer should be a numeric value with 2 decimal places. A positive number indicates policy-covered provinces are higher; a negative number indicates non-policy-covered provinces are higher. Output only the number, without units or text. If relevant data cannot be found, please answer "No relevant data found"
+
+#### 正确执行流程（from LLM）
+
+1. 读 `policy_release_status.csv`，筛通信传输设备相关政策，直接用 `province` 列取唯一省份并排除“全国”。
+2. 读 `company_profile.csv` 筛通信传输设备业2022企业（bmCode+province）。
+3. 读 `company_operation_status.csv` 关联 bmCode，合并同义“研发投入占比”字段得到有效样本。
+4. 按省份是否在政策覆盖集合分组，分别算算术平均值。
+5. 计算有政策组均值-无政策组均值，输出 `4.9`。
+
+#### 基线实际执行流程（from LLM）
+
+- 未直接用 `province` 列，而是从 `targetName` 文本中手工解析“地方政策-机构名”映射省份（TC#16/18-20）；TC#23 事后补映射浙江，并把宁夏相关机构归入宁夏，最终覆盖集合含20省（含宁夏/江苏/浙江等不应计入项）。
+- 只取 `targetName=="研发投入占比"` 一个字段（TC#12/17/21/23），得到40家（最终用于计算40家）；TC#21 算出30/10家差值0.03，TC#23补省后36/4家差值2.27。
+- 未合并“研发投入比例/研发费用占比/研发支出占比”等同义字段。
+
+#### 错因（from LLM）
+
+- **主因（范围识别错误）**：应直接用 `policy_release_status.csv` 的 `province` 列，基线却解析 targetName 文本，导致省份集合错误（漏/错纳）。
+- **主因并列（同义字段未合并）**：只取“研发投入占比”使有效样本从117家缩到40家，分组均值严重失真。
+- 两者叠加得到2.27，偏离4.9。
+
+#### 分析
+
+policy_release_status.csv 省份识别错：应该直接用 province 列，筛 industry 含“通信传输设备业”后按省去重（排除空/全国）得到 17 个省：上海、云南、北京、四川、安徽、山东、广东、新疆、江西、河南、海南、湖北、湖南、福建、贵州、重庆、陕西。基线没用 province 列，去解析 targetName 文本（“地方政策-机构名...”），结果漏/错纳了省份（它后面还手工补了浙江、把宁夏也算进去了，最后变成 20 个）。
+
+company_operation_status.csv 研发投入占比字段没合并：只取了 targetName=="研发投入占比"，2022 年通信传输设备业只有 40 家。实际上同义字段还有 研发投入比例(31)、研发费用占比(27)、研发支出占比(19)，合并后去重是 117 家有效企业（和 gold 的 117 家一致）。样本缩得太狠，分组均值就歪了。
+
+### task_020_comprehensive_decision_hard_hard014
+
+#### 题目
+
+In 2022, a technology innovation fund evaluated the "R&D-patent conversion" full-chain efficiency of the consumer electronics and electrical industry across provinces, seeking to identify the province with optimal conversion efficiency (only provinces with valid enterprise count >= 3 are included). What is the R&D-patent conversion efficiency value of that province? (R&D-patent conversion efficiency = sum of annual Chinese invention patent grants / sum of annual Chinese invention patent applications × R&D output density; R&D output density = sum of annual Chinese invention patent applications / sum of R&D investment amount (100 million yuan))
+
+输出要求：The answer should be a numeric value with 2 decimal places. Output only the number, without units or text. If relevant data cannot be found, please answer "No relevant data found"
+
+#### 正确执行流程（from LLM）
+
+1. 在 `company_profile.csv` 筛消费电子及电气业2022企业。
+2. 在 `company_operation_status.csv` 关联提取三项指标，保留三项均非空企业。
+3. 按省分组，仅保留有效企业数>=3的省份。
+4. 省内汇总申请/授权/研发投入（亿元）后计算研发产出密度与转化效率。
+5. 取最高省（山东47.29）。
+
+#### 基线实际执行流程（from LLM）
+
+- 直接走 `regional_industry_status.csv` 省级合计指标（TC#4-24），查找 `年度中国发明专利授权数合计/申请数合计/研发投入*合计/企业总数`。
+- 研发投入字段不统一，基线按优先级回退（金额合计/总额合计/合计/支出金额合计）并手工硬编码10个省（广东、北京、江苏、上海、安徽、四川、浙江、湖南、香港、山东）计算（TC#20-25）。
+- 未做企业级profile+operation_status join，未做“三字段均非空”过滤，未做“有效企业数>=3”筛选；也遗漏了河北/河南/辽宁等有数据省份，却纳入香港。
+- 结果山东47.156147，输出 `47.16`。
+
+#### 错因（from LLM）
+
+- **主因（聚合层级/约束跳过）**：题目要求企业级有效样本过滤+有效企业数>=3；基线直接用省级合计且硬编码省份集合。
+- **次因（字段口径拼装）**：研发投入合计字段名/单位混用，且与企业级有效样本汇总口径不一致，导致山东数值47.16偏离47.29。
+
+#### 分析
+
+也就是答案本来在 company_profile.csv / company_operation_status.csv 但我们的项目找的是regional_industry_status.csv 对吗？
+
+### task_021_comprehensive_decision_hard_hard015
+
+#### 题目
+
+In 2022, a provincial government evaluated the comprehensive financial health of real estate enterprises to decide which provinces (where the province has an effective enterprise count >= 3) should face strengthened risk supervision for real estate firms. What is the health score of the province with the lowest financial health? (Financial health = Profitability score × 0.4 + Solvency score × 0.3 + Growth capability score × 0.3; Profitability is measured by the average net profit margin of enterprises in that province, where net profit margin = net profit amount / operating revenue amount; Solvency is measured as 1 − the arithmetic mean of enterprises' asset-liability ratio in that province / 100; Growth capability is measured as the median of enterprises' year-over-year change in operating revenue in that province / 100; each indicator is min-max normalized across all valid provinces before being substituted into the formula.)
+
+输出要求：The answer should be a numerical value with 2 decimal places. Output only the number without units or text explanation. If relevant data cannot be found, please answer "No relevant data found"
+
+#### 正确执行流程（from LLM）
+
+1. 从 `company_profile.csv` 筛房地产业2022企业295家。
+2. 从 `company_operation_status.csv` 取四类指标并合并同义字段名，统一单位。
+3. 保留营收>0且净利润/资产负债率非空记录（295行）；不额外按资产负债率剔除异常值。
+4. 按省统计有效企业数，保留>=3的17个有效省份。
+5. 计算原始指标：盈利能力=省内净利润率算术平均；偿债能力=1-省内资产负债率算术平均/100；成长能力=省内营收同比变动中位数/100。
+6. 在17个有效省份内 min-max 归一化后加权（0.4/0.3/0.3），取最低（北京0.0713）输出 `0.07`。
+
+#### 基线实际执行流程（from LLM）
+
+- 只固定使用 `净利润额/营收金额/资产负债率/营业收入同比增减幅`（TC#6/8/15），双字段（净利润额+营收金额）同时非空仅6家（TC#12/15/40/59），盈利能力可算省份仅5个。
+- 将“有效企业数>=3”理解为“有任一指标记录的企业数>=3”（TC#51，14省），再与可算盈利能力省份取交集后仅5省可比。
+- 发现北京企业资产负债率80518.87%、上海-57.17%后，将资产负债率过滤为0-100（TC#38/42/46/52/61），改变了样本语义。
+- 多次试算（TC#35-62）后选定“单企净利率均值+偿债率0-100过滤+按指标各自可用省份归一化”方案，得到香港最低0.256429，输出 `0.26`。
+
+#### 错因（from LLM）
+
+- **主因（同义字段未合并+样本崩塌）**：净利润/营收同义字段未合并，导致6家可算盈利能力样本，覆盖远低于应有17省。
+- **次因（约束理解偏差）**：“有效企业数>=3”与资产负债率异常值处理均偏离题目/gold口径。
+- **过程表现**：在错误小样本上反复调参式试算，未回头修正取数字段。
+
+#### 分析
+
+题目要的四类指标（来自 company_operation_status.csv）
+- 盈利能力：净利润金额 / 营业收入金额（净利润率）
+- 偿债能力：资产负债率
+- 成长能力：营业收入同比变动（中位数）
+- 范围：company_profile.csv 里 2022 年房地产业企业，省内有效企业数 >= 3 的省参与归一化
+
+基线实际取的（TC#6/8/15）
+- 利润只取 净利润额（48家有值）
+- 营收只取 营收金额（43家有值）
+- 两者同时有的只有 6 家（所以盈利能力几乎没法算）
+- 成长只取 营业收入同比增减幅（103家），没合并 营收同比增减幅（64家，合并后167家）
+- 负债率取 资产负债率（这一个名字本身是对的）
+
+库里实际同义字段（2022房地产业）
+- 净利润类：净利润额 48、净利润金额 110、净利润 50（合并 208 家）
+- 营收类：营收金额 43、营业收入金额 117、营业收入 49（合并 209 家；和净利润类同时有 145 家）
+- 成长类：营业收入同比增减幅 103、营收同比增减幅 64（合并 167 家）
+
+总的来说，字段名没按题目语义去对（该取“净利润金额/营业收入金额”，却取了“净利润额/营收金额”），也没做同义合并。
+
+### task_023_comprehensive_decision_hard_hard017
+
+#### 题目
+
+In 2022, in the chemical raw materials and chemical products manufacturing industry covered by the Implementation Plan for "Three Products" in Raw Materials Industry, Hualu Runyuan Technology Co., Ltd. plans to restore profitability through product upgrade and price increases. After implementing the "Three Products" reforms, the company can obtain two types of certain profit improvements: one from process and quality improvement, equal to 1.5% of that year's operating revenue; the other from special support and subsidies. Assuming sales volume is unchanged, price increases have no effect on costs, and the goal is to bring net profit exactly to zero, find the minimum price increase rate required based on the company's 2022 operating data and policy information.
+
+输出要求：Answer format: minimum price increase rate. Four decimal places. Output the number only, no percent sign or text. If relevant data cannot be found, answer "No relevant data found".
+
+#### 正确执行流程（from LLM）
+
+1. 在 `policy_resource.csv` 找到“三品”实施方案，确认专项补贴5,000,000元。
+2. 在 `company_profile.csv` 定位华鲁润源（bmCode=100639，行业匹配）。
+3. 在 `company_operation_status.csv` 取2022营收/净利润并换算为元：营收664,310,105.79元，净利润-109,823,137.00元。
+4. 计算确定性增益=营收*1.5% + 5,000,000 = 9,964,651.59 + 5,000,000 = 14,964,651.59元。
+5. 仍需弥补亏损=109,823,137.00 - 14,964,651.59 = 94,858,485.41元。
+6. 最低提价率=94,858,485.41/664,310,105.79*100%=14.2792，输出 `14.2792`。
+
+#### 基线实际执行流程（from LLM）
+
+- 成功定位政策（TC#2/4命中三品方案及500万元）与公司（TC#5 bmCode=100639，TC#15取到2022营收/净利润）。
+- TC#10 计算：`Price increase rate: 0.14279247686404833`、`Price increase rate (4 decimals): 0.1428`、`Price increase rate percent: 14.2792%`。
+- TC#17 再次确认 0.1427924769/0.1428，但最终答案输出 `0.1428`。
+
+#### 错因（from LLM）
+
+- **主因（答案尺度/格式错误）**：数值推导正确（14.2792%），但题目要求“保留4位小数，仅输出数字，不带%或文字”，gold为 `14.2792`；基线却输出小数比例 `0.1428`（差100倍）。属于提交尺度错误，非数据/公式错误。
+
+#### 分析
+
+最后一步输出尺度写错。
+
+### task_373_hypothesis_verification_hard_hard001
+
+#### 题目
+
+In 2022, a strategic consulting firm was commissioned by a provincial government to quantitatively rank the comprehensive attractiveness of pharmaceutical manufacturing across provinces, in order to identify priority target regions for attracting leading enterprises. The company designed a four-dimensional weighted scoring system: four original indicators—enterprise agglomeration level (weight 30%), R&D expenditure as a share of revenue (weight 30%), regional policy coverage intensity (weight 20%), and R&D human resource penetration rate (weight 20%)—were normalized (min-max) and then weighted to produce a composite score. Among these, agglomeration level is measured by the proportion of enterprises in each province to the national total in pharmaceutical manufacturing; policy intensity is measured by the ratio of relevant policy items in each province to the total number of relevant policies nationwide; and human resource penetration rate is the total number of R&D personnel in each province divided by total employees. What is the specific composite score value of the province with the highest weighted composite score after normalization across provinces?
+
+输出要求：The answer should be a numerical value with 2 decimal places. Output only the number, without units or text. If relevant data cannot be found, please answer "No relevant data found"
+
+#### 正确执行流程（from LLM）
+
+1. 用 `policy_release_status.csv` 界定医药相关地方政策范围。
+2. 在 `policy_resource.csv` 中按标题条件识别地方生物医药“发展/促进”政策，得到政策省份集合。
+3. 在 `company_profile.csv` 筛2022医药制造业企业。
+4. 在 `company_operation_status.csv` 提取两项指标并按 bmCode 合并，保留两指标齐全企业。
+5. 按政策省份分组，分别计算 Spearman 相关系数并求差值（有政策-无政策）。
+
+#### 基线实际执行流程（from LLM）
+
+- 直接在 `policy_resource.csv` 按标题找“生物医药+发展/促进”，得到10条政策/8省（TC#9-10,17），未先用 `policy_release_status.csv` 做医药行业范围约束。
+- 取2022医药制造业企业473家（TC#7-8），从 operation_status 提取两指标后仅271家匹配到至少一项、70家两项齐全（有政策34/无政策36，TC#11-13,25）。
+- TC#14 scipy缺失后手写 Spearman；TC#18 发现极端值（康盛安健：研发投入占比6339.07、营收增减幅23523.81），TC#22 试算剔除后变化明显但最终保留。
+- 最终输出 `["0.0396","-0.2591","0.30"]`。
+
+#### 错因（from LLM）
+
+- **主因（样本覆盖不足）**：最终仅70家齐全样本（34/36），远低于gold口径417家（200/217），相关系数偏离。
+- **次因（筛选链路偏差）**：跳过 `policy_release_status.csv` 的医药政策范围约束，直接全库标题匹配，政策省份集合与gold口径不一致。
+- 数值处理风险：极端值保留影响结果，但在样本/分组已偏离的前提下非首要主因。
+
+#### 分析
+
+题目要求
+- 在 policy_release_status.csv 里先界定医药相关政策范围，再到 policy_resource.csv 找“地方生物医药产业发展促进政策”（标题含“生物医药”，且含“发展/促进”），确定政策省份。
+- 在 company_profile.csv 取 2022 医药制造业企业；在 company_operation_status.csv 取“研发投入占比”“营业收入同比增减幅”两项齐全的企业，分两组算 Spearman 并求差值。
+
+基线实际做的（outcome.json）
+- 政策省份筛选跳步（TC#9/10/17/18）
+  - 直接在 policy_resource.csv 按标题“含生物医药且含发展/促进”匹配，没先用 policy_release_status.csv 做医药政策范围约束。
+  - 结果拿到 8 省（广东/云南/浙江/江苏/安徽/天津/上海/山东），还混入了发布时间 2023 的政策（如深圳 2023-01-31 那条）；与 gold 的政策省份集合不一致，分组从源头偏了。
+
+指标字段要合并同义名（关键）
+- 研发投入：研发投入占比 / 研发投入比例 / 研发费用占比 / 研发支出占比（合并后 424 家有值）
+- 营收同比：营业收入同比增减幅 / 营收同比增减幅 / 营业收入同比变化率 / 营收同比变动幅度（合并后 429 家有值）
+基线只用了 研发投入占比 + 营业收入同比增减幅 两个名字，所以只剩 70 家。
+
+### task_380_hypothesis_verification_hard_hard008
+
+#### 题目
+
+In 2022, a private equity institution sought to identify high-quality provinces in the electricity, heat, gas and water production and supply industry that combine growth potential, market undervaluation, and innovation resilience. The screening logic has three layers: The first layer requires that the median year-over-year change in operating revenue of enterprises within the province be positive (>0%), to exclude regions where revenue is already shrinking; The second layer, based on the first layer results, further requires that the province's market valuation level be relatively low, i.e., the P/S ratio of all enterprises in the province must be lower than the median P/S ratio across all provinces nationwide (national median is calculated from the provincial P/S ratio series); The third layer adds an innovation requirement, i.e., the mean R&D investment ratio of enterprises in the province must be higher than the mean of all enterprises in the industry with R&D investment ratio records. How many provinces satisfy all three conditions simultaneously?
+
+输出要求：The answer should be an integer. Output only the number, without units or text. If relevant data cannot be found, please answer "No relevant data found"
+
+#### 正确执行流程（from LLM）
+
+1. 在 `policy_release_status.csv` 筛半导体行业地方政策范围。
+2. 在 `policy_resource.csv` 识别真正专门针对IC/半导体且含专项措施的政策，确定省份集合。
+3. 在 `company_profile.csv` 筛2022中国内地半导体企业（排除港澳台）。
+4. 在 `company_operation_status.csv` 取利润/收入并统一单位，保留完整且营收非零企业。
+5. 按企业计算利润率，分组求均值并输出差值。
+
+#### 基线实际执行流程（from LLM）
+
+- 企业范围识别正确：内地半导体160家（TC#12）。
+- 财务取数：先查 yearly_status 因bmCode口径不一致仅匹配1行（TC#13-15）；转 operation_status 用“营业利润金额/营业收入金额”匹配104家有记录、仅27家两项齐全（TC#16-21,38-39）。
+- 政策识别：通过标题/内容关键词得到广东/浙江/上海/安徽4省（TC#22-36,40,45），省份集合与gold一致（虽具体政策ID与gold文本存在版本差异）。
+- 基于27家（有政策17/无政策10）计算个体利润率简单平均，得-4.445% / 18.117% / -22.562%（TC#28/34）。
+
+#### 错因（from LLM）
+
+- **主因（样本崩塌）**：160家应完整样本仅取到27家两项齐全，导致均值严重偏离（[-4.45,18.12,-22.56] vs [7.02,16.33,-9.31]）。
+- **次因（口径/补数策略不足）**：发现 yearly_status 不可对齐后放弃，未系统合并 operation_status 中同义利润/收入字段或其他可用表；也未对“27家<<160家”异常做纠偏。
+- 政策省份集合本次碰巧与gold一致，不是主因。
+
+#### 分析
 
 ### 
 
@@ -178,6 +440,4 @@ In 2022, when a research institution was reviewing the implementation effectiven
 #### 错因（from LLM）
 
 #### 分析
-
-
 
