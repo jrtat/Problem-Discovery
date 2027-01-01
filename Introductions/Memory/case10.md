@@ -1,6 +1,4 @@
-# Case10：SMMBench（多源多模态记忆问答基准）
-
-
+# Case10：SMMBench
 
 ## 1. 这个基准是什么
 
@@ -18,7 +16,7 @@
 - `Function_Call`：不直接答事实，而是输出“下一步该调什么工具、参数是什么”的 JSON 计划。
 - `Other`：其他类型（数量较少）。
 
-本地基准位置：`Benchmarks/case10/SMMBench/`（`Dataset/Samples/` 放题目和语料，`Dataset/Images/` 放图片，`evaluation/` 放官方评测代码）。
+本地基准位置：`SMMBench/`（`Dataset/Samples/` 放题目和语料，`Dataset/Images/` 放图片，`evaluation/` 放官方评测代码）。
 
 ## 2. 基准要求智能体能访问的数据有哪些？我们的基线实际能访问哪些？有没有区别？
 
@@ -124,3 +122,33 @@ Function_Call 题里会给“候选工具列表”，但那是**题目里让模�
 - 保存原始回答、判分结果和轨迹，便于复盘。
 
 需要说明的是：我们这条链路是“DSH 直接读原始语料+图片”的适配方式，不是官方仓库里的某个 memory/RAG baseline 原样复现；但**判分标准**按官方 checker 对齐。
+
+## 5. 其他问题
+
+### 关于 SMMBench 的一些介绍
+
+论文的写法是：agent 逐条观察来源里的 item，维护外部记忆状态 $M_{t+1}=\Phi(M_t,o_t)$；所有来源灌完后，用问题触发检索 $M_{ret}=R(M_T,q)$，再把召回内容和问题交给 backbone LLM 生成答案。
+
+**具体怎么更新、怎么检索，留给每个被测记忆系统自己实现。**
+
+官方 baseline 分三种做法：
+- **long_context_vlm**：没有独立记忆库，整段对话历史直接拼进 prompt/上下文，靠 token 预算截断。这里的「记忆」就是上下文窗口。
+- **RAG 系**（universal_rag、hmrag、vrag 等）：把来源序列化成可检索单元（chunk、caption、多模态记录），建外部索引/向量库，检索 top-K 后再拼进上下文。这里的「记忆」是外部检索索引。
+- **memory 系**（mem0、memgpt、mirix、memverse、omnisimplemem、MemEngine 等）：把对话、文件、证据对象 replay 进各自的 memory interface（有的存文本摘要，有的存结构化记录，有的用 Qdrant / Letta / 独立服务），再通过各自的 recall 机制取出来。这里的「记忆」是外部记忆存储。
+
+所以「按时间顺序灌进记忆」在论文里指：不同来源的对话 turn 按 timestamp 合并成一条全局观察流，顺序喂给目标记忆系统；非对话来源也按指定时间位置插入。代码里 `time_sequential_RAG` / `time_sequential_memory` 按全局时间戳迭代；`overall_context` 则是按文件拼接顺序把整段上下文喂给 VLM。
+
+### 我们基线的适配层
+
+我们自己的 baseline 把会话的json文件，以及相关图片复制到工作区。做题主要靠写powershell命令来获知信息（`ls`、`grep`）
+
+以及如果有把png转jpg的事，那是基线适配层干的（“SMMBench 原数据里不少 `.png` 实际是 JPEG 字节。`normalize_image_workspace()` 会嗅探 magic bytes，在工作副本里把图片改成正确后缀（如 `.png` → `.jpg`），并同步改写 `work/data` JSON 里的 `image_path` 引用；原始数据集不动，通常不重新编码（只有不支持的格式才用 Pillow 转码）”）。
+
+### 冲突时该采信哪个源
+
+**论文的意图是：模型自己从上下文里分析「时间状态」或「权威层级」，没有额外规则或标签。** 原文说冲突消解要「reasoning over their different authority levels or time states」，Appendix D.3 说「correct prioritization of the updated or authoritative source」。官方 prompt 并没有写「优先新证据」或「信任某个说话人」；long_context_vlm 的 prompt 只说用对话和图片里的信息，HMRAG 的 expert prompt 只说证据矛盾时仍给出最有根据的答案。`gold/mis` 标注只用于判分和分析，不会告诉被测系统哪条是错的。
+
+SMMBench 有两类比较值得单独说的不一致：
+- 给出一个与常识相悖的事实作为标准答案，论文的意思是要考察，当给出一个与事实相悖的信息时，智能体能不呢记得住。（模型不能联网，但有训练时喂的知识）
+- 在聊天过程中给出一张图片（假设这张图片是乐队 A，比如 Blur），然后在聊天过程中，大伙都把他当乐队B （比如 The Beatles）聊，这种时候如果直接无视图片，就当作他是 The Beatles，一般能做题。这类按照论文的说法设置这种冲突是一种效果。
+
