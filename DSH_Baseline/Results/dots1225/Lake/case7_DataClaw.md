@@ -61,7 +61,7 @@
 
 1. 没有读懂自然语义暗示：题目的限制没有直白地给出，而是暗含在句子中（这种很少，但很恶心）。
 
-2. 没有遵守题目要求：没有看懂较为复杂的自然语言要求。
+2. 题目要求过于复杂：没有看懂较为复杂的自然语言要求，或因为要求复杂，越算越乱导致超时。
 
 举例：
 
@@ -69,7 +69,7 @@
   - 只看下面这句，所有省都满足（因为单是国家政策就不知 3 个）“To identify such "policy-heavy, low-return" provinces, the institution planned to analyze separately those provinces with a relatively large number of policies (including national-level policies, totaling 3 or more)”
   - 而答案则是先筛选掉了所有没有单独省内政策的省，这只能从“it found that although some provinces had issued many support policies, the profitability of enterprises within their jurisdictions was not ideal. ”这句来解释。
 
-2. 举例来说，某题题目中的“已发布专门涉及建材行业绿色转型内容的省级碳达峰或节能减排专项实施方案的省份”，可拆成
+2. 举例来说，某错题题目中的“已发布专门涉及建材行业绿色转型内容的省级碳达峰或节能减排专项实施方案的省份”，可拆成
   - 去哪找：要判断“内容专门涉及…”，只有 policy_resource.csv 有 title/content 全文；policy_release_status.csv 只是统计数。
   - “非金属矿物制品业/建材行业”相关：先在 policy_resource.csv 里筛 industry 含“非金属矿物制品业”的政策（把政策先圈到这个行业语境里）。
   - “省级…”：province 有值、地方政策（不是中央层面泛发）。
@@ -666,38 +666,216 @@ At the end of 2022, semiconductor industry analysts modeled 2023 scenarios: reve
 
 > 错因3
 
-### 
+### task_476_risk_assessment_hard_hard008
 
 #### 题目
 
+In 2022, suppose the chemical raw materials and chemical products manufacturing industry faces dual pressure in 2023: environmental protection investment must increase by an amount equivalent to 8% of operating revenue, and raw material price increases lead to a 10% increase in existing costs. If existing costs account for 75% of operating revenue, among enterprises in this industry in Jiangsu Province, how many enterprises will have negative new operating profit?
+
+输出要求：Answer format: integer. E.g. 15. If relevant data cannot be found, please answer "No relevant data found"
+
 #### 正确执行流程（from LLM）
+
+1. 在 `company_profile.csv` 筛江苏省化学原料和化学制品制造业企业55家。
+2. 在 `company_operation_status.csv` 取营收/利润（核对完整性）。
+3. 按题设公式逐家计算新营业利润。
+4. 统计新营业利润<0的企业数，输出 `0`。
 
 #### 基线实际执行流程（from LLM）
 
+- 正确筛出55家江苏化学原料和化学制品制造业企业（TC#5-7）。
+- 从 operation_status 取到营收/利润并做单位换算（TC#8-15）。
+- TC#15/18/19 采用公式 `additional_cost = revenue*(0.10*0.75 + 0.08)=revenue*0.155`，`new_profit = old_profit - additional_cost`，判定 `old_profit_margin < 15.5%` 即为负。
+- 得到41家负利润，输出 `41`。
+
 #### 错因（from LLM）
+
+- **主因（公式/题意建模错误）**：题目给的是“现有成本占营收75%，原材料涨价使现有成本上升10%，环保投入新增=营收8%”。正确新利润=营收-营收*75%*1.1-营收*8%=营收*9.5%。基线却把15.5%营收直接从“原营业利润”中扣除（`原利润-0.155*营收`），混用了“原利润对应的真实成本结构”与“题设75%成本结构”，改变了题意。企业范围正确（55家），错误纯在公式。
 
 #### 分析
 
-### 
+简单来说，模型按照自己对现实世界的概念理解带入到这题上了，没有按照题目给的约束来。
+
+具体来说，题目给的 75%/10%/8% 是一个假设场景的完整口径（按这个口径重算新利润）；基线却把它当成“在真实报表原利润上追加两个增量”，于是同时用了两套口径：真实企业自己的 old_profit，加上题目假设的 75%成本占比。这两套只有在“原成本刚好=75%营收”时才等价，但题目没给这个条件。
+
+> 错因4
+
+### task_481_risk_assessment_hard_hard013
 
 #### 题目
 
+In 2022 regional data for the general purpose equipment manufacturing industry, for the province with the highest total government reward and subsidy funds: comprehensively rate its industrial competitiveness along two strategic dimensions. "Industrial Upgrading Capacity" combines the province's average rank across three sub-indicators (R&D investment growth rate, year-on-year change in Chinese patent applications, R&D personnel share); "Industrial Base" combines the province's average rank across three sub-indicators (total enterprises, total operating revenue, subsidy efficiency = total operating revenue / total government subsidies). The overall comprehensive performance rank is the average of the two dimension ranks. Answer only: Can this province's comprehensive industrial performance rank among the top 5 nationally?
+
+输出要求：Answer format: "Yes" or "No". If relevant data cannot be found, please answer "No relevant data found"
+
 #### 正确执行流程（from LLM）
+
+1. 在 `regional_industry_status.csv` 筛通用设备制造业2022记录。
+2. 取“政府奖励资金、补贴合计”，按 targetUnit 统一换算后找最高省。
+3. 提取6个子指标并统一口径/单位：研发投入增长率、专利申请同比变化（按数据可用口径）、研发人员占比、企业总数、营业收入总额、补贴效率。
+4. 各指标降序排名，计算两维平均名次与综合名次。
+5. 判断综合名次是否<=5，输出 Yes/No。
 
 #### 基线实际执行流程（from LLM）
 
+- TC#9 直接按“政府奖励资金、补贴合计”的原始 value 排序（未读/换算 targetUnit），得到广东529,317,600、河南209,470,000…上海246.6524，误判广东最高。
+- 后续围绕广东查研发增速/专利同比变化等字段（TC#10-70），大量搜索无果（缺专利同比变化字段）；未回头校验“最高补贴省”是否受单位影响。
+- 最终放弃并输出 `No relevant data found`。
+
 #### 错因（from LLM）
+
+- **主因（A单位未归一 -> D对象识别错误）**：补贴字段单位混杂（广东=元，上海=千万元=2,466,524,000元）。基线按原始value排序误选广东为最高补贴省，后续全部分析对象错误。
+- **次因（C收敛失败）**：在错误对象上反复搜索缺失字段，未回溯首步单位问题，也未基于可用字段完成可证成的替代排名；最终“未找到相关数据”与gold `No` 不符。
 
 #### 分析
 
-### 
+题目要的
+- 先在 regional_industry_status.csv 找通用设备制造业（2022）里“政府奖励资金、补贴合计”最高的省；
+- 再对该省算两维平均名次（产业升级能力=研发投入增速/专利申请同比变化/研发人员占比；产业基础=企业数/营收总额/补贴效率），看综合名次是否进前5，回答 Yes/No。
+
+基线实际走歪点（outcome.json）
+- TC#10 排序时只看 value，没看 targetUnit：
+- 它看到 广东 5.293176e+08、河南 2.095437e+08 … 上海 2.466524e+02，就判定广东最高。
+- 但单位不统一：广东这条是元（529,317,600 元），上海那条是千万元（246.6524 千万元 = 2,466,524,000 元）。真实最高是上海（gold 也是上海）。
+起点对象错了后，后面一直围着广东查字段（TC#12/13/70/71…），还卡在“专利申请同比变化”字段找不到上；没回头检查第一步单位。最终放弃，输出 No relevant data found。
+
+> 错因1
+
+### task_010_comprehensive_decision_hard_hard004
 
 #### 题目
 
+In 2022, a provincial development and reform commission, when reviewing the effectiveness of fiscal subsidies for the chemical raw materials and chemical products manufacturing industry, needed to identify enterprises with misallocated subsidy resources. Specifically, analysts must first define the scope: only examine enterprises located in provinces that have policy entries for "Chemical Raw Materials and Chemical Products Manufacturing" in the policy release status data; then use the industry-wide median of government subsidies and the median operating profit margin (profit margin = operating profit ÷ operating revenue × 100%) as dual thresholds to identify "capital misallocation" enterprises—those that simultaneously have "subsidy amount above the industry median" but "profit margin below the industry median". Among the valid enterprises in the policy-covered provinces, what is the proportion of capital misallocation enterprises as a percentage of total valid enterprises in those provinces (express the result as a percentage with 2 decimal places, without the % symbol)?
+
+- 输出要求：The answer should be a percentage value with 2 decimal places. Output only the number, without the % symbol or text. If relevant data cannot be found, please answer "No relevant data found"
+
 #### 正确执行流程（from LLM）
+
+1. 在 policy 表筛化工原料和化学制品制造业有政策条目的省份；
+2. 在 company_profile 定位这些省份该行业企业；
+3. 在 company_operation_status 取2022政府奖励和补贴、研发支出占比/研发投入占比、净利润，并统一单位；
+4. 筛补贴>=500万元且R&D/净利润均有数据的企业；
+5. 按省算R&D 25分位数，统计“高补贴、低R&D、亏损”企业占比。
 
 #### 基线实际执行流程（from LLM）
 
+- 81次tool_calls，1203.44s超时，无答案。
+- outcome尾部可见仍在反复用 python/pandas 读取 `company_profile.csv` / `company_operation_status.csv` 做筛选与计算（最后5次均为bash python）。
+
 #### 错因（from LLM）
 
+**主因（超时未收敛）**：任务链路长（政策筛省+企业级多指标+省内分位数），基线在大表反复试算未收束，耗尽1200s未产出最终答案。
+
 #### 分析
+
+因为没有做同义合并，所有一直拼不起答案，最终死于超时。
+
+> 错因2
+
+### task_408_industry_planning_hard_hard007
+
+#### 题目
+
+就2022年中国大陆软件和信息技术服务业的人才规模格局而言，若设定如下政策导向假设（仅含软件和信息技术服务业存续企业数量达到5家及以上门槛的中国大陆省份，港澳台数据不纳入计算）：凡已正式出台软件产业高质量发展专项政策的省份，其企业员工总量可沿现有轨道持续扩张，年增速以该省各企业雇员同比增减幅的中位数+13%为准；而对于尚未出台此类专项政策的省份，因政策引领欠缺导致人才吸附力不足，员工扩张速度将缩减至现有增速的一半。在这一情景设定下以3年复合增长推算至2025年，哪个省份在员工总量省际排名中实现了最大幅度的正向位次变动？请一并报告该省届时预计的从业人员总规模。
+
+- 输出要求：依次回答省份名称和预计员工总人数。员工总人数保留2位小数，单位为万人。如["四川省", 2.58]。如果无法找到相关数据，请回答"未查询到相关数据"
+
+#### 正确执行流程（from LLM）
+
+1. 筛大陆软件和信息技术服务业企业>=5的省份；
+2. 识别出台软件产业高质量发展专项政策省份；
+3. 取各省员工总量基数与企业雇员同比增减幅中位数；
+4. 按有/无政策规则调整增速，3年复合增长到2025；
+5. 比较2022与2025排名跃升并输出省份与预计员工总人数（万人）。
+
+#### 基线实际执行流程（from LLM）
+
+- 97次tool_calls，1203.53s超时，无答案。
+- 尾部仍在查 policy_resource、拼接省份数据并做 pandas 计算（含 policy 文本检索与数据框构造）。
+
+#### 错因（from LLM）
+
+**主因（超时未收敛）**：政策识别+企业样本+增速计算链路长，基线反复检索与构造数据框，未在时限内收敛到最终答案。
+
+#### 分析
+
+死在了第一步“筛大陆软件和信息技术服务业企业>=5的省份”
+
+题目这个限定比较复杂，智能体一直没有敲定。
+
+> 错因4
+
+### task_413_industry_planning_hard_hard012
+
+#### 题目
+
+2022年，在中国大陆医疗仪器设备及器械制造业中（仅统计仪器仪表制造业企业不少于3家的中国大陆省份，不含港澳台），假设出台了医疗器械产业高端化（适用于医药制造和仪表仪器）发展专项政策的省份，其企业净利润增速在未来3年额外提升5个百分点，而未出台此类政策的省份净利润增速衰减20%，到2025年净利润总额排名上升幅度最大的省份是哪个（增速使用各省份企业净利润同比增减幅的中位数；增长方式为3年复合增长）？其预计净利润总额是多少亿元？
+
+- 输出要求：依次回答省份名称和预计净利润总额。净利润总额保留2位小数。如["安徽省", 6.92]。如果无法找到相关数据，请回答"未查询到相关数据"
+
+#### 正确执行流程（from LLM）
+
+1. 筛大陆仪器仪表制造业企业>=3省份；
+2. 识别出台“医疗器械产业高端化…”专项政策省份；
+3. 取各省净利润总额与净利润同比增减幅中位数；
+4. 按有/无政策规则调整增速并3年复合增长；
+5. 比较排名跃升，输出省份与2025净利润总额（亿元）。
+
+#### 基线实际执行流程（from LLM）
+
+- 70次tool_calls，1203.91s超时，无答案。
+- 尾部在 policy_resource/policy_release_status 中搜索“高端化发展专项/医疗器械产业高端化”并查看 profile/industry 表（grep+read+awk），仍未形成最终计算。
+
+#### 错因（from LLM）
+
+- **主因（超时未收敛）**：政策关键词定位与省份/行业口径筛选耗时，基线在检索与字段确认阶段反复试探，未进入稳定计算并产出答案。
+
+#### 分析
+
+这题要做的事其实分两半：
+A) 找到哪些省出台了“医疗器械产业高端化（适用于医药制造和仪表仪器）发展专项政策”；
+B) 在大陆医疗仪器设备及器械制造业、且仪器仪表制造业企业数>=3的省份里，用净利润同比增减幅中位数做3年复合增长，按有/无政策调增速，看2025排名跃升。
+
+基线大量时间在 policy_resource.csv / policy_release_status.csv 里反复搜关键词：医疗器械产业高端化、高端化发展专项、高端+医疗器械+专项 等（TC#49/57/60/62/65/66/67/69），结果要么空、要么命中不相关政策。
+它把“题目给的政策名称”当成了必须在库里精确匹配到的字符串；没命中就一直换关键词，没转去先把 B 部分的确定信息算出来（候选省份、净利润总额、增速中位数）。
+到后面才去看 company_profile / regional_industry_status（TC#68/70），时间已经不够了。
+根子还是没有“先锁定可确定口径、再处理不确定口径”：政策识别这一步没收敛，就阻塞了整题。
+
+> 错因4
+
+### task_415_industry_planning_hard_hard014
+
+#### 题目
+
+2022年，在中国大陆消费电子及电气业中，假设出台了电子信息产业集群培育专项政策的省份（仅统计消费电子及电气业企业不少于5家的中国大陆省份，不含港澳台），其企业净利润增速在未来3年额外提升8个百分点，而未出台此类专项政策的省份净利润增速衰减至当前水平的50%（净利润增速取各省份企业净利润同比增速的中位数；增长方式为3年复合增长），到2025年，在2022年净利润总额排名处于后半段（排名靠后一半）的有政策省份中，排名提升幅度最大的是哪个省份？其预计净利润总额是多少亿元？
+
+- 输出要求：依次回答省份名称和预计净利润总额。净利润总额保留2位小数。如["江西省", 45.82]。如果无法找到相关数据，请回答"未查询到相关数据"
+
+#### 正确执行流程（from LLM）
+
+1. 筛大陆消费电子及电气业企业>=5省份；
+2. 识别出台电子信息产业集群培育专项政策省份；
+3. 取净利润总额与净利润同比增速中位数；
+4. 按规则调增速、3年复合增长；限定2022净利润总额排名后半段且有政策的省份，比较排名提升幅度并输出。
+
+#### 基线实际执行流程（from LLM）
+
+- 59次tool_calls，1206.90s超时，无答案。
+- 尾部仍在读取 company_profile/operation_status 与 regional_industry_status/detail/yearly 做数据拼接（pandas），未给出最终答案。
+
+#### 错因（from LLM）
+
+**主因（超时未收敛）**：多条件筛选（企业数门槛+政策识别+后半段+有政策+排名跃升）叠加，基线在数据拼接阶段耗尽时限。
+
+#### 分析
+
+这题约束叠得多：大陆消费电子及电气业、省份企业数>=5、出台“电子信息产业集群培育专项政策”、净利润同比增速中位数、3年复合增长、还要限定“2022净利润总额排名后半段且有政策”的省份比排名跃升。
+
+基线轨迹（59次 tool call，1200s 超时，无答案）：
+
+政策口径不稳：在 policy_resource/policy_release_status 里按“电子信息/集群培育/专项政策”搜（TC#25/33），没锁定最终省份集合。
+数据源来回切：先用 company_profile+company_operation_status 走企业级（TC#41/55），又去 regional_industry_status 拿省级净利润/增速中位数（TC#49-54），再查 regional_industry_yearly_status / detail（TC#56-59）。
+遇到缺口就换路：发现福建/湖北/江西在 regional 表里没有净利润指标（TC#53/54），又折回企业级；但企业级字段同样有同义名/覆盖问题。每切一次就重算一轮，最后没产出答案。
+根子还是没先把“数据源+政策判定规则”锁死再算。
+
+> 错因4
