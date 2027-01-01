@@ -212,7 +212,7 @@ class OntologyAdapter:
             dst = guide / "ossie" / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(guide_src / "ossie" / rel, dst)
-        prompt = (HARNESS / "prompts" / "t1_build.md").read_text(encoding="utf-8").replace("{unit}", unit)
+        prompt = (self.harness / "prompts" / "t1_build.md").read_text(encoding="utf-8").replace("{unit}", unit)
         (workdir / "TASK.md").write_text(prompt, encoding="utf-8")
         for p in (workdir / "lake").rglob("*"):
             if p.is_file():
