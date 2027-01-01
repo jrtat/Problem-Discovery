@@ -1,11 +1,79 @@
-## 写在前面
+## 错因汇总
 
-错因：
-- 单位/量纲未归一：读取了数值但未按 `targetUnit`/字段单位统一换算就比较或计算
-- 同义字段/口径未合并导致样本崩塌：指标在库中存在多个 targetName 别名，基线只取其中1个或少数组合，导致有效样本远小于应有规模
-- 题目约束/计算口径理解偏差：代码可执行，但实现的不是题目定义的筛选范围、聚合层级或公式       
-- 关键实体/范围识别错误：先锁定的省份/政策/对象集合错，后续计算在错误集合上展开  
-- 答案尺度/输出格式错误：关键数值已算对，但最终输出的尺度/格式与题目要求不一致
+### 错因1：单位问题
+
+细分：
+
+1. csv中有单独一列存单位，同一类数据（比如营业额）的不同行单位可能不同（万/百万/千万）：这个错误出现次数较多。
+
+2. 答案未换算（输出概率时，输出的是0-1之间的数）：这个仅出现一次。
+
+智能体如何改正：
+
+1. 增加规则，让智能体在每次查询数值类的列时，显式地判断是否有单位列，如果有，一并取出。
+
+2. 这个不好改，我把题目拿去单独问智能体，如果是你，你是会回答0-1之间的数还是会回答0-100之间的数，他说是前者。
+
+### 错因2：同义字段/口径未合并
+
+细分：
+
+1. 指标在库中存在多个 targetName 别名，基线只取其中1个或少数组合，导致有效样本远小于应有规模。
+
+举例：
+
+1. 某题中指标字段合并同义名如下：
+  - 研发投入：研发投入占比 / 研发投入比例 / 研发费用占比 / 研发支出占比（合并后 424 家有值）
+  - 营收同比：营业收入同比增减幅 / 营收同比增减幅 / 营业收入同比变化率 / 营收同比变动幅度（合并后 429 家有值）
+
+智能体如何改正：
+
+1. 我让智能体对着错题问，你能不能找到一组同义词，使之合并后符合标准答案的口径，一般都能找到，说明只是智能体没有意识到需要进行合并（如果能显式地提醒智能体，就能解决这类问题）
+
+### 错因3：关键实体/范围识别错误
+
+细分：
+
+1. 范围识别错误：这类题目需要智能体筛选出一组数据，然后用许多公式来算出一个指标，若干个文件中存在含义相似的列，但一般只有找到某个特定的文件中的对应列，算出来的值才和正确答案对的上，找错或者漏找一些文件，就会导致拿错数据进而算错。
+
+2. 实体识别错误：这题和错因2很像但不一样，错因2是没把该合并的合并，而这类错误指的是单纯找错了列名。
+
+举例：
+
+1. 某道题错因如下
+  - 某题需要先用 `policy_release_status.csv` 界定医药相关地方政策范围，再在 `policy_resource.csv` 中按标题条件识别地方生物医药“发展/促进”政策，得到政策省份集合。
+  - 而实际基线直接在 `policy_resource.csv` 按标题找“生物医药+发展/促进”，得到10条政策/8省（TC#9-10,17），未先用 `policy_release_status.csv` 做医药行业范围约束。
+
+2. 某道题错因如下
+  - 在 regional_industry_status.csv 中，有现成的“研发投入占比均值”、“研发投入占比中位数”，模型选用了他们（但这是错的）。
+  - 但实际是应该在 regional_industry_status.csv 中找每个省的“研发投入总额合计 ÷ 营业收入合计”。
+  - 公式本身在“internal_metrics.csv”（基线执行时读过，并都出来了）。
+
+智能体如何改正：
+
+1. 这个确实不太清楚，题目没有明确智能体应该从哪个文件中获知信息，智能体只能读由自然语言写成的题目，接着读文件的表头，来判断该不该读一个文件。
+
+2. 这类错不算是典型错误，只是表中恰好有名称与需要找的指标相似的列名（也不算是列名，是Targetname，类似列名），似乎也就1~2题，不太确定应该怎么改正。
+
+### 错因4：题目约束理解偏差
+
+细分：
+
+1. 没有读懂自然语义暗示：题目的限制没有直白地给出，而是暗含在句子中（这种很少，但很恶心）。
+
+举例：
+
+1. 某道题错因如下（task 013）
+  - 只看下面这句，所有省都满足（因为单是国家政策就不知 3 个）“To identify such "policy-heavy, low-return" provinces, the institution planned to analyze separately those provinces with a relatively large number of policies (including national-level policies, totaling 3 or more)”
+  - 而答案则是先筛选掉了所有没有单独省内政策的省，这只能从“it found that although some provinces had issued many support policies, the profitability of enterprises within their jurisdictions was not ideal. ”这句来解释。
+
+智能体如何改正：
+
+1. 完全没思路，好在这类题少。
+
+### 错因5：其他
+
+代码可执行，但实现的不是题目定义的筛选范围、聚合层级或公式       
 - 超时未收敛（无答案）：长时间试探/重算，1200s 内未产出最终答案
 
 ## 错例
@@ -48,6 +116,8 @@ In 2022, a strategic consulting firm was commissioned by a provincial government
 
 公式本身在“internal_metrics.csv”（基线执行时读过，并都出来了）。
 
+> 错因3
+
 ### task_009_comprehensive_decision_hard_hard003
 
 #### 题目
@@ -81,6 +151,8 @@ In 2022, an automotive manufacturing enterprise commissioned a third-party insti
 四个省里面，重庆没有“政府奖励资金、补贴合计”这一项，而其他的省的各个条目采用了不同的单位，位于 regional_industry_status.csv 这个文件中的 “targetUnit” 列。
 
 模型没有看到，当成相同的单位算了。
+
+> 错因1
 
 ### task_011_comprehensive_decision_hard_hard005
 
@@ -124,6 +196,8 @@ In 2022, for the information transmission, software and information technology s
 
 政策总数来源用 `policy_resource.csv` 而非gold指定的 `policy_release_status.csv`。
 
+> 错因2
+
 ### task_013_comprehensive_decision_hard_hard007
 
 #### 题目 
@@ -165,6 +239,8 @@ In 2022, when a research institution was reviewing the implementation effectiven
 
 “it found that although some provinces had issued many support policies, the profitability of enterprises within their jurisdictions was not ideal. ”这句来解释。
 
+> 错因4
+
 ### task_016_comprehensive_decision_hard_hard010
 
 #### 题目
@@ -204,6 +280,8 @@ In 2022, to quantify the comprehensive competitive strength of the construction 
 基线实际取：targetName == "建筑业企业数量"（148）。
 所以它把“市场规模占全国总量比重”算成了“企业数占全国企业数比重”。
 
+> 错因3
+
 ### task_017_comprehensive_decision_hard_hard011
 
 #### 题目
@@ -238,6 +316,8 @@ policy_release_status.csv 省份识别错：应该直接用 province 列，筛 i
 
 company_operation_status.csv 研发投入占比字段没合并：只取了 targetName=="研发投入占比"，2022 年通信传输设备业只有 40 家。实际上同义字段还有 研发投入比例(31)、研发费用占比(27)、研发支出占比(19)，合并后去重是 117 家有效企业（和 gold 的 117 家一致）。样本缩得太狠，分组均值就歪了。
 
+> 错因3
+
 ### task_020_comprehensive_decision_hard_hard014
 
 #### 题目
@@ -268,7 +348,9 @@ In 2022, a technology innovation fund evaluated the "R&D-patent conversion" full
 
 #### 分析
 
-也就是答案本来在 company_profile.csv / company_operation_status.csv 但我们的项目找的是regional_industry_status.csv 对吗？
+也就是答案本来在 company_profile.csv / company_operation_status.csv 但我们的项目找的是regional_industry_status.csv
+
+> 错因3
 
 ### task_021_comprehensive_decision_hard_hard015
 
