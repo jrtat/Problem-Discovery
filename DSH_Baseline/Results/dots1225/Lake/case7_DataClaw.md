@@ -61,15 +61,27 @@
 
 1. 没有读懂自然语义暗示：题目的限制没有直白地给出，而是暗含在句子中（这种很少，但很恶心）。
 
+2. 没有遵守题目要求：没有看懂较为复杂的自然语言要求。
+
 举例：
 
 1. 某道题错因如下（task 013）
   - 只看下面这句，所有省都满足（因为单是国家政策就不知 3 个）“To identify such "policy-heavy, low-return" provinces, the institution planned to analyze separately those provinces with a relatively large number of policies (including national-level policies, totaling 3 or more)”
   - 而答案则是先筛选掉了所有没有单独省内政策的省，这只能从“it found that although some provinces had issued many support policies, the profitability of enterprises within their jurisdictions was not ideal. ”这句来解释。
 
+2. 举例来说，某题题目中的“已发布专门涉及建材行业绿色转型内容的省级碳达峰或节能减排专项实施方案的省份”，可拆成
+  - 去哪找：要判断“内容专门涉及…”，只有 policy_resource.csv 有 title/content 全文；policy_release_status.csv 只是统计数。
+  - “非金属矿物制品业/建材行业”相关：先在 policy_resource.csv 里筛 industry 含“非金属矿物制品业”的政策（把政策先圈到这个行业语境里）。
+  - “省级…”：province 有值、地方政策（不是中央层面泛发）。
+  - “碳达峰或节能减排专项实施方案”：标题/内容命中“碳达峰/节能减排”，且是“实施方案/工作方案”这类专项文件（不是普通通知/意见泛提一下）。
+  - “专门涉及建材行业绿色转型内容”：正文要有建材行业实质内容（建材/水泥/玻璃/陶瓷/非金属矿物等），而且是绿色转型语境下的针对性内容；不能只因为综合方案里顺带出现一个“建材”词就算。
+  - gold 的 7 条/6 省就是这样从 30 条非金属矿物制品业地方政策里再收窄出来的。
+
 智能体如何改正：
 
 1. 完全没思路，好在这类题少。
+
+2. 也没有思路，推导过程可以让智能体看着答案分析得来，但纯靠看题目不保证能分析出来。
 
 ### 错因5：其他
 
@@ -443,9 +455,9 @@ In 2022, in the chemical raw materials and chemical products manufacturing indus
 
 #### 题目
 
-In 2022, a strategic consulting firm was commissioned by a provincial government to quantitatively rank the comprehensive attractiveness of pharmaceutical manufacturing across provinces, in order to identify priority target regions for attracting leading enterprises. The company designed a four-dimensional weighted scoring system: four original indicators—enterprise agglomeration level (weight 30%), R&D expenditure as a share of revenue (weight 30%), regional policy coverage intensity (weight 20%), and R&D human resource penetration rate (weight 20%)—were normalized (min-max) and then weighted to produce a composite score. Among these, agglomeration level is measured by the proportion of enterprises in each province to the national total in pharmaceutical manufacturing; policy intensity is measured by the ratio of relevant policy items in each province to the total number of relevant policies nationwide; and human resource penetration rate is the total number of R&D personnel in each province divided by total employees. What is the specific composite score value of the province with the highest weighted composite score after normalization across provinces?
+作为研发驱动型产业，医药制造业的企业创新投入与收入表现之间的关联一直备受研究者关注，而地方政策环境可能影响这种关联的强弱。请以2022年数据为基础，将医药制造业上市企业按所在省份是否出台了地方生物医药产业发展促进政策(政策名称含生物医药，且含发展或促进)分为两组，分别计算两组企业的研发投入占比与营业收入同比增减幅之间的斯皮尔曼等级相关系数，并报告两个相关系数的差值（有政策省份系数减去无政策省份系数）。
 
-输出要求：The answer should be a numerical value with 2 decimal places. Output only the number, without units or text. If relevant data cannot be found, please answer "No relevant data found"
+- 输出要求：依次回答出台政策省份的相关系数和未出台政策省份的相关系数及两者差值。相关系数保留4位小数，差值保留2位小数。如["0.2356", "-0.1048", "0.34"]。如果无法找到相关数据，请回答"未查询到相关数据"
 
 #### 正确执行流程（from LLM）
 
@@ -490,9 +502,9 @@ In 2022, a strategic consulting firm was commissioned by a provincial government
 
 #### 题目
 
-In 2022, a private equity institution sought to identify high-quality provinces in the electricity, heat, gas and water production and supply industry that combine growth potential, market undervaluation, and innovation resilience. The screening logic has three layers: The first layer requires that the median year-over-year change in operating revenue of enterprises within the province be positive (>0%), to exclude regions where revenue is already shrinking; The second layer, based on the first layer results, further requires that the province's market valuation level be relatively low, i.e., the P/S ratio of all enterprises in the province must be lower than the median P/S ratio across all provinces nationwide (national median is calculated from the provincial P/S ratio series); The third layer adds an innovation requirement, i.e., the mean R&D investment ratio of enterprises in the province must be higher than the mean of all enterprises in the industry with R&D investment ratio records. How many provinces satisfy all three conditions simultaneously?
+2022年，集成电路产业的地方政策竞争进入白热化阶段，各省在专项激励力度上差异显著。本题统计口径说明如下：①统计对象为营业利润与营业收入数据均完整且营业收入非零的内地企业，港澳台地区企业不纳入；②营业利润率 = 营业利润 ÷ 营业收入 × 100%；③认定为专项集成电路产业促进政策，须是专门针对集成电路或半导体产业的地方政策，且明确包含流片补贴、企业落户奖励、研发设计人才支持、产业规模发展目标等专项措施中的至少一项，仅泛提数字经济或科技创新的通用政策不符合要求。在此基础上，请计算2022年半导体业中出台了上述专项政策的省份与未出台省份的企业平均营业利润率，并给出差值（有政策省份均值减去无政策省份均值，以百分点计）。
 
-输出要求：The answer should be an integer. Output only the number, without units or text. If relevant data cannot be found, please answer "No relevant data found"
+输出要求：依次回答有政策省份平均营业利润率、无政策省份平均营业利润率、两者差值（有政策-无政策）。数值均保留2位小数，以百分点表示。如[10.55, 13.87, -3.32]。如果无法找到相关数据，请回答"未查询到相关数据"
 
 #### 正确执行流程（from LLM）
 
@@ -534,9 +546,9 @@ In 2022, a private equity institution sought to identify high-quality provinces 
 
 #### 题目
 
-In 2022, to measure the impact of different ownership backgrounds on the operating performance of specialized equipment manufacturing enterprises, an analysis team compared each enterprise's return on equity (ROE) level with the industry-wide return level in its province to calculate "excess ROE" as a relative performance indicator. Specifically: enterprise ROE is calculated as net profit divided by net assets (total assets minus total liabilities) multiplied by 100%; provincial industry benchmark ROE is extracted from provincial industry summary tables, calculated as total industry net profit divided by total industry net assets (total assets minus total liabilities) multiplied by 100%; each enterprise's excess ROE is the difference between its own ROE and its province's benchmark ROE. After grouping by ownership type, which ownership category has the highest mean excess ROE among enterprises? What is that mean value in percentage points?
+聚焦2022年中国大陆非金属矿物制品业，考察以下政策差异化情景对各省（非金属矿物制品业企业数不少于5家的中国大陆省级行政区，不纳入港澳台数据）研发格局的重塑效果：凡已发布专门涉及建材行业绿色转型内容的省级碳达峰或节能减排专项实施方案的省份，其辖内非金属矿物制品业企业可保持现有研发投入增速不变（增速以该省各企业研发投入同比增减幅的中位数为准）；而尚未落地此类省级专项方案的省份，其研发扩张动能将打折，增速降至当前水平的50%。以上述差异化增速进行3年复合增长测算，预测各省2025年研发投入规模并进行重新排序，请问：从2022年到2025年，哪个省份实现了最大幅度的研发投入排名跃升？该省2025年研发投入总额约为多少亿元？
 
-输出要求：The answer should be a percentage value with 2 decimal places. Output only the number, without the % symbol or text. If relevant data cannot be found, please answer "No relevant data found"
+输出要求：依次回答省份名称和预计研发投入总额。总额以亿元为单位，保留2位小数。如["湖北省", 20.04]。如果无法找到相关数据，请回答"未查询到相关数据"
 
 #### 正确执行流程（from LLM）
 
@@ -572,31 +584,87 @@ gold 的筛法（7条/6省：湖南、四川、安徽、贵州、江西、辽宁
 
 除此之外，出现了单位没换算的问题（这个还是主要错因）。
 
-> 错因1
+> 错因1、错因4
 
-### 
-
-#### 题目
-
-#### 正确执行流程（from LLM）
-
-#### 基线实际执行流程（from LLM）
-
-#### 错因（from LLM）
-
-#### 分析
-
-### 
+### task_471_risk_assessment_hard_hard003
 
 #### 题目
 
+2022年，国家层面发布了数字经济发展相关规划，同时部分省份也配套出台了支持通信传输设备业的政策，形成中央-地方协同支持格局。在同时受益于上述两级政策支持、且通信传输设备业上市企业数量不低于8家的省份中（计算政府补贴依赖度时，仅纳入政府补贴金额、营业利润金额、营业收入金额三项同时有完整记录的企业，依赖度=省内企业政府补贴总额÷省内企业营业利润总额），哪个省份对政府补贴的财务依赖最为突出？进一步模拟：一旦该省所有通信传输设备企业同时遭遇50%补贴缩减，且利润等额受损，全省通信传输设备业的营业利润将萎缩多大比例？
+
+输出要求：依次回答省份名称、政府补贴依赖度和营业利润下降比例。依赖度和下降比例均以百分数表示，保留2位小数。如["广东省", 25.33, 12.67]。如果无法找到相关数据，请回答"未查询到相关数据"。
+
 #### 正确执行流程（from LLM）
+
+1. 在 policy 表中识别中央数字经济规划与地方通信传输设备业支持政策省份。
+2. 在 `company_profile.csv` 筛通信传输设备业企业并保留企业数>=8省份，与政策省份求交集。
+3. 在 `company_operation_status.csv` 按企业取三项（政府补贴金额、营业利润金额、营业收入金额）同时完整记录。
+4. 按省汇总：依赖度=补贴总额/利润总额*100%；对最高省模拟补贴减半：下降比例=(补贴总额*50%)/利润总额*100%。
+5. 输出北京市 19.52、9.76。
 
 #### 基线实际执行流程（from LLM）
 
+- 候选省筛选基本正确：广东/湖北/北京/四川（TC#7-14,34,40）。
+- 企业级三字段尝试：TC#20-28,38 尝试多种 targetName 组合，完整记录少（3或4家），遂放弃。
+- 退而使用 `regional_industry_status.csv` 省级汇总（TC#30-37,39,41），手工换算单位并混用“经营利润金额合计/营业利润金额合计”，算出广东12.48%/6.24%。
+- 最终输出 `["广东省", 12.48, 6.24]`。
+
 #### 错因（from LLM）
 
+- **主因（题目约束/口径退化）**：题目明确要求“仅纳入…三项同时有完整记录的企业”，基线在企业级匹配困难后改用省级汇总表总额，违背口径。
+- **次因（字段别名与单位不稳）**：未完成企业级同义字段合并；汇总表口径中又混用经营利润/营业利润字段与手工单位换算，结果不可靠。
+
 #### 分析
+
+企业级匹配时没做同义字段合并；退到省级表后还混用了 经营利润金额合计 / 营业利润金额合计 两种字段名（TC#36）。
+
+> 错因3（其他错是连带产生的）
+
+### task_473_risk_assessment_hard_hard005
+
+#### 题目
+
+At the end of 2022, semiconductor industry analysts modeled 2023 scenarios: revenue across enterprises is projected to decline by 20%, while fixed operating costs (defined as operating revenue minus operating profit) rise by 15% from their baseline. Under these assumptions, compute the change in operating profit margin for each enterprise in Jiangsu Province, Guangdong Province, and Shanghai (original operating profit margin = operating profit / operating revenue × 100%; new operating profit margin = (new operating revenue − new operating cost) / new operating revenue × 100%; decline magnitude = original operating profit margin − new operating profit margin), then take the average decline per region—limited to enterprises with complete operating revenue and operating profit data and positive operating revenue. Among the three regions, which province/municipality has the largest average decline in enterprise operating profit margin?
+
+输出要求：Answer format: province or city name. E.g. "Zhejiang Province" or "Beijing". If relevant data cannot be found, please answer "No relevant data found"
+
+#### 正确执行流程（from LLM）
+
+1. `company_profile.csv` 筛半导体+三省企业名单。
+2. 在 operation_status 表中系统匹配营收/利润同义字段，统一单位。
+3. 过滤营收>0且两项完整企业。
+4. 按题目公式计算每家原/新利润率与下降幅度。
+5. 按省求平均下降幅度，取最大者（广东）。
+
+#### 基线实际执行流程（from LLM）
+
+- 正确识别三省104家半导体企业（广东54/上海27/江苏23，TC#7-9）。
+- 但仅按精确等于 `营收金额` 与 `营业利润` 两个 targetName 合并，得到4家（TC#9,11,18-20）；又尝试 yearly_status 用年报口径名仅匹配1家（TC#12-14）。
+- 未系统合并同义字段（营业收入/营业收入金额/营收额等，营业利润金额/营业利润总额等），样本缺失严重。
+- 在4家样本上计算：江苏1家39.86%、广东3家均值38.74%、上海0家（TC#20,23），输出 `Jiangsu Province`。
+
+#### 错因（from LLM）
+
+- **主因（同义字段未合并导致样本崩塌）**：仅用2个精确 targetName，104家应覆盖样本缩成4家，直接改变结论。
+- 公式本身与题目一致；错误不是公式而是样本覆盖。
+
+#### 分析
+
+题目要的口径
+- company_profile.csv：半导体业 + 省份在江苏/广东/上海的企业（104 家）。
+- company_operation_status.csv：取每家企业的营业收入和营业利润（两项都完整、营收>0），按题目公式算原/新利润率和下降幅度，按省求平均，取平均下降最大的省。
+
+基线实际取的（TC#10/19/20）
+- 只精确匹配 targetName == "营收金额" 和 targetName == "营业利润"。
+结果：104 家里只有 4 家同时命中这两个名字（江苏1、广东3、上海0）；全库这俩名字也就 1004/1349 条，同时有的 189 家，落到三省半导体仅 4 家。
+它就在这 4 家上算：江苏 43.71%（1家）、广东 -51.63%（3家均值，甚至有负值异常样本）、上海无数据 → 输出 Jiangsu Province。
+
+库里实际同义字段（它没合并）
+- 营收侧：营业收入金额/营业收入/营收额/营业收入总额/营收金额…
+- 利润侧：营业利润金额/营业利润/营业利润总额/经营利润金额/营业利润…
+同一家公司常用不同别名，bmCode 是能对上的：104家目标企业在 ops 里都存在，TC#11。
+
+> 错因3
 
 ### 
 
