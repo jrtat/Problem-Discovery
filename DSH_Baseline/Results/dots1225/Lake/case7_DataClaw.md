@@ -404,6 +404,8 @@ In 2022, a provincial government evaluated the comprehensive financial health of
 
 总的来说，字段名没按题目语义去对（该取“净利润金额/营业收入金额”，却取了“净利润额/营收金额”），也没做同义合并。
 
+> 错因2、错因3
+
 ### task_023_comprehensive_decision_hard_hard017
 
 #### 题目
@@ -434,6 +436,8 @@ In 2022, in the chemical raw materials and chemical products manufacturing indus
 #### 分析
 
 最后一步输出尺度写错。
+
+> 错因1
 
 ### task_373_hypothesis_verification_hard_hard001
 
@@ -480,6 +484,8 @@ In 2022, a strategic consulting firm was commissioned by a provincial government
 - 营收同比：营业收入同比增减幅 / 营收同比增减幅 / 营业收入同比变化率 / 营收同比变动幅度（合并后 429 家有值）
 基线只用了 研发投入占比 + 营业收入同比增减幅 两个名字，所以只剩 70 家。
 
+> 错因2、错因3
+
 ### task_380_hypothesis_verification_hard_hard008
 
 #### 题目
@@ -511,6 +517,63 @@ In 2022, a private equity institution sought to identify high-quality provinces 
 
 #### 分析
 
+题目要的口径
+- company_profile.csv：2022 年 industry=半导体业、country=中国 的内地企业，共 160 家；政策省份 = 广东/浙江/上海/安徽（97家），非政策 63 家。
+- company_operation_status.csv：取每家企业的营业利润和营业收入（两项都完整、营收非零），算 营业利润率 = 营业利润 / 营业收入 × 100%，再按组算平均。
+
+基线实际取的（TC#16-19）
+- 只精确匹配 targetName == "营业利润金额" 和 targetName == "营业收入金额"。-
+- 结果：利润侧 65 家有值、收入侧 66 家有值，两项齐全只有 27 家（有政策 17 / 无政策 10）。
+基线就拿这 27 家算出 [-4.45, 18.12, -22.56]；gold 是 [7.02, 16.33, -9.31]（160 家全量）。
+
+库里实际同义字段
+- 利润侧（营业利润口径）：营业利润金额 / 营业利润 / 营业利润总额 / 经营利润金额
+- 收入侧：营业收入金额 / 营业收入 / 营收金额 / 营业收入总额 / 营收额
+
+### task_407_industry_planning_hard_hard006
+
+#### 题目
+
+In 2022, to measure the impact of different ownership backgrounds on the operating performance of specialized equipment manufacturing enterprises, an analysis team compared each enterprise's return on equity (ROE) level with the industry-wide return level in its province to calculate "excess ROE" as a relative performance indicator. Specifically: enterprise ROE is calculated as net profit divided by net assets (total assets minus total liabilities) multiplied by 100%; provincial industry benchmark ROE is extracted from provincial industry summary tables, calculated as total industry net profit divided by total industry net assets (total assets minus total liabilities) multiplied by 100%; each enterprise's excess ROE is the difference between its own ROE and its province's benchmark ROE. After grouping by ownership type, which ownership category has the highest mean excess ROE among enterprises? What is that mean value in percentage points?
+
+输出要求：The answer should be a percentage value with 2 decimal places. Output only the number, without the % symbol or text. If relevant data cannot be found, please answer "No relevant data found"
+
+#### 正确执行流程（from LLM）
+
+1. 在 `policy_resource.csv` 识别对建材（水泥/玻璃/陶瓷等）有实质绿色转型内容的碳达峰/节能减排专项实施方案省份。
+2. 在 `company_profile.csv` 统计中国大陆非金属矿物制品业企业数，保留>=5家的省份。
+3. 获取各省2022研发投入总额与研发投入同比增减幅中位数（优先企业级聚合）。
+4. 有政策省份增速不变；无政策省份增速*50%。
+5. 按3年复合增长计算2025研发投入，比较2022/2025排名跃升。
+6. 输出最大跃升省份及2025研发投入总额（亿元,2位小数）：湖南、31.15。
+
+#### 基线实际执行流程（from LLM）
+
+- 正确识别11个>=5企业省份（TC#14）。
+- 企业级operation_status覆盖分散后转向 `regional_industry_status.csv`（TC#15-18,34-45），从多种 targetName（研发投入总额合计/合计/支出金额合计/费用金额合计）拼装9省数据，湖北/福建因缺失被跳过。
+- 政策识别用关键词（碳达峰/节能减排+建材/水泥/玻璃/陶瓷）判定，纳入广东/北京/四川/湖南/安徽5省（TC#46），比gold宽。
+- TC#49 单位换算错误：千万元按 10^6 元（应为10^7），百万元按10^6；导致安徽4.1416亿元（应41.416）、湖南0.8335亿元（应8.335）、北京2.4940亿元（应24.94）。
+- 最终按错误基数复合增长得到安徽从第6升至第5、2025为14.73亿元（TC#53/56）。
+
+#### 错因（from LLM）
+
+- **主因（单位换算错误）**：千万元换算写成10^6而非10^7，直接扭曲2022基数、2025预测与排名跃升。
+- **次因（口径与范围偏差）**：政策省份判定偏宽（纳入广东/北京）；使用区域汇总拼装而非企业级聚合；>=5省份中湖北/福建因区域表缺字段被静默排除。
+
+#### 分析
+
+gold 的筛法（7条/6省：湖南、四川、安徽、贵州、江西、辽宁）
+- 先在 policy_resource.csv 里筛 industry 含“非金属矿物制品业”的地方政策（30条）。
+- 再从这 30 条里挑：名称含“实施方案/工作方案”，且属于碳达峰或节能减排专项，并且专门涉及建材行业（水泥/玻璃/陶瓷等）绿色转型的实质性内容。
+
+基线实际筛法（TC#47）
+- 只在候选省里扫：title 含“碳达峰/节能减排” + 正文里出现过 建材/建筑材料/水泥/玻璃/陶瓷/墙体材料/非金属矿物 任一关键词 → 就判 True。
+- 没做第1步（不看 industry 是否为非金属矿物制品业），也没要求“实施方案/工作方案/专项”，更没判断是不是“专门针对建材行业绿色转型”。
+
+除此之外，出现了单位没换算的问题（这个还是主要错因）。
+
+> 错因1
+
 ### 
 
 #### 题目
@@ -523,3 +586,50 @@ In 2022, a private equity institution sought to identify high-quality provinces 
 
 #### 分析
 
+### 
+
+#### 题目
+
+#### 正确执行流程（from LLM）
+
+#### 基线实际执行流程（from LLM）
+
+#### 错因（from LLM）
+
+#### 分析
+
+### 
+
+#### 题目
+
+#### 正确执行流程（from LLM）
+
+#### 基线实际执行流程（from LLM）
+
+#### 错因（from LLM）
+
+#### 分析
+
+### 
+
+#### 题目
+
+#### 正确执行流程（from LLM）
+
+#### 基线实际执行流程（from LLM）
+
+#### 错因（from LLM）
+
+#### 分析
+
+### 
+
+#### 题目
+
+#### 正确执行流程（from LLM）
+
+#### 基线实际执行流程（from LLM）
+
+#### 错因（from LLM）
+
+#### 分析
